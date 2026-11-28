@@ -106,16 +106,61 @@ correction ne peut donc pas être livrée sans revue par émetteur, ce qui sort 
 périmètre de cette PR et toucherait des SCPI déjà publiées.
 
 **Ce que la transaction fait face à ce défaut.** Elle **écrit explicitement**
-`chiffres_cles.capitalisation = 458000000` pour Kyaneos 3T 2026, avec page 1 et
-date du 30/09/2026 dans la provenance. La valeur fausse (224) n'est donc pas
-conservée pour cette ligne. Le défaut reste présent pour les autres bulletins et
-doit faire l'objet d'une tâche distincte, par émetteur, avec vérification de
+`chiffres_cles.capitalisation = 458 158 000` pour Kyaneos 3T 2026 — la quantité
+exacte de la page 3, colonne 3T 2026 — avec page, date du 30/09/2026 et
+recoupement arithmétique dans la provenance. La valeur fausse (224) n'est donc
+pas conservée pour cette ligne. Le défaut reste présent pour les autres bulletins
+et doit faire l'objet d'une tâche distincte, par émetteur, avec vérification de
 chaque valeur contre son PDF.
+
+### 2.1 Correction d'unité — un défaut trouvé en relisant l'octet
+
+La version antérieure écrivait `458000000`, valeur déduite de la seule page 1
+(« Capitalisation 458 M€ »). Cette relecture du PDF original établit que la page 3
+publie la quantité **exacte** et datée de la période :
+
+| Page 3, « Évolution du capital » | 4T 2025 | 1T 2026 | 2T 2026 | **3T 2026** |
+|---|---|---|---|---|
+| Capitalisation (en prix de souscription) | 440 354 k€ | 445 694 k€ | 453 093 k€ | **458 158 k€** |
+| Capital nominal | 314 538 k€ | 318 353 k€ | 323 638 k€ | 327 256 k€ |
+| Nombre de parts | 1 965 867 | 1 989 709 | 2 022 738 | 2 045 350 |
+| Nombre d'associés | 10 546 | 10 778 | 11 091 | 11 276 |
+
+Trois faits mesurés, indépendants de tout moteur PDF :
+
+- `2 045 350 × 224 = 458 158 400 €` contre `458 158 k€` imprimés → écart **400 €**
+  (`0,000087 %`). Les colonnes sont alignées sur la bonne période.
+- `327 256 k€ / 2 045 350 = 160,0000 €` = le nominal imprimé en page 8
+  (« 160 € de nominal et 64 € de prime »), sur les quatre trimestres.
+- page 1 « 458 M€ » = arrondi au million de `458 158 k€`.
+
+`458000000` était donc l'arrondi d'affichage, pas la donnée. La valeur stockée
+devient `458158000` ; l'arrondi reste conservé dans la provenance sous
+`page1_display`, jamais substitué à la quantité.
+
+Deux confusions d'unité sont désormais refusées par le script lui-même
+(`REC227_CAPITALISATION_UNIT_OR_VALUE_REVIEW_REQUIRED`) : écrire la valeur
+d'affichage `458` (qui publierait **458 €**, car le crawler multiplie par 1e6
+l'équivalent M€) et réécrire l'arrondi `458000000`.
 
 `capitalisation` n'entre pas dans `scpi_indicators` par le chemin du crawler :
 `buildIndicatorPatch` la divise par 1 000 000 et `validateIndicatorPatch` la
 borne à `[0.1, 100000]`, donc `224` deviendrait `0.000224 M€` et serait rejeté.
 Le défaut est donc confiné à `scpi_bulletins.extraction_json`.
+
+### 2.2 Contrat d'unité de l'extracteur, mesuré sur le code monté
+
+Rejoué sur le texte réel du bulletin :
+
+| Entrée | `chiffres_cles` obtenu | Après `/ 1e6` (M€) |
+|---|---|---|
+| page 1 Kyaneos 3T | `{"capitalisation":224,"prix_part":224}` | `0.000224` → **rejeté** par `[0.1, 100000]` |
+| forme `1,507 milliard d'euros` | `{"capitalisation":1507000000}` | `1507` ✅ |
+
+Le contrat est donc bien « montant absolu en euros », ce qui confirme
+`458158000` et invalide `458`. La forme « milliard » **est** reconnue par
+`parseAmount` (mon test direct le prouve) : la mention contraire en §2 est
+inexacte et corrigée ici.
 
 ---
 
@@ -263,7 +308,7 @@ déduites de la période :
 | `prix_souscription` | 224 | 4 | 2026-06-30 | prix de souscription |
 | `endettement` | 25 % | 4 | 2026-09-30 | ratio publié en prose, **pas** la jauge |
 | `nombre_immeubles` | 666 | 4 | 2026-09-30 | stock « Nombre d'actifs » |
-| `capitalisation` | 458 M€ | 1 | 2026-09-30 | capitalisation en prix de souscription, **écrite explicitement** (voir §2) |
+| `capitalisation` | 458 158 k€ (page 1 affiche 458 M€) | 3 (affichage 1) | 2026-09-30 | quantité exacte, **écrite explicitement** (voir §2.1) |
 
 **Anomalie de date à ne pas convertir en donnée rassurante.**
 Le bloc « Valeurs de part » du bulletin **3T 2026** porte l'en-tête

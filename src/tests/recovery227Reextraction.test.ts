@@ -82,7 +82,7 @@ describeOrSkip('RECOVERY-227 — transaction de ré-extraction, hors production'
     expect(at('valorisation_risque.prix_reconstitution')).toBe('225.02');
     expect(at('maximus_indicators.prix_retrait')).toBe('199.36');
     expect(at('maximus_indicators.nombre_immeubles')).toBe('666');
-    expect(at('chiffres_cles.capitalisation')).toBe('458000000');
+    expect(at('chiffres_cles.capitalisation')).toBe('458158000');
     expect(at('chiffres_cles.prix_part')).toBe('224');
 
     // Une ligne partielle ne peut pas être promue.
@@ -157,6 +157,26 @@ describeOrSkip('RECOVERY-227 — transaction de ré-extraction, hors production'
     expect(dates).toBe('2026-06-30,2026-09-30');
     expect(query(db, "select (extraction_json->'recovery227_reextraction'->>'reference_date_anomaly') is not null from public.scpi_bulletins where period='2026-T3'"))
       .toBe('t');
+  });
+
+  it('capitalisation : la quantité exacte de la page 3, pas l’arrondi de la page 1', () => {
+    freshDatabase();
+    run(db, ['-v', 'ON_ERROR_STOP=1', '-f', SQL]);
+    // Page 3 « Évolution du capital », colonne 3T 2026 : 458 158 k€.
+    expect(at('chiffres_cles.capitalisation')).toBe('458158000');
+    expect(at('recovery227_reextraction.fields.capitalisation.value')).toBe('458158000');
+    expect(at('recovery227_reextraction.fields.capitalisation.unit')).toBe('EUR');
+    expect(at('recovery227_reextraction.fields.capitalisation.page')).toBe('3');
+    // La page 1 n'imprime que l'arrondi au million : conservé comme affichage,
+    // jamais substitué à la quantité exacte.
+    expect(at('recovery227_reextraction.fields.capitalisation.page1_display.value')).toBe('458');
+    expect(at('recovery227_reextraction.fields.capitalisation.page1_display.unit')).toBe('MEUR');
+    // Le contrat unitaire de l'extracteur est un montant absolu : cette valeur
+    // traverse le crawler (`/ 1e6`) et la borne [0,1 ; 100 000] de publication.
+    const meur = 458158000 / 1e6;
+    expect(meur).toBeCloseTo(458.158, 3);
+    expect(meur).toBeGreaterThanOrEqual(0.1);
+    expect(meur).toBeLessThanOrEqual(100000);
   });
 
   it('la trace contient une préimage ET une postimage complètes, processed_at inclus', () => {
@@ -450,6 +470,41 @@ describe('RECOVERY-227 — contrat statique du paquet (toujours exécuté)', () 
     const crawler = fs.readFileSync('netlify/functions/utils/scpi-bulletin-ingestion.ts', 'utf8');
     expect(crawler).toContain('endettement: pct(m.endettement)');
     expect(crawler).toContain('endettement: [0, 80]');
+  });
+
+  it('l’unité de la capitalisation est contrôlée contre les deux confusions mesurées', () => {
+    const sql = fs.readFileSync(SQL, 'utf8');
+    expect(sql).toContain('c_capitalisation_eur constant numeric := 458158000;');
+    expect(sql).toContain('REC227_CAPITALISATION_UNIT_OR_VALUE_REVIEW_REQUIRED');
+    // Le contrôle doit refuser la valeur d'affichage ET l'arrondi antérieur.
+    expect(sql).toContain('c_capitalisation_eur = c_capitalisation_page1_meur');
+    expect(sql).toContain('c_capitalisation_eur = 458000000');
+    // La valeur écrite n'est plus une constante en dur dans l'UPDATE.
+    expect(sql).not.toMatch(/'capitalisation',\s*458000000/);
+
+    const crawler = fs.readFileSync('netlify/functions/utils/scpi-bulletin-ingestion.ts', 'utf8');
+    // Contrat réellement monté : montant absolu divisé par 1e6 vers les M€.
+    expect(crawler).toContain('capitalisation: c.capitalisation === undefined ? undefined : c.capitalisation / 1_000_000');
+    expect(crawler).toContain('capitalisation: [0.1, 100_000]');
+  });
+
+  it('les deux gardes de la capitalisation sont présentes et non neutralisables', () => {
+    // Ces gardes protègent contre une édition FUTURE des constantes : elles ne
+    // peuvent pas être déclenchées par une entrée de test, seulement par une
+    // modification du script. On vérifie donc leur présence littérale, sans
+    // prétendre à une couverture comportementale.
+    const sql = fs.readFileSync(SQL, 'utf8');
+
+    // (1) cohérence entre la quantité exacte et l'affichage arrondi de la page 1.
+    expect(sql).toContain('or abs(derived_capitalisation_meur - c_capitalisation_page1_meur) > 1 then');
+
+    // (2) la postimage relit réellement la capitalisation écrite : retirer ce
+    //     contrôle laisserait passer une écriture partielle sans le dire.
+    expect(sql).toContain(
+      "or (b.extraction_json -> 'chiffres_cles' ->> 'capitalisation')::numeric <> c_capitalisation_eur");
+
+    // Aucune des deux ne doit être neutralisée par un `or false` ajouté plus tard.
+    expect(sql).not.toMatch(/or\s+false\s+then/);
   });
 
   it('le runbook documente le chemin minimal vers source_ready sans le forcer', () => {

@@ -51,10 +51,22 @@ declare
   before_processed_at timestamptz;
   written_confidence numeric := 0.6;
   derived_endettement_pct numeric;
+  derived_capitalisation_meur numeric;
   n integer;
   c_sha constant text := '4def42a528fa1b75372bc132607895169dbc75899c824a55756ddefdff69413c';
   c_url constant text := 'https://kyaneosam.com/wp-content/uploads/2026/11/SCPI-KP-Bulletin-trimestriel-3T2026.pdf';
   c_page4_date constant date := '2026-06-30';
+  -- La capitalisation n'existe au bulletin que dans deux quantités distinctes :
+  -- page 3 « Évolution du capital », colonne 3T 2026 = 458 158 k€ (exact), et
+  -- page 1 « Capitalisation 458 M€ » (même montant arrondi au million).
+  -- Le contrat de l'extracteur est un montant ABSOLU en euros (parseAmount :
+  -- « 458 M€ » -> 458 000 000, « 1,507 milliard d'euros » -> 1 507 000 000), et
+  -- le crawler divise par 1e6 vers `scpi_indicators.capitalisation` en M€.
+  -- Écrire 458 000 000 perdait les 158 k€ réellement publiés en page 3.
+  -- La valeur stockée est donc la quantité exacte ; l'affichage M€ arrondi de la
+  -- page 1 (458 M€) est conservé dans la provenance champ par champ.
+  c_capitalisation_eur constant numeric := 458158000;
+  c_capitalisation_page1_meur constant numeric := 458;
   -- `extraction_json` porte une FRACTION (l'extracteur renvoie 0.25 pour un
   -- « 25 % » publié) ; `buildIndicatorPatch` la multiplie par 100 avant
   -- `scpi_indicators.endettement`. Écrire 25 ici publierait 2500 %.
@@ -100,9 +112,20 @@ declare
         'definition', 'stock : Total de la SCPI - Nombre d actifs',
         'not_the_flow', 'les 8 immeubles sont les acquisitions du trimestre'),
       'capitalisation', jsonb_build_object(
-        'value', 458, 'unit', 'MEUR', 'page', 1,
+        'value', c_capitalisation_eur, 'unit', 'EUR', 'page', 3,
+        'printed_in_block', 'Evolution du capital - colonne 3T 2026',
         'reference_date', '2026-09-30',
-        'definition', 'capitalisation en prix de souscription')
+        'definition', 'capitalisation en prix de souscription = nombre de parts x prix de souscription',
+        'cross_check', jsonb_build_object(
+          'nombre_parts', 2045350,
+          'prix_souscription', 224,
+          'parts_x_prix_eu', 458158400,
+          'ecart_eu', 400,
+          'ecart_pct', 0.000087),
+        'page1_display', jsonb_build_object(
+          'value', c_capitalisation_page1_meur, 'unit', 'MEUR',
+          'note', 'la page 1 imprime 458 M EUR, arrondi au million de la colonne 3T 2026 ; ce n est pas une seconde mesure')
+      )
     ),
     'period', '2026-T3',
     'reference_date_anomaly',
@@ -198,6 +221,24 @@ begin
       c_debt_fraction, derived_endettement_pct;
   end if;
 
+  -- 5bis. Unité de la capitalisation, contrôlée ICI pour la même raison.
+  --    Le contrat de l'extracteur est un montant absolu en euros ; le crawler
+  --    divise par 1e6 vers `scpi_indicators` (M€) et `validateIndicatorPatch`
+  --    borne à [0,1 ; 100 000]. Écrire la valeur d'affichage « 458 » (M€) dans
+  --    `chiffres_cles` publierait 458 € au lieu de 458 M€. Écrire 458 000 000
+  --    tronquait les 158 k€ publiés en page 3. Ce contrôle refuse les deux
+  --    confusions d'unité au lieu de les laisser passer silencieusement.
+  derived_capitalisation_meur := c_capitalisation_eur / 1000000;
+  if c_capitalisation_eur <= 0
+     or c_capitalisation_eur = c_capitalisation_page1_meur
+     or c_capitalisation_eur = 458000000
+     or derived_capitalisation_meur < 0.1
+     or derived_capitalisation_meur > 100000
+     or abs(derived_capitalisation_meur - c_capitalisation_page1_meur) > 1 then
+    raise exception 'REC227_CAPITALISATION_UNIT_OR_VALUE_REVIEW_REQUIRED eur=% meur=%',
+      c_capitalisation_eur, derived_capitalisation_meur;
+  end if;
+
   -- 6. Préimage COMPLÈTE, y compris `processed_at`, la confiance réelle et le
   --    qa_status réels : le rollback ne doit rien reconstruire de mémoire.
   before_extraction := b.extraction_json;
@@ -218,7 +259,7 @@ begin
          'valorisation_risque', coalesce(b.extraction_json -> 'valorisation_risque', '{}'::jsonb)
            || jsonb_build_object('prix_reconstitution', 225.02),
          'chiffres_cles', coalesce(b.extraction_json -> 'chiffres_cles', '{}'::jsonb)
-           || jsonb_build_object('prix_part', 224, 'capitalisation', 458000000),
+           || jsonb_build_object('prix_part', 224, 'capitalisation', c_capitalisation_eur),
          'recovery227_reextraction', provenance);
 
   -- La confiance remonte parce que sept champs critiques sont désormais lus,
@@ -240,7 +281,7 @@ begin
      or (b.extraction_json -> 'maximus_indicators' ->> 'valeur_realisation')::numeric <> 186.49
      or (b.extraction_json -> 'maximus_indicators' ->> 'prix_retrait')::numeric <> 199.36
      or (b.extraction_json -> 'valorisation_risque' ->> 'prix_reconstitution')::numeric <> 225.02
-     or (b.extraction_json -> 'chiffres_cles' ->> 'capitalisation')::numeric <> 458000000
+     or (b.extraction_json -> 'chiffres_cles' ->> 'capitalisation')::numeric <> c_capitalisation_eur
      or (b.extraction_json -> 'chiffres_cles' ->> 'prix_part')::numeric <> 224 then
     raise exception 'REC227_POSTIMAGE_MISMATCH_REVIEW_REQUIRED';
   end if;
