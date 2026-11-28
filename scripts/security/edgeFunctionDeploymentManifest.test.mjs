@@ -80,7 +80,12 @@ test('les quatre workers réintégrés restent hors périmètre et bloquent la r
   const watchdog = m.outOfPerimeter.find((x) => x.name === 'maximus-watchdog-oidc');
   assert.equal(watchdog.reason, 'USES_DB_URL_NOT_SERVICE_ROLE');
   assert.equal(watchdog.blocksRevocation, false);
-  assert.equal(m.counts.revocationBlockers, 4);
+  // Le compteur n'est plus dérivé du seul périmètre : il couvre tous les consommateurs
+  // mesurés sur les octets déployés, dont ceux qui étaient absents du registre.
+  assert.ok(
+    m.counts.revocationBlockers > pending.length,
+    `le compteur (${m.counts.revocationBlockers}) ne peut pas se limiter aux ${pending.length} workers réintégrés`,
+  );
   assert.equal(m.revocationAllowed, false);
 });
 

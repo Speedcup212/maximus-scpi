@@ -30,13 +30,17 @@ import { createHash, verify as cryptoVerify, createPublicKey } from 'node:crypto
 import { readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve, sep } from 'node:path';
+import {
+  diffRegistryAgainstEvidence,
+  verdictBlocksRevocation,
+} from './legacyKeyConsumerEvidence.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '..', '..');
 export const FUNCTIONS_DIR = join(REPO_ROOT, 'supabase', 'functions');
 export const LEDGER_PATH = join(HERE, 'edgeFunctionDeploymentManifest.json');
 
-export const MANIFEST_VERSION = 'security-edge-manifest-v4';
+export const MANIFEST_VERSION = 'security-edge-manifest-v5';
 export const EVIDENCE_SCHEMA_VERSION = 'security-prod-evidence-v3';
 export const ATTESTATION_SCHEMA_VERSION = 'rollback-attestation-v3';
 export const TRUST_ANCHOR_SCHEMA_VERSION = 'rollback-verifier-anchor-v1';
@@ -124,6 +128,13 @@ export const EXCLUSION_REASONS = Object.freeze([
   'NOT_DEPLOYED_NOT_CALLED',
   'UNCHANGED_BY_MIGRATION',
   'VERIFY_JWT_USER_SESSION',
+  /**
+   * La production exécute un bundle différent de celui du dépôt, qui lit encore la clé
+   * legacy : la source du dépôt ne décrit pas ce qui tourne, donc elle ne prouve rien.
+   */
+  'PROD_DRIFT_PENDING_DEPLOY',
+  /** Mesuré sur les octets déployés : aucune lecture de clé de service. */
+  'NO_SERVICE_KEY_READ',
 ]);
 
 /**
@@ -432,9 +443,176 @@ const OUT_OF_PERIMETER = [
   },
   {
     name: 'client-surveillance',
-    reason: 'VERIFY_JWT_USER_SESSION',
-    prodVersion: null,
-    keyConsumer: 'session utilisateur (verify_jwt=true, hors swap anon)',
+    // Constat sur les octets déployés (v7) : `verify_jwt=false` en production, et la source
+    // déployée construit un client d'administration avec `SUPABASE_SERVICE_ROLE_KEY` en
+    // direct. La version du dépôt (`withSupabase({ auth: "user" })`) est un autre code, non
+    // déployé. La classe précédente — « session utilisateur, ne bloque pas » — était donc
+    // fausse deux fois : une révocation de la clé legacy casserait la lecture des
+    // trajectoires du portefeuille dès le premier appel authentifié.
+    reason: 'PROD_DRIFT_PENDING_DEPLOY',
+    prodVersion: 7,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe) + SUPABASE_ANON_KEY',
+    blocksRevocation: true,
+  },
+  /**
+   * Consommateurs découverts en mesurant les **44** fonctions déployées, et non le seul
+   * périmètre de 25 noms : aucun d'eux ne figurait au registre, donc la révocation les
+   * aurait cassés sans qu'aucun gate ne s'y oppose. Versions et verdicts constatés sur les
+   * octets du fournisseur (deux captures identiques octet pour octet).
+   *
+   * `SOURCE_ABSENT_FROM_REPO` est le cas majoritaire : la source n'existe dans aucun commit,
+   * elle ne peut donc être ni corrigée ni redéployée depuis le dépôt.
+   */
+  {
+    name: 'clever-endpoint',
+    reason: 'SOURCE_ABSENT_FROM_REPO',
+    prodVersion: 10,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    blocksRevocation: true,
+  },
+  {
+    name: 'scpi-annual-external-discover',
+    reason: 'SOURCE_ABSENT_FROM_REPO',
+    prodVersion: 6,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    blocksRevocation: true,
+  },
+  {
+    name: 'scpi-annual-novaxia-lite',
+    reason: 'SOURCE_ABSENT_FROM_REPO',
+    prodVersion: 6,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    blocksRevocation: true,
+  },
+  {
+    name: 'scpi-annual-source-validate',
+    reason: 'SOURCE_ABSENT_FROM_REPO',
+    prodVersion: 10,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    blocksRevocation: true,
+  },
+  {
+    name: 'scpi-backfill-discover-cron',
+    reason: 'SOURCE_ABSENT_FROM_REPO',
+    prodVersion: 6,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    blocksRevocation: true,
+  },
+  {
+    name: 'scpi-backfill-extract',
+    reason: 'SOURCE_ABSENT_FROM_REPO',
+    prodVersion: 6,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    blocksRevocation: true,
+  },
+  {
+    name: 'scpi-historical-backfill',
+    reason: 'SOURCE_ABSENT_FROM_REPO',
+    prodVersion: 6,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    blocksRevocation: true,
+  },
+  {
+    name: 'scpi-product-page-discover',
+    reason: 'SOURCE_ABSENT_FROM_REPO',
+    prodVersion: 6,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    blocksRevocation: true,
+  },
+  {
+    name: 'scpi-quarterly-certify',
+    reason: 'SOURCE_ABSENT_FROM_REPO',
+    prodVersion: 6,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    blocksRevocation: true,
+  },
+  {
+    name: 'scpi-strict-tof-repair',
+    reason: 'SOURCE_ABSENT_FROM_REPO',
+    prodVersion: 8,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    blocksRevocation: true,
+  },
+  {
+    // Fonction déployée dont le **nom est du code source collé** (4 386 caractères). Elle
+    // duplique le corps de `send-lead-notification` v9, `verify_jwt=true`, et lit la clé
+    // legacy en direct. Elle est invisible dans toute liste lue à l'œil : seul un comptage
+    // exhaustif la trouve. Ne pas la supprimer sans autorisation — c'est une mutation de
+    // production — mais elle interdit la révocation tant qu'elle existe et lit cette clé.
+    name: 'send-lead-notificationimport---serve---from--https---deno-land-std-0-224-0-http-server-ts---import---createClient---from--https---esm-sh--supabase-supabase-js-2----const-corsHeaders--------Access-Control-Allow-Origin-----------Access-Control-Allow-Headers--------authorization--x-client-info--apikey--content-type------Access-Control-Allow-Methods----POST--OPTIONS-------serve-async--req---------if--req-method------OPTIONS---------return-new-Response--ok-----headers--corsHeaders------------try-------const-body---await-req-json---catch------------------const-request_id---body--request_id-------if---request_id----------return-new-Response----------JSON-stringify---ok--false--error---request_id-missing--------------------------status--400------------headers-------corsHeaders---Content-Type----application-json------------------------------------const-SUPABASE_URL---Deno-env-get--SUPABASE_URL--------const-SERVICE_ROLE_KEY---Deno-env-get--SUPABASE_SERVICE_ROLE_KEY--------if---SUPABASE_URL-----SERVICE_ROLE_KEY----------throw-new-Error--Missing-SUPABASE_URL-or-SUPABASE_SERVICE_ROLE_KEY---------------const-supabase---createClient-SUPABASE_URL--SERVICE_ROLE_KEY-----------1--Lire-le-lead-en-base-----const---data--lead--error--leadErr-----await-supabase--------from--contact_submissions----------select-----------------------id--------------created_at--------------form_type--------------context_slug--------------page_url--------------email--------------prenom--------------nom--------------telephone--------------utm_source--------------utm_medium--------------utm_campaign--------------gclid--------------answers--------------notified_at-------------join----------------------eq--request_id---request_id---------maybeSingle---------if--leadErr--throw-new-Error-leadErr-message-------if---lead--throw-new-Error--Lead-not-found-for-request_id------------2--Anti-doublon--d-j--notifi-----stop-----if--lead-notified_at----------return-new-Response-JSON-stringify---ok--true--skipped--true---------------headers-------corsHeaders---Content-Type----application-json--------------------------const-ADMIN_EMAIL---Deno-env-get--ADMIN_EMAIL--------const-RESEND_API_KEY---Deno-env-get--RESEND_API_KEY---------if---ADMIN_EMAIL--throw-new-Error--Missing-ADMIN_EMAIL-secret--------if---RESEND_API_KEY--throw-new-Error--Missing-RESEND_API_KEY-secret---------const-fullName------lead-prenom----------lead-nom---------trim---------const-subject----Nouveau-lead-----lead-form_type-----n-a------lead-context_slug-----n-a-----------const-text------------Date----lead-created_at-----------Email----lead-email-----------Nom----fullName-----n-a------------T-l-phone----lead-telephone-----n-a------------Page----lead-page_url-----n-a------------Form----lead-form_type-----n-a------------Context----lead-context_slug-----n-a------------UTM----lead-utm_source------------lead-utm_medium------------lead-utm_campaign-----------------gclid----lead-gclid-----------------Answers----JSON-stringify-lead-answers------------------request_id----request_id----------join---n------------3--Envoi-email-via-Resend-----const-resendResp---await-fetch--https---api-resend-com-emails-----------method---POST---------headers------------Authorization---Bearer---RESEND_API_KEY-------------Content-Type----application-json------------------body--JSON-stringify--------------IMPORTANT--adapte--from--selon-ton-compte-Resend--domaine-v-rifi--recommand-----------from---MaximusSCPI--onboarding-resend-dev------------to---ADMIN_EMAIL-----------subject----------text-------------------------if---resendResp-ok----------const-errText---await-resendResp-text--------------log-d-erreur-en-base-------await-supabase----------from--contact_submissions------------update---notified_error--errText-------------eq--request_id---request_id----------throw-new-Error--Resend-error----errText-------------------4--Marquer-comme-notifi------await-supabase--------from--contact_submissions----------update---notified_at--new-Date---toISOString----notified_error--null-----------eq--request_id---request_id--------return-new-Response-JSON-stringify---ok--true-------------headers-------corsHeaders---Content-Type----application-json-----------------catch--e--------return-new-Response-JSON-stringify---ok--false--error--String-e--------------status--500--------headers-------corsHeaders---Content-Type----application-json--------------------',
+    reason: 'PROD_DRIFT_PENDING_DEPLOY',
+    prodVersion: 9,
+    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    blocksRevocation: true,
+  },
+  {
+    name: 'brevo-setup-recovery201',
+    reason: 'NO_SERVICE_KEY_READ',
+    prodVersion: 14,
+    keyConsumer: 'aucune lecture de clé de service (mesuré sur les octets déployés)',
+    blocksRevocation: false,
+  },
+  {
+    name: 'client-access-admin',
+    reason: 'NO_SERVICE_KEY_READ',
+    prodVersion: 6,
+    keyConsumer: 'aucune lecture de clé de service (mesuré sur les octets déployés)',
+    blocksRevocation: false,
+  },
+  {
+    name: 'maximus-netlify-one-shot',
+    reason: 'NO_SERVICE_KEY_READ',
+    prodVersion: 10,
+    keyConsumer: 'aucune lecture de clé de service (mesuré sur les octets déployés)',
+    blocksRevocation: false,
+  },
+  {
+    name: 'scpi-backfill-discover',
+    reason: 'NO_SERVICE_KEY_READ',
+    prodVersion: 6,
+    keyConsumer: 'aucune lecture de clé de service (mesuré sur les octets déployés)',
+    blocksRevocation: false,
+  },
+  {
+    name: 'scpi-historical-trigger',
+    reason: 'NO_SERVICE_KEY_READ',
+    prodVersion: 6,
+    keyConsumer: 'aucune lecture de clé de service (mesuré sur les octets déployés)',
+    blocksRevocation: false,
+  },
+  {
+    name: 'scpi-pdf-inspect',
+    reason: 'NO_SERVICE_KEY_READ',
+    prodVersion: 6,
+    keyConsumer: 'aucune lecture de clé de service (mesuré sur les octets déployés)',
+    blocksRevocation: false,
+  },
+  {
+    name: 'scpi-pdf-text-test',
+    reason: 'NO_SERVICE_KEY_READ',
+    prodVersion: 22,
+    keyConsumer: 'aucune lecture de clé de service (mesuré sur les octets déployés)',
+    blocksRevocation: false,
+  },
+  {
+    name: 'scpi-source-audit',
+    reason: 'NO_SERVICE_KEY_READ',
+    prodVersion: 6,
+    keyConsumer: 'aucune lecture de clé de service (mesuré sur les octets déployés)',
+    blocksRevocation: false,
+  },
+  {
+    name: 'scpi-trajectory-qa',
+    reason: 'NO_SERVICE_KEY_READ',
+    prodVersion: 6,
+    keyConsumer: 'aucune lecture de clé de service (mesuré sur les octets déployés)',
+    blocksRevocation: false,
+  },
+  {
+    name: 'scpi-trajectory-read',
+    reason: 'NO_SERVICE_KEY_READ',
+    prodVersion: 6,
+    keyConsumer: 'aucune lecture de clé de service (mesuré sur les octets déployés)',
     blocksRevocation: false,
   },
 ];
@@ -1216,6 +1394,7 @@ export function buildManifest(
   prodEvidence = readProdEvidence,
   attestationReader = readAttestation,
   trustAnchor = readTrustAnchor().anchor,
+  keyConsumerEvidence = () => null,
 ) {
   const functions = PERIMETER.map((fn) => {
     const repo = resolveRepoFingerprint(fn);
@@ -1448,6 +1627,27 @@ export function buildManifest(
     };
   });
 
+  // Couverture mesurée du registre : chaque entrée n'est classée que si une capture des
+  // octets déployés a été fournie. Une absence de capture n'est jamais une conformité —
+  // c'est exactement ainsi que 11 consommateurs directs ont pu rester invisibles.
+  const capturedEvidence = keyConsumerEvidence?.() ?? null;
+  const keyConsumerCoverage = (() => {
+    const declared = [...PERIMETER, ...OUT_OF_PERIMETER];
+    if (!Array.isArray(capturedEvidence)) {
+      return { measured: 0, unmeasured: declared.length, divergences: null };
+    }
+    const divergences = diffRegistryAgainstEvidence(
+      { functions: PERIMETER, outOfPerimeter: OUT_OF_PERIMETER },
+      capturedEvidence,
+    );
+    const measured = declared.filter((d) => capturedEvidence.some((e) => e.name === d.name)).length;
+    return {
+      measured,
+      unmeasured: declared.length - measured,
+      divergences: divergences.length,
+    };
+  })();
+
   const counts = {
     initialPerimeter: PERIMETER.length,
     deployed: functions.filter((f) => f.deployState === 'DEPLOYED').length,
@@ -1461,6 +1661,11 @@ export function buildManifest(
     preDeployReady: functions.filter((f) => f.rollback.preDeployReady).length,
     postDeployReady: functions.filter((f) => f.rollback.postDeployReady).length,
     rollbackReady: functions.filter((f) => f.rollback.ready).length,
+    // Couverture mesurée : une entrée du registre n'est classée que sur les octets
+    // réellement déployés. `undefined` (aucune capture fournie) ne vaut pas « conforme ».
+    keyConsumerMeasured: keyConsumerCoverage.measured,
+    keyConsumerUnmeasured: keyConsumerCoverage.unmeasured,
+    keyConsumerDivergences: keyConsumerCoverage.divergences,
   };
 
   return {
@@ -1475,6 +1680,8 @@ export function buildManifest(
     functions,
     outOfPerimeter: OUT_OF_PERIMETER,
     revocationAllowed: counts.revocationBlockers === 0
+      && keyConsumerCoverage.unmeasured === 0
+      && keyConsumerCoverage.divergences === 0
       && functions.every((f) => f.deployState === 'DEPLOYED')
       && functions.every((f) => f.rollback.ready),
   };
