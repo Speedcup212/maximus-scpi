@@ -226,7 +226,8 @@ Taux de distribution*
 `);
 
   // 4,28 % doit valoir 0,0428 ; la décimale binaire n'est exacte à 1e-15.
-  assert.ok(Math.abs(r.chiffres_cles.taux_distribution - 0.0428) < 1e-9);
+  const td = r.chiffres_cles.taux_distribution;
+  assert.ok(typeof td === 'number' && Math.abs(td - 0.0428) < 1e-9);
 });
 
 test('TOF : un libellé coupé et suivi d’un astérisque reste reconnu', () => {
