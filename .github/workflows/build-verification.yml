@@ -215,10 +215,33 @@ jobs:
       - name: SCPI geometric series parity with proof package
         run: node --import tsx/esm --test scripts/scpi-crash-gates/kyaneosT3Parity.test.mjs
 
-      # Preuves sur le PDF officiel : SKIPPED sans KYANEOS_T3_PDF, jamais
-      # « réussi par défaut ». L'étape n'échoue donc pas sur un simple skip.
-      - name: SCPI PDF views on official document (skips without KYANEOS_T3_PDF)
-        run: node --import tsx/esm --test scripts/scpi-crash-gates/kyaneosT3PdfViews.test.mjs
+      # Preuves sur le PDF officiel : SKIPPED sans document, jamais « réussi par
+      # défaut ». L'émetteur exige un User-Agent navigateur ; si le
+      # téléchargement échoue, l'étape se déclare non concluante SANS échouer.
+      # Si le document est obtenu ET son empreinte vérifiée, la preuve 8/8
+      # devient bloquante — c'est tout l'intérêt.
+      - name: SCPI PDF proof on official bulletin (8/8, skips if unavailable)
+        run: |
+          PDF=/tmp/kyaneos-t3.pdf
+          EXPECTED=4def42a528fa1b75372bc132607895169dbc75899c824a55756ddefdff69413c
+          URL=https://kyaneosam.com/wp-content/uploads/2026/11/SCPI-KP-Bulletin-trimestriel-3T2026.pdf
+          if ! curl -sS -f -L -m 60 \
+              -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36" \
+              -o "$PDF" "$URL"; then
+            echo "::notice::Bulletin officiel indisponible depuis la CI : preuve PDF non concluante (pas un succès)."
+            exit 0
+          fi
+          ACTUAL=$(sha256sum "$PDF" | cut -d' ' -f1)
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::notice::Empreinte $ACTUAL differente de $EXPECTED : document change, preuve PDF non concluante."
+            exit 0
+          fi
+          echo "Document officiel obtenu, empreinte verifiee : la preuve devient bloquante."
+          KYANEOS_T3_PDF="$PDF" node --import tsx/esm --test \
+            scripts/scpi-crash-gates/kyaneosT3PdfViews.test.mjs \
+            scripts/scpi-crash-gates/kyaneosT3Parity.test.mjs
+          node scripts/scpi-crash-gates/kyaneosT3ExtractionProof.mjs --pdf "$PDF" > /tmp/scpi-proof.json
+          node -e "const p=require('/tmp/scpi-proof.json');const e=p.extraction;console.log('wired '+e.matched+'/'+e.total+' complete='+e.complete);console.log('pre-fix '+p.preFixExtraction.matched+'/'+p.preFixExtraction.total);if(!e.complete){process.exit(1);}"
 
       - name: SCPI bulletin extraction label/value binding proof
         run: node --test scripts/scpi-crash-gates/kyaneosT3ExtractionProof.test.mjs
