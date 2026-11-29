@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import pdfParse from 'pdf-parse';
-import { extractFromText, toExtractedMetrics, type ExtractionResult } from '../../../scpi-ingestion/src/extractor';
+import { toExtractedMetrics, type ExtractionResult } from '../../../scpi-ingestion/src/extractor';
+import { extractFromTextAndLayout } from '../../../scpi-ingestion/src/extractWithLayout';
+import { readPdfViews, type PdfParser } from '../../../scpi-ingestion/src/pdfLayout';
 import { runQa } from '../../../scpi-ingestion/src/qa';
 
 type SourceRow = {
@@ -751,18 +753,24 @@ export async function processNextScpiBulletin(client: SupabaseClient): Promise<P
       };
     }
 
-    const parsed = await pdfParse(buffer);
-    const text = parsed.text || '';
+    // Une seule passe PDF : le texte reste celui du rendu ligne à ligne (aucun
+    // changement pour les bulletins sans tableau de colonnes), et la géométrie
+    // sert à la lecture fail-closed de la série de capital.
+    const views = await readPdfViews(buffer, pdfParse as unknown as PdfParser);
+    const text = views.text || '';
     if (text.trim().length < 200) {
       throw new Error('Texte PDF insuffisant pour une extraction fiable.');
     }
 
-    const extraction = extractFromText(text);
-    const qa = runQa(toExtractedMetrics(extraction));
     const periodFromPdf = parsePeriod(
       `${candidate.linkText} ${filenameFromUrl(candidate.pdfUrl)} ${text.slice(0, 6_000)}`
     );
     const period = candidate.period || periodFromPdf?.period || null;
+
+    // L'alignement exige de nommer la colonne à adopter : sans période connue,
+    // il n'est pas tenté et l'extraction reste celle de l'extracteur.
+    const { extraction, alignment } = extractFromTextAndLayout(text, views.layout, period);
+    const qa = runQa(toExtractedMetrics(extraction));
 
     if (!period) {
       await updateRegistry(client, source.scpi_slug, {
@@ -842,7 +850,22 @@ export async function processNextScpiBulletin(client: SupabaseClient): Promise<P
           source_url: candidate.pdfUrl,
           run_id: `netlify-${new Date().toISOString()}`,
           found_at: new Date().toISOString(),
-          extraction_json: extraction,
+          extraction_json: {
+            ...extraction,
+            // Décision d'alignement conservée avec l'extraction : elle explique
+            // pourquoi un nombre de parts est présent ou absent, sans jamais
+            // transformer une absence en valeur rassurante.
+            column_alignment: {
+              applied: alignment.applied,
+              reason: alignment.reason,
+              expected_period: alignment.expectedPeriod,
+              aligned_parts: alignment.alignedParts,
+              parts_from_text_pipeline: alignment.partsFromTextPipeline,
+              reconciliation_ok: alignment.reconciliationOk,
+              header_periods: alignment.headerPeriods,
+              capitalisation_provenance: alignment.capitalisationProvenance,
+            },
+          },
           qa_status: qaStatus,
           extraction_confidence: extraction.confidence,
           processed_at: new Date().toISOString(),
@@ -893,9 +916,11 @@ export async function processNextScpiBulletin(client: SupabaseClient): Promise<P
       source_period: period,
       extraction_confidence: extraction.confidence,
       metrics_count: metricsCount,
+      // Trace de la décision d'alignement : adoptée ou non, et pourquoi. Un
+      // `applied: false` est une information, jamais un échec silencieux.
       message: rejected.length
-        ? `Extraction partielle : ${rejected.join(' | ')}`
-        : `${metricsCount} indicateurs extraits et stockés ; promotion suspendue jusqu'à preuve indépendante par champ.`,
+        ? `Extraction partielle : ${rejected.join(' | ')} ; alignement=${alignment.reason}`
+        : `${metricsCount} indicateurs extraits et stockés ; alignement=${alignment.reason} ; promotion suspendue jusqu'à preuve indépendante par champ.`,
     });
 
     return {
