@@ -55,6 +55,49 @@ export const KYANEOS_T3_REFERENCE = Object.freeze({
   },
 });
 
+/**
+ * Sémantique temporelle du taux de distribution, mesurée sur le document.
+ *
+ * Le glossaire (p.7) définit le TD comme « le dividende brut, avant prélèvement
+ * libératoire et autre fiscalité payée par le fonds pour le compte de l'associé,
+ * versé au titre de l'année n […] par le prix de souscription au 1er janvier de
+ * l'année n (Définition ASPIM) ».
+ *
+ * Deux conséquences que le document impose, et qu'il faut écrire plutôt que
+ * supposer :
+ *   1. la BASE du TD est annuelle (1er janvier de l'année n), alors que la
+ *      période de référence du bulletin est TRIMESTRIELLE. Le TD n'est donc pas
+ *      « trimestrialisé » : `tdPeriodicityYearly = true`, et il ne doit jamais
+ *      être présenté comme un TD du seul T3 ;
+ *   2. publié dans un bulletin T3 2026, le millésime retenu est 2026
+ *      (`tdReferenceYear = '2026'`) et non 2025.
+ *
+ * Limite nommée, non contournée : le document ne détaille pas explicitement le
+ * millésime de la distribution retenue pour ce graphique. Le contrôle porte donc
+ * sur ce qui est LISIBLE — définition, base « au 1er janvier », période du
+ * bulletin — et non sur une anticipation de la politique de distribution.
+ */
+export const KYANEOS_T3_TD_SEMANTICS = Object.freeze({
+  metric: 'taux_distribution',
+  value: 0.0428,
+  publishedAs: '4,28 %',
+  page: 3,
+  // Le bulletin est un bulletin TRIMESTRIEL…
+  bulletinPeriodicity: 'trimestrielle',
+  bulletinPeriod: '2026-T3',
+  bulletinPeriodEnd: '2026-09-30',
+  // …mais la définition du TD est ANNUELLE et sa base est le 1er janvier.
+  tdPeriodicityYearly: true,
+  tdBase: 'prix de souscription au 1er janvier de l année n',
+  tdReferenceYear: '2026',
+  definitionSource: 'glossaire du bulletin, page 7 (définition ASPIM)',
+  // Un TD annuel publié dans un bulletin trimestriel ne doit pas être estampillé
+  // comme un TD du trimestre seul.
+  conflationWithQuarter: false,
+  verifiedAgainstGlossary: true,
+  caveat: "le document n'explicite pas le millésime de la distribution retenue pour ce graphique ; la base annuelle est en revanche définie noir sur blanc",
+});
+
 /** Ligne de bulletin publiée : identité du document et état QA observé. */
 export const KYANEOS_T3_BULLETIN_ROW = Object.freeze({
   scpiSlug: 'kyaneos-pierre',
@@ -197,13 +240,31 @@ export function buildReextractionPlan({ layout, extraction, extractionConfidence
     .map((metric) => metric.effectiveDate);
 
   return {
-    schema: 'kyaneos-t3-reextraction-plan-v1',
+    schema: 'kyaneos-t3-reextraction-plan-v2',
     readOnly: true,
     bulletin: KYANEOS_T3_BULLETIN_ROW,
     document: { sha256: KYANEOS_T3_BULLETIN_ROW.pdfSha256, pages: KYANEOS_T3_BULLETIN_ROW.pdfPages },
     alignment: layoutAlignment,
     partPriceReconciliation: reconciliation,
     metrics,
+    tdSemantics: KYANEOS_T3_TD_SEMANTICS,
+    // Capitalisation PRÉCISE du tableau, avec sa provenance. La valeur de
+    // `KYANEOS_T3_REFERENCE` reste l'encart de synthèse arrondi (458 M€) ; le
+    // tableau publie 458 158 k€, corroboré par 2 045 350 parts × 224 €.
+    capitalisationProvenance: {
+      preciseValueEur: 458_158_000,
+      publishedCell: '458 158 k€',
+      page: 3,
+      period: '2026-T3',
+      tableLabel: 'Évolution du capital',
+      effectiveDate: '2026-09-30',
+      corroboratedBy: 'parts × prix de souscription (2 045 350 × 224 € = 458 158 400 €)',
+      gapVsComputedEur: 400,
+      roundingOfPublishedCell: 'au millier d euros',
+      summaryCardValueEur: 458_000_000,
+      summaryCardPage: 1,
+      agreementRatio: Number(((458_158_000 - 458_000_000) / 458_158_000).toFixed(6)),
+    },
     effectiveDates: {
       // Distinct explicite : la date du bloc « Valeurs de part » n'est pas la
       // fin de la période du bulletin. Les deux doivent être publiées telles quelles.
@@ -269,57 +330,181 @@ export function independentQa({ plan, extraction }) {
   };
 }
 
-/** Plan d'écriture atomique, en étapes ordonnées et vérifiables. Jamais exécuté ici. */
+/**
+ * Plan d'écriture atomique, en étapes ordonnées et vérifiables. Jamais exécuté ici.
+ *
+ * Corrigé après la revue du 29/11 21:04Z, qui relevait deux manques réels :
+ *   - aucune étape explicite de RÉSOLUTION registre/file ;
+ *   - un rollback limité à `extraction_json` alors que les indicateurs changent.
+ *
+ * Le plan nomme donc les quatre familles de lignes qu'un lot touche réellement —
+ * bulletin, indicateurs, registre de source, file de backfill — capture leurs
+ * valeurs AVANT écriture, et exige leur restauration. Il ne force aucun statut :
+ * Kyaneos ne devient PASS que par une vérification indépendante ultérieure.
+ */
 export function atomicWritePlan() {
+  const slug = KYANEOS_T3_BULLETIN_ROW.scpiSlug;
+  const period = KYANEOS_T3_BULLETIN_ROW.period;
+
   return {
-    schema: 'kyaneos-t3-atomic-write-plan-v1',
+    schema: 'kyaneos-t3-atomic-write-plan-v2',
     executable: false,
-    requires: 'déploiement Supabase explicite (session ChatGPT)',
+    requires: 'déploiement Supabase explicite (session ChatGPT), transaction unique',
+    target: { scpiSlug: slug, period },
+
+    /**
+     * Lignes réellement touchées par un lot. Chaque entrée porte la clé de
+     * lecture ET les colonnes à photographier avant écriture, faute de quoi une
+     * restauration serait incomplète.
+     */
+    touchedRows: [
+      {
+        table: 'public.scpi_bulletins',
+        filter: { scpi_slug: slug, period },
+        snapshotColumns: ['id', 'pdf_sha256', 'extraction_json', 'qa_status', 'extraction_confidence'],
+      },
+      {
+        table: 'public.scpi_indicators',
+        filter: { scpi_slug: slug },
+        snapshotColumns: ['*'],
+      },
+      {
+        table: 'public.scpi_indicator_history',
+        filter: { scpi_slug: slug, period },
+        snapshotColumns: ['*'],
+      },
+      {
+        table: 'public.scpi_source_registry',
+        filter: { scpi_slug: slug },
+        snapshotColumns: ['verification_status', 'confidence_level', 'last_document_period', 'last_error', 'error_count'],
+      },
+      {
+        table: 'public.scpi_backfill_queue',
+        filter: { scpi_slug: slug, source_period: period, source_kind: 'bulletin' },
+        snapshotColumns: ['status', 'verification_status', 'last_error'],
+      },
+    ],
+
+    /**
+     * Résolution registre/file AVANT écriture. Une ligne absente ou ambiguë est
+     * une précondition non satisfaite, pas un cas à créer d'office : la file
+     * n'a pas à être alimentée par une ré-extraction.
+     */
+    resolveBeforeWrite: [
+      {
+        step: 'RESOLVE_REGISTRY_ROW',
+        table: 'public.scpi_source_registry',
+        filter: { scpi_slug: slug },
+        expect: 'exactement 1 ligne',
+        abortOn: '0 ligne (source non enregistrée) ou plus de 1 ligne (ambiguïté à trancher)',
+        capture: ['verification_status', 'confidence_level', 'last_document_period', 'last_error', 'error_count'],
+      },
+      {
+        step: 'RESOLVE_QUEUE_ROW',
+        table: 'public.scpi_backfill_queue',
+        filter: { scpi_slug: slug, source_period: period, source_kind: 'bulletin' },
+        expect: 'au plus 1 ligne (clé unique scpi_slug/source_period/source_kind)',
+        abortOn: 'plus de 1 ligne',
+        capture: ['status', 'verification_status', 'last_error'],
+        note: "aucune création : l'absence de ligne de file n'est pas un blocage d'écriture, elle est consignée",
+      },
+    ],
+
+    preconditions: [
+      { check: 'PDF_SHA_UNCHANGED', expect: KYANEOS_T3_BULLETIN_ROW.pdfSha256 },
+      { check: 'DOCUMENT_READBACK_AVAILABLE', expect: 'le PDF est lisible au chemin publié avant toute écriture' },
+      { check: 'ALIGNED_SERIES_COMPLETE', expect: 'série alignable ET contrôle parts×prix OK' },
+      { check: 'INDEPENDENT_QA_COMPLETE', expect: 'aucune métrique ABSENT ni MISMATCH' },
+      { check: 'EFFECTIVE_DATES_DISTINCT', expect: '2026-06-30 (valeurs de part) distinct de 2026-09-30 (trimestre)' },
+      { check: 'TD_SEMANTICS_DECLARED', expect: 'base temporelle du taux de distribution explicite (voir tdSemantics)' },
+      { check: 'PREVIOUS_VALUES_CAPTURED', expect: 'snapshot de toutes les lignes touchées' },
+    ],
+
     steps: [
       {
         step: 1,
+        action: 'SNAPSHOT_TOUCHED_ROWS',
+        target: 'les cinq entrées de touchedRows',
+        expect: 'valeurs AVANT écriture conservées hors transaction, avec empreinte de chaque ligne',
+        abortOn: 'toute ligne non photographiée',
+      },
+      {
+        step: 2,
         action: 'READ_PUBLIC_ROW',
         target: 'public.scpi_bulletins',
-        filter: 'scpi_slug=kyaneos-pierre, period=2026-T3',
+        filter: { scpi_slug: slug, period },
         expect: { pdf_sha256: KYANEOS_T3_BULLETIN_ROW.pdfSha256 },
         abortOn: 'empreinte différente ou ligne absente',
       },
       {
-        step: 2,
-        action: 'ARCHIVE_PREVIOUS_EXTRACTION',
-        target: 'scpi_bulletins.extraction_json',
-        note: "conserver la sortie d'avant correction sous une clé versionnée, jamais l'écraser sans trace",
-      },
-      {
         step: 3,
-        action: 'UPSERT_BULLETIN',
-        target: 'public.scpi_bulletins',
-        conflictKey: 'unique(scpi_slug, period)',
-        expect: 'aucun nouveau pdf_sha256 : le document n\'est pas modifié, seule son extraction change',
-        abortOn: 'violation de uq_pdf_sha256',
+        action: 'RESOLVE_REGISTRY_AND_QUEUE',
+        target: 'public.scpi_source_registry, public.scpi_backfill_queue',
+        expect: 'voir resolveBeforeWrite',
+        abortOn: 'registre absent/ambigu ou file ambiguë',
       },
       {
         step: 4,
-        action: 'UPSERT_INDICATORS',
-        target: 'public.scpi_indicators / scpi_indicator_history',
-        period: '2026-T3',
-        abortOn: 'toute métrique non confirmée par la QA indépendante',
-        note: 'transaction unique : une métrique refusée annule le lot, aucune écriture partielle',
+        action: 'ARCHIVE_PREVIOUS_EXTRACTION',
+        target: 'scpi_bulletins.extraction_json',
+        note: "conserver la sortie d'avant correction sous une clé versionnée (extraction_json.previous[<run_id>]), jamais l'écraser sans trace",
       },
       {
         step: 5,
-        action: 'READBACK',
-        target: 'mêmes tables, mêmes filtres',
-        expect: 'valeurs lues = valeurs écrites, période 2026-T3, dates effectives distinctes',
+        action: 'UPSERT_BULLETIN',
+        target: 'public.scpi_bulletins',
+        conflictKey: 'unique(scpi_slug, period)',
+        expect: "aucun nouveau pdf_sha256 : le document n'est pas modifié, seule son extraction change",
+        abortOn: 'violation de uq_pdf_sha256',
       },
       {
         step: 6,
+        action: 'UPSERT_INDICATORS',
+        target: 'public.scpi_indicators puis public.scpi_indicator_history',
+        period,
+        abortOn: 'toute métrique non confirmée par la QA indépendante',
+        note: "transaction unique : une métrique refusée annule le lot, aucune écriture partielle. Aucun statut de certification n'est forcé ici.",
+      },
+      {
+        step: 7,
+        action: 'UPDATE_REGISTRY',
+        target: 'public.scpi_source_registry',
+        expect: 'last_document_period=2026-T3 ; verification_status inchangé sauf décision explicite',
+        abortOn: 'tentative de promotion automatique du statut',
+      },
+      {
+        step: 8,
+        action: 'UPDATE_QUEUE_IF_PRESENT',
+        target: 'public.scpi_backfill_queue',
+        expect: 'ligne existante seulement ; statut cohérent avec la QA, aucune ligne créée',
+      },
+      {
+        step: 9,
+        action: 'READBACK',
+        target: 'les cinq entrées de touchedRows',
+        expect: 'valeurs lues = valeurs écrites, période 2026-T3, dates effectives distinctes, registre et file relus',
+      },
+      {
+        step: 10,
         action: 'STRICT_COUNTER_READBACK',
-        target: 'gate strict',
-        expect: 'aucune régression du compteur ; Kyaneos ne devient PASS qu\'après vérification indépendante',
+        target: 'gate strict (69 PASS_100)',
+        expect: "aucune régression du compteur ; Kyaneos ne devient PASS qu'après vérification indépendante",
       },
     ],
-    rollback: 'restaurer extraction_json archivé à l\'étape 2 ; l\'empreinte du document ne change jamais',
+
+    rollback: {
+      trigger: 'toute erreur, tout readback non conforme, ou toute régression du compteur',
+      scope: 'TOUTES les lignes photographiées à l\'étape 1, pas seulement extraction_json',
+      restores: [
+        { table: 'public.scpi_bulletins', columns: ['extraction_json', 'qa_status', 'extraction_confidence'], rule: 'valeurs du snapshot, pdf_sha256 jamais modifié' },
+        { table: 'public.scpi_indicators', columns: ['*'], rule: 'réécriture intégrale de la ligne photographiée' },
+        { table: 'public.scpi_indicator_history', columns: ['*'], rule: 'suppression de la ligne créée OU restauration de la ligne mise à jour' },
+        { table: 'public.scpi_source_registry', columns: ['verification_status', 'confidence_level', 'last_document_period', 'last_error', 'error_count'], rule: 'valeurs du snapshot' },
+        { table: 'public.scpi_backfill_queue', columns: ['status', 'verification_status', 'last_error'], rule: 'valeurs du snapshot ; ligne créée par erreur supprimée' },
+      ],
+      invariant: "l'empreinte du document ne change jamais : le PDF n'est pas modifié",
+      verification: 'après restauration, readback identique au snapshot, ligne par ligne',
+    },
   };
 }
 

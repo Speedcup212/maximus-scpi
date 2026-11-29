@@ -207,6 +207,14 @@ jobs:
       - name: SCPI bulletin extraction test
         run: node --import tsx/esm --test scpi-ingestion/src/extractor.test.ts
 
+      - name: SCPI geometric column series fail-closed tests
+        run: |
+          node --import tsx/esm --test scpi-ingestion/src/columnSeries.test.ts
+          node --import tsx/esm --test scpi-ingestion/src/pdfLayout.test.ts
+
+      - name: SCPI geometric series parity with proof package
+        run: node --import tsx/esm --test scripts/scpi-crash-gates/kyaneosT3Parity.test.mjs
+
       - name: SCPI bulletin extraction label/value binding proof
         run: node --test scripts/scpi-crash-gates/kyaneosT3ExtractionProof.test.mjs
 

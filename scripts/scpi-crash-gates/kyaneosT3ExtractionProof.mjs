@@ -52,9 +52,25 @@ export const KYANEOS_T3_EXPECTED = Object.freeze({
   tof: { value: 0.885, page: 3, label: "Taux d'occupation financier 88,5 %", unit: 'decimal' },
   td: { value: 0.0428, page: 3, label: 'Taux de distribution 4,28 %', unit: 'decimal' },
   // Le bulletin publie deux granularités de la même grandeur : l'encart de
-  // synthèse « Capitalisation 458 M€ » et le tableau « 458 158 k€ ». L'extracteur
-  // retient l'encart. Les deux lectures sont exactes ; seule la précision diffère.
-  capitalisationEur: { value: 458_000_000, page: 1, label: 'Capitalisation 458 M€ (encart)', unit: 'EUR' },
+  // synthèse « Capitalisation 458 M€ » (p.1) et le tableau « 458 158 k€ » (p.3).
+  // Le parcours raccordé lit la valeur PRÉCISE du tableau, corroborée par
+  // 2 045 350 parts × 224 € = 458 158 400 €. La référence porte donc sur le
+  // tableau ; l'encart est conservé comme témoin de granularité ci-dessous.
+  capitalisationEur: {
+    value: 458_158_000, page: 3, label: 'Capitalisation 458 158 k€ (tableau)', unit: 'EUR',
+  },
+  nombreParts: { value: 2_045_350, page: 3, label: 'Nombre de parts 2026-T3', unit: 'parts' },
+});
+
+/**
+ * Seconde granularité publiée pour la capitalisation : l'encart de synthèse
+ * arrondi au million. Conservé pour vérifier que l'écart avec la valeur précise
+ * reste un arrondi (0,03 %) et non un désaccord.
+ */
+export const KYANEOS_T3_CAPITALISATION_SUMMARY_CARD = Object.freeze({
+  value: 458_000_000,
+  page: 1,
+  label: 'Capitalisation 458 M€ (encart de synthèse)',
 });
 
 /**
@@ -114,12 +130,60 @@ export function compareExtraction(extraction, expected = KYANEOS_T3_EXPECTED) {
 
   const matched = checks.filter((c) => c.status === 'MATCH').length;
   return {
-    schema: 'kyaneos-t3-extraction-proof-v1',
+    schema: 'kyaneos-t3-extraction-proof-v2',
     checks,
     partsRefusal,
     matched,
     total: checks.length,
     complete: matched === checks.length && partsRefusal.status === 'REFUSED_UNALIGNABLE_COLUMNS',
+  };
+}
+
+/**
+ * Compare une extraction obtenue par le parcours RACCORDÉ (série géométrique
+ * fail-closed) aux huit grandeurs relevées à la main.
+ *
+ * Après raccordement, `nombre_parts` n'est plus refusé : il est lu dans la
+ * colonne 2026-T3 par géométrie. Une valeur ABSENTE ou fausse redevient donc un
+ * échec de plein droit, et non plus un refus documenté.
+ */
+export function compareWiredExtraction(extraction, expected = KYANEOS_T3_EXPECTED) {
+  const actual = {
+    prixSouscription: extraction?.chiffres_cles?.prix_part ?? null,
+    valeurRealisation: extraction?.maximus_indicators?.valeur_realisation ?? null,
+    valeurReconstitution: extraction?.valorisation_risque?.prix_reconstitution ?? null,
+    valeurRetrait: extraction?.maximus_indicators?.prix_retrait ?? null,
+    tof: extraction?.chiffres_cles?.taux_occupation_financier ?? null,
+    td: extraction?.chiffres_cles?.taux_distribution ?? null,
+    capitalisationEur: extraction?.chiffres_cles?.capitalisation ?? null,
+    nombreParts: extraction?.chiffres_cles?.nombre_parts ?? null,
+  };
+
+  const checks = Object.entries(expected).map(([key, spec]) => {
+    const got = actual[key];
+    const ok = typeof got === 'number' && Math.abs(got - spec.value) < 1e-9;
+    return {
+      metric: key,
+      label: spec.label,
+      page: spec.page,
+      unit: spec.unit,
+      expected: spec.value,
+      actual: got ?? null,
+      status: ok ? 'MATCH' : got === null || got === undefined ? 'ABSENT' : 'MISMATCH',
+    };
+  });
+
+  const matched = checks.filter((check) => check.status === 'MATCH').length;
+  return {
+    schema: 'kyaneos-t3-extraction-proof-v2',
+    mode: 'wired-extension-pipeline',
+    checks,
+    matched,
+    total: checks.length,
+    complete: matched === checks.length,
+    blockedBy: checks
+      .filter((check) => check.status !== 'MATCH')
+      .map((check) => `${check.metric}:${check.status}`),
   };
 }
 
@@ -173,14 +237,22 @@ async function main(argv) {
   assertOfficialDocument(observedSha);
 
   const pdfParse = (await import('pdf-parse')).default;
-  const parsed = await pdfParse(buffer);
-
-  const extractorPath = resolve(repoRoot, 'scpi-ingestion/src/extractor.ts');
   const { tsImport } = await import('tsx/esm/api');
-  const { extractFromText } = await tsImport(extractorPath, import.meta.url);
+  const { extractWithLayout } = await tsImport(
+    resolve(repoRoot, 'scpi-ingestion/src/extractWithLayout.ts'), import.meta.url,
+  );
 
-  const extraction = extractFromText(parsed.text);
-  const result = compareExtraction(extraction);
+  // Deux mesures, sur le MÊME document :
+  //   - `preFix` : l'extracteur ligne à ligne seul, qui montre le refus d'origine ;
+  //   - `wired`  : le parcours monté, série géométrique fail-closed incluse.
+  const parsed = await pdfParse(buffer);
+  const { extractFromText } = await tsImport(
+    resolve(repoRoot, 'scpi-ingestion/src/extractor.ts'), import.meta.url,
+  );
+  const preFix = compareExtraction(extractFromText(parsed.text));
+
+  const wiredRun = await extractWithLayout(buffer, KYANEOS_T3_BULLETIN_ROW.period, pdfParse);
+  const result = compareWiredExtraction(wiredRun.extraction);
 
   console.log(JSON.stringify({
     document: {
@@ -191,6 +263,8 @@ async function main(argv) {
     },
     bulletinRow: KYANEOS_T3_BULLETIN_ROW,
     preFixDefects: KYANEOS_T3_PRE_FIX_DEFECTS,
+    preFixExtraction: preFix,
+    alignment: wiredRun.alignment,
     extraction: result,
   }, null, 2));
 

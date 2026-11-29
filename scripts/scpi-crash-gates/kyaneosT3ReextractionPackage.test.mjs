@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import {
   KYANEOS_T3_BULLETIN_ROW,
   KYANEOS_T3_REFERENCE,
+  KYANEOS_T3_TD_SEMANTICS,
   assertOfficialDocument,
   atomicWritePlan,
   buildReextractionPlan,
@@ -121,7 +122,7 @@ test('le plan est en lecture seule et ne déclare aucune dépendance à la valeu
   const plan = planWith();
   assert.equal(plan.readOnly, true);
   assert.equal(plan.alignment.dependsOnValueMagnitude, false);
-  assert.equal(plan.schema, 'kyaneos-t3-reextraction-plan-v1');
+  assert.equal(plan.schema, 'kyaneos-t3-reextraction-plan-v2');
 });
 
 test('les dates effectives du bloc « Valeurs de part » restent distinctes du trimestre', () => {
@@ -182,17 +183,139 @@ test('le plan d’écriture n’est pas exécutable et n’écrit qu’après le
 
   const actions = plan.steps.map((step) => step.action);
   assert.deepEqual(actions, [
+    'SNAPSHOT_TOUCHED_ROWS',
     'READ_PUBLIC_ROW',
+    'RESOLVE_REGISTRY_AND_QUEUE',
     'ARCHIVE_PREVIOUS_EXTRACTION',
     'UPSERT_BULLETIN',
     'UPSERT_INDICATORS',
+    'UPDATE_REGISTRY',
+    'UPDATE_QUEUE_IF_PRESENT',
     'READBACK',
     'STRICT_COUNTER_READBACK',
   ]);
 
   const readback = plan.steps.at(-2);
   assert.equal(readback.action, 'READBACK');
-  assert.match(plan.rollback, /empreinte du document ne change jamais/);
+  assert.match(plan.rollback.invariant, /empreinte du document ne change jamais/);
+});
+
+test('le plan résout explicitement le registre et la file avant toute écriture', () => {
+  const plan = atomicWritePlan();
+  assert.equal(plan.schema, 'kyaneos-t3-atomic-write-plan-v2');
+
+  const resolved = plan.resolveBeforeWrite.map((step) => step.step);
+  assert.deepEqual(resolved, ['RESOLVE_REGISTRY_ROW', 'RESOLVE_QUEUE_ROW']);
+
+  const registry = plan.resolveBeforeWrite.find((step) => step.step === 'RESOLVE_REGISTRY_ROW');
+  assert.equal(registry.table, 'public.scpi_source_registry');
+  assert.match(registry.abortOn, /0 ligne/);
+  assert.match(registry.abortOn, /plus de 1 ligne/);
+
+  const queue = plan.resolveBeforeWrite.find((step) => step.step === 'RESOLVE_QUEUE_ROW');
+  assert.equal(queue.table, 'public.scpi_backfill_queue');
+  // Une ré-extraction ne doit pas créer de ligne de file.
+  assert.match(queue.note, /aucune création/);
+});
+
+test('la résolution registre/file précède l’archivage et les écritures', () => {
+  const actions = atomicWritePlan().steps.map((step) => step.action);
+  const resolveIndex = actions.indexOf('RESOLVE_REGISTRY_AND_QUEUE');
+  assert.ok(resolveIndex > 0);
+  for (const later of ['ARCHIVE_PREVIOUS_EXTRACTION', 'UPSERT_BULLETIN', 'UPSERT_INDICATORS']) {
+    assert.ok(resolveIndex < actions.indexOf(later), `${later} doit suivre la résolution`);
+  }
+});
+
+test('le rollback restaure TOUTES les lignes touchées, pas seulement extraction_json', () => {
+  const plan = atomicWritePlan();
+  const restoredTables = plan.rollback.restores.map((entry) => entry.table);
+
+  for (const table of [
+    'public.scpi_bulletins',
+    'public.scpi_indicators',
+    'public.scpi_indicator_history',
+    'public.scpi_source_registry',
+    'public.scpi_backfill_queue',
+  ]) {
+    assert.ok(restoredTables.includes(table), `${table} doit être restaurée`);
+  }
+
+  // Le bulletin ne restaure jamais l'empreinte du document.
+  const bulletin = plan.rollback.restores.find((entry) => entry.table === 'public.scpi_bulletins');
+  assert.ok(!bulletin.columns.includes('pdf_sha256'));
+  assert.match(bulletin.rule, /pdf_sha256 jamais modifié/);
+
+  // Chaque ligne photographiée doit correspondre à une restauration.
+  const touchedTables = plan.touchedRows.map((row) => row.table);
+  for (const table of touchedTables) {
+    assert.ok(restoredTables.includes(table), `${table} photographiée mais non restaurée`);
+  }
+});
+
+test('chaque ligne photographiée nomme ses colonnes et son filtre', () => {
+  for (const row of atomicWritePlan().touchedRows) {
+    assert.ok(row.table.startsWith('public.'), row.table);
+    assert.ok(Array.isArray(row.snapshotColumns) && row.snapshotColumns.length > 0, row.table);
+    assert.equal(typeof row.filter, 'object', row.table);
+    assert.ok(row.filter.scpi_slug === 'kyaneos-pierre', row.table);
+  }
+});
+
+test('aucun statut de certification n’est forcé par le plan d’écriture', () => {
+  const plan = atomicWritePlan();
+  const registryStep = plan.steps.find((step) => step.action === 'UPDATE_REGISTRY');
+  assert.match(registryStep.abortOn, /promotion automatique/);
+  assert.match(registryStep.expect, /verification_status inchangé/);
+});
+
+test('le plan porte des préconditions nommées, dont la sémantique du TD', () => {
+  const checks = atomicWritePlan().preconditions.map((entry) => entry.check);
+  assert.ok(checks.includes('PDF_SHA_UNCHANGED'));
+  assert.ok(checks.includes('ALIGNED_SERIES_COMPLETE'));
+  assert.ok(checks.includes('INDEPENDENT_QA_COMPLETE'));
+  assert.ok(checks.includes('EFFECTIVE_DATES_DISTINCT'));
+  assert.ok(checks.includes('TD_SEMANTICS_DECLARED'));
+  assert.ok(checks.includes('PREVIOUS_VALUES_CAPTURED'));
+});
+
+// ─── Sémantique temporelle du TD ────────────────────────────────────────────
+
+test('le TD est annuel par définition, même publié dans un bulletin trimestriel', () => {
+  const td = KYANEOS_T3_TD_SEMANTICS;
+
+  assert.equal(td.bulletinPeriodicity, 'trimestrielle');
+  assert.equal(td.bulletinPeriod, '2026-T3');
+  // La définition ASPIM du glossaire porte sur l'année n, base 1er janvier.
+  assert.equal(td.tdPeriodicityYearly, true);
+  assert.match(td.tdBase, /1er janvier/);
+  assert.equal(td.tdReferenceYear, '2026');
+  // Un TD annuel ne peut pas être présenté comme un TD du trimestre seul.
+  assert.equal(td.conflationWithQuarter, false);
+  assert.equal(td.verifiedAgainstGlossary, true);
+  assert.match(td.definitionSource, /page 7/);
+});
+
+test('la valeur du TD de référence correspond à celle de la sémantique déclarée', () => {
+  assert.equal(KYANEOS_T3_TD_SEMANTICS.value, KYANEOS_T3_REFERENCE.td.value);
+  assert.equal(KYANEOS_T3_TD_SEMANTICS.page, KYANEOS_T3_REFERENCE.td.page);
+});
+
+test('le plan expose la sémantique du TD et la provenance précise de la capitalisation', () => {
+  const plan = planWith();
+
+  assert.equal(plan.schema, 'kyaneos-t3-reextraction-plan-v2');
+  assert.equal(plan.tdSemantics.tdPeriodicityYearly, true);
+  assert.equal(plan.tdSemantics.conflationWithQuarter, false);
+
+  const capitalisation = plan.capitalisationProvenance;
+  assert.equal(capitalisation.preciseValueEur, 458_158_000);
+  assert.equal(capitalisation.publishedCell, '458 158 k€');
+  assert.equal(capitalisation.period, '2026-T3');
+  assert.equal(capitalisation.effectiveDate, '2026-09-30');
+  assert.equal(capitalisation.gapVsComputedEur, 400);
+  // L'encart arrondi reste publié, à côté de la valeur précise.
+  assert.equal(capitalisation.summaryCardValueEur, 458_000_000);
 });
 
 test('l’empreinte du document est refusée si elle diffère de la ligne de bulletin', () => {

@@ -85,9 +85,45 @@ Un chiffre de juin publié sous la période T3 serait une donnée fausse : le pl
 porte `effectiveDates.partsBlockEffectiveDate = 2026-06-30` et
 `conflated = false`, et un test verrouille cette distinction.
 
-## 5. QA indépendante — résultat honnête : 7/8, pas une certification
+## 5. Raccordement de la série géométrique — livré, fail-closed
 
-| Métrique | Attendu | Extrait | Verdict |
+La revue du mandat #459 (29/11 21:04Z) demandait de « raccorder la série
+géométrique au pipeline en mode fail-closed, d'abord sur Kyaneos T3, avec tests
+de non-régression sur les autres formats et preuve 8/8 indépendante ». C'est
+livré, dans le code de production, sans changer le comportement des bulletins
+qui n'ont pas ce tableau.
+
+| Module | Rôle |
+|---|---|
+| `scpi-ingestion/src/columnSeries.ts` | lecture géométrique + décision fail-closed |
+| `scpi-ingestion/src/pdfLayout.ts` | lecture PDF en une passe (texte *et* géométrie) |
+| `scpi-ingestion/src/extractWithLayout.ts` | point d'entrée : extraction + alignement |
+| `netlify/functions/utils/scpi-bulletin-ingestion.ts` | consommateur réellement monté |
+
+Trois propriétés sont vérifiées par test, pas seulement affirmées :
+
+1. **Le texte est inchangé.** Le rendu reproduit à l'identique la boucle de
+   `pdf-parse` ; un test compare octet pour octet au rendu par défaut sur le PDF
+   officiel. Sans cela, l'extraction de TOUS les bulletins changerait.
+2. **L'alignement ne lit aucune valeur.** Une cellule est rattachée à l'en-tête
+   le plus proche en abscisse ; un test rejoue le même tableau avec des valeurs
+   absurdes et obtient exactement les mêmes affectations.
+3. **La décision est fail-closed.** Série incomplète, cellules `unassigned`,
+   couverture de périodes différente, contrôle parts × prix en échec, prix
+   illisible, ou désaccord avec une valeur déjà extraite : rien n'est adopté, et
+   l'extraction rendue est *la même référence objet* que celle de l'extracteur.
+
+Le consommateur Netlify consomme ce parcours et conserve la décision dans
+`extraction_json.column_alignment` ainsi que dans le message de l'événement
+d'ingestion : un `applied: false` est une information traçable, jamais un échec
+silencieux.
+
+### QA indépendante après raccordement — 8/8
+
+Sur le PDF officiel (empreinte vérifiée), le parcours raccordé rend les huit
+grandeurs relevées à la main sur le document :
+
+| Métrique | Attendu (lecture humaine) | Parcours raccordé | Verdict |
 |---|---|---|---|
 | Prix de souscription | 224 | 224 | MATCH |
 | Valeur de réalisation | 186,49 | 186,49 | MATCH |
@@ -95,61 +131,127 @@ porte `effectiveDates.partsBlockEffectiveDate = 2026-06-30` et
 | Valeur de retrait | 199,36 | 199,36 | MATCH |
 | TOF | 0,885 | 0,885 | MATCH |
 | Taux de distribution | 0,0428 | 0,0428 | MATCH |
-| Capitalisation | 458 000 000 | 458 000 000 | MATCH |
-| Nombre de parts | 2 045 350 | `null` | **ABSENT** |
+| Capitalisation (tableau, p.3) | 458 158 000 | 458 158 000 | MATCH |
+| Nombre de parts (2026-T3) | 2 045 350 | 2 045 350 | MATCH |
 
-**`certificationAllowed = false`**, `blockedBy = ["nombreParts:ABSENT"]`.
+**La preuve reste non vacuous.** Le même harnais, appliqué au seul extracteur
+ligne à ligne, rend **6/8** : `nombreParts:ABSENT` et
+`capitalisationEur:MISMATCH` (l'encart arrondi 458 M€ au lieu du tableau
+458 158 k€). Une preuve qui passerait aussi bien avant qu'après ne prouverait
+rien ; les deux mesures sont donc produites sur le même document.
 
-Le nombre de parts est alignable par géométrie (section 2), mais l'extracteur
-consomme le texte ligne à ligne, où la colonne T3 n'est plus séparée de sa
-voisine. Le paquet nomme donc le blocage au lieu de le combler :
-`alignedPartsValue = 2 045 350` est disponible et vérifié, mais il n'est pas
-injecté dans l'extraction. Le raccordement de la série alignée à l'extracteur
-est un changement de code distinct, non inclus ici.
+**Ce 8/8 ne certifie pas Kyaneos.** Il établit que l'extraction est conforme aux
+valeurs du document. La certification reste une décision séparée, qui exige la
+vérification indépendante de ChatGPT et l'application du plan atomique.
 
-**7/7 sur les autres métriques ne certifie rien** — c'est précisément la raison
-d'être de la 8ᵉ ligne.
+## 6. Sémantique temporelle du taux de distribution
 
-## 6. Plan atomique registre / file, et readback
+Le mandat demandait de « vérifier la sémantique temporelle du TD ». Le glossaire
+du bulletin (p.7) définit le TD comme le dividende brut versé au titre de
+**l'année n**, divisé par le prix de souscription **au 1er janvier de l'année n**
+(définition ASPIM).
 
-`atomicWritePlan()` rend un plan à six étapes, `executable: false`, exigeant un
-déploiement Supabase explicite :
+| Constat | Conséquence |
+|---|---|
+| La période du bulletin est **trimestrielle** (`2026-T3`) | — |
+| La définition du TD porte sur **l'année** | `tdPeriodicityYearly = true` |
+| La base est le prix au **1er janvier de l'année n** | base annuelle, pas trimestrielle |
+| Bulletin T3 2026 | millésime retenu : `2026` |
 
-1. **READ_PUBLIC_ROW** — lire `scpi_bulletins` (`kyaneos-pierre`, `2026-T3`) et
-   exiger `pdf_sha256 = 4def42a5…413c` ; abort sinon.
-2. **ARCHIVE_PREVIOUS_EXTRACTION** — conserver la sortie d'avant correction
-   sous une clé versionnée de `extraction_json`.
-3. **UPSERT_BULLETIN** — `unique(scpi_slug, period)` ; le `pdf_sha256` ne doit
-   pas changer (le document n'est pas modifié, seule son extraction change).
-4. **UPSERT_INDICATORS** — `2026-T3` dans `scpi_indicators` /
-   `scpi_indicator_history`, en transaction unique : une métrique refusée par la
-   QA annule le lot, aucune écriture partielle.
-5. **READBACK** — relire les mêmes filtres ; valeurs lues = valeurs écrites,
-   période `2026-T3`, dates effectives distinctes.
-6. **STRICT_COUNTER_READBACK** — vérifier l'absence de régression du compteur
-   strict. Kyaneos ne devient PASS qu'après vérification indépendante.
+**Un TD annuel ne doit donc pas être présenté comme un TD du seul T3.** Le plan
+porte `conflationWithQuarter = false` et `tdReferenceYear = '2026'`.
 
-Annulation : restaurer l'`extraction_json` archivé à l'étape 2. L'empreinte du
-document ne change jamais.
+**Limite nommée :** le document ne détaille pas explicitement le millésime de la
+distribution retenue pour ce graphique. Le contrôle porte sur ce qui est lisible
+(définition, base « au 1er janvier », période du bulletin) et n'anticipe pas la
+politique de distribution.
 
-## 7. Ce que ce paquet ne fait pas
+## 7. Capitalisation : valeur précise, provenance et dates
+
+Le bulletin publie la même grandeur à deux granularités :
+
+| Source | Valeur | Page | Précision |
+|---|---|---|---|
+| Encart de synthèse | 458 M€ | 1 | arrondie au million |
+| Tableau « Évolution du capital » | 458 158 k€ | 3 | au millier d'euros |
+
+Le parcours raccordé retient la valeur **précise du tableau**, et seulement après
+deux contrôles : le produit parts × prix doit concorder (2 045 350 × 224 € =
+458 158 400 €, écart 400 €, dans l'arrondi du millier), et l'écart avec la valeur
+déjà extraite doit rester un arrondi (0,03 %, seuil 1 %). Au-delà, la valeur
+existante est conservée.
+
+La provenance est publiée avec la valeur : cellule d'origine, page, période,
+libellé de tableau, date effective `period_end` (fin de trimestre), valeur
+précédente et ratio d'accord. Une valeur sans provenance n'est pas adoptée.
+
+Les **deux dates effectives restent distinctes** : le bloc « Valeurs de part »
+est daté au **30/06/2026**, alors que le trimestre s'achève au **30/09/2026**.
+Un test échoue si les deux sont fusionnées.
+
+## 8. Plan atomique registre / file, et readback
+
+`atomicWritePlan()` rend un plan `v2`, `executable: false`, exigeant un
+déploiement Supabase explicite. Il corrige deux manques relevés par la revue :
+aucune résolution explicite registre/file, et un rollback limité à
+`extraction_json` alors que les indicateurs changent.
+
+**Lignes réellement touchées** (`touchedRows`) : `scpi_bulletins`,
+`scpi_indicators`, `scpi_indicator_history`, `scpi_source_registry`,
+`scpi_backfill_queue` — chacune avec son filtre et ses colonnes à photographier.
+
+**Résolution registre/file avant écriture** (`resolveBeforeWrite`) :
+
+1. **RESOLVE_REGISTRY_ROW** — exactement 1 ligne attendue ; 0 ligne ou plus
+   d'une ligne interrompt le lot.
+2. **RESOLVE_QUEUE_ROW** — au plus 1 ligne ; **aucune création**. L'absence de
+   ligne de file n'est pas un blocage, elle est consignée.
+
+**Préconditions nommées** : empreinte du PDF inchangée, document relisible,
+série alignable et contrôle parts×prix OK, QA complète, dates effectives
+distinctes, sémantique du TD déclarée, valeurs précédentes photographiées.
+
+**Étapes** : `SNAPSHOT_TOUCHED_ROWS` → `READ_PUBLIC_ROW` →
+`RESOLVE_REGISTRY_AND_QUEUE` → `ARCHIVE_PREVIOUS_EXTRACTION` →
+`UPSERT_BULLETIN` → `UPSERT_INDICATORS` → `UPDATE_REGISTRY` →
+`UPDATE_QUEUE_IF_PRESENT` → `READBACK` → `STRICT_COUNTER_READBACK`.
+
+**Rollback complet** : restauration de **toutes** les lignes photographiées —
+bulletin (`extraction_json`, `qa_status`, `extraction_confidence`),
+indicateurs, historique, registre, file — avec vérification par readback contre
+le snapshot. Le `pdf_sha256` du bulletin n'est **jamais** restauré : il n'est
+jamais modifié. Aucun statut de certification n'est forcé : Kyaneos ne devient
+PASS que par une vérification indépendante ultérieure.
+
+## 9. Ce que ce paquet ne fait pas
 
 - Il ne télécharge rien : le PDF doit être fourni (`--pdf`).
 - Il n'écrit ni en base ni dans Storage, et n'appelle aucune fonction Edge.
-- Il ne modifie pas l'extracteur.
 - Il ne certifie pas Kyaneos et ne fait pas bouger le compteur strict.
 - Il ne remplace ni la QA indépendante de ChatGPT ni la décision de release.
+- Il n'ouvre aucun chantier « typecheck racine » (interdit par le mandat).
 
-## 8. Reproduire
+## 10. Reproduire
 
 ```bash
 # lecture seule ; exige le bulletin officiel local
 node scripts/scpi-crash-gates/kyaneosT3ReextractionPackage.mjs --pdf /chemin/bulletin.pdf
 
+# preuve d'extraction : 8/8 sur le parcours raccordé, 6/8 sur le seul extracteur
+node scripts/scpi-crash-gates/kyaneosT3ExtractionProof.mjs --pdf /chemin/bulletin.pdf
+
 # tests unitaires (aucun document requis)
 node --test scripts/scpi-crash-gates/kyaneosT3ReextractionPackage.test.mjs
+node --test scripts/scpi-crash-gates/kyaneosT3ExtractionProof.test.mjs
 
-# test d'intégration sur le document réel (SKIPPED si KYANEOS_T3_PDF absent)
+# tests de la série géométrique et du parcours raccordé
+node --import tsx/esm --test scpi-ingestion/src/columnSeries.test.ts
+node --import tsx/esm --test scpi-ingestion/src/pdfLayout.test.ts
+
+# parité entre le paquet de preuve et l'implémentation de production
+node --import tsx/esm --test scripts/scpi-crash-gates/kyaneosT3Parity.test.mjs
+
+# tests d'intégration sur le document réel (SKIPPED si KYANEOS_T3_PDF absent)
 KYANEOS_T3_PDF=/chemin/bulletin.pdf \
   node --test scripts/scpi-crash-gates/kyaneosT3ReextractionPackage.integration.test.mjs
 ```

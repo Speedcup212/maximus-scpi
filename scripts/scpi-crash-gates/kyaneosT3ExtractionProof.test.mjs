@@ -13,6 +13,7 @@ import {
   KYANEOS_T3_EXPECTED,
   assertOfficialDocument,
   compareExtraction,
+  compareWiredExtraction,
   sha256,
 } from './kyaneosT3ExtractionProof.mjs';
 
@@ -32,13 +33,31 @@ const PRE_FIX_EXTRACTION = Object.freeze({
   },
 });
 
-/** Extraction après correction, relevée sur le PDF officiel. */
+/** Extraction après correction, relevée sur le PDF officiel (parcours ligne à ligne). */
 const POST_FIX_EXTRACTION = Object.freeze({
   chiffres_cles: {
     capitalisation: 458_000_000,
     prix_part: 224,
     taux_occupation_financier: 0.885,
     taux_distribution: 0.0428,
+  },
+  maximus_indicators: {
+    prix_retrait: 199.36,
+    valeur_realisation: 186.49,
+  },
+  valorisation_risque: {
+    prix_reconstitution: 225.02,
+  },
+});
+
+/** Extraction issue du parcours RACCORDÉ : série géométrique + capitalisation précise. */
+const WIRED_EXTRACTION = Object.freeze({
+  chiffres_cles: {
+    capitalisation: 458_158_000,
+    prix_part: 224,
+    taux_occupation_financier: 0.885,
+    taux_distribution: 0.0428,
+    nombre_parts: 2_045_350,
   },
   maximus_indicators: {
     prix_retrait: 199.36,
@@ -67,12 +86,45 @@ test('la preuve échoue sur l’extraction d’avant correction', () => {
   assert.equal(byMetric.get('capitalisationEur').status, 'MISMATCH');
 });
 
-test('la preuve passe sur l’extraction d’après correction', () => {
-  const proof = compareExtraction(POST_FIX_EXTRACTION);
+test('la preuve passe sur l’extraction d’après correction du raccordement', () => {
+  const proof = compareWiredExtraction(WIRED_EXTRACTION);
 
   assert.equal(proof.complete, true);
   assert.equal(proof.matched, proof.total);
+  assert.equal(proof.total, 8);
+  assert.deepEqual(proof.blockedBy, []);
+  assert.equal(proof.mode, 'wired-extension-pipeline');
+});
+
+test('le parcours raccordé refuse encore une valeur de parts fausse', () => {
+  // Le raccordement ne doit pas rendre la preuve complaisante : une mauvaise
+  // colonne (2025-T4 au lieu de 2026-T3) est un échec de plein droit.
+  const proof = compareWiredExtraction({
+    ...WIRED_EXTRACTION,
+    chiffres_cles: { ...WIRED_EXTRACTION.chiffres_cles, nombre_parts: 1_965_867 },
+  });
+
+  assert.equal(proof.complete, false);
+  assert.deepEqual(proof.blockedBy, ['nombreParts:MISMATCH']);
+});
+
+test('le parcours raccordé refuse une capitalisation restée à l’encart arrondi', () => {
+  const proof = compareWiredExtraction(POST_FIX_EXTRACTION);
+
+  assert.equal(proof.complete, false);
+  assert.ok(proof.blockedBy.includes('capitalisationEur:MISMATCH'));
+  assert.ok(proof.blockedBy.includes('nombreParts:ABSENT'));
+});
+
+test('la preuve d’avant raccordement reste non complète par construction', () => {
+  // `compareExtraction` mesure encore le seul extracteur ligne à ligne : sur le
+  // document réel elle rend 6/8 (parts illisibles + capitalisation arrondie), et
+  // c'est cette non-complétude qui rend la preuve non vacuous.
+  const proof = compareExtraction(POST_FIX_EXTRACTION);
+
+  assert.equal(proof.complete, false);
   assert.equal(proof.partsRefusal.status, 'REFUSED_UNALIGNABLE_COLUMNS');
+  assert.ok(proof.matched < proof.total);
 });
 
 test('la preuve signale une métrique absente plutôt que de la tolérer', () => {
