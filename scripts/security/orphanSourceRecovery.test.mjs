@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import {
   FLAT_BUNDLE_ENTRYPOINT,
@@ -8,13 +10,14 @@ import {
   assembleRecoveryPacket,
   buildRecoveryRow,
   compareAnnouncedFingerprint,
+  deployableNameCheck,
   destinationPathFor,
   displayName,
   entrypointExpectation,
   formatRecoveryPacket,
   stateBlocksRecovery,
 } from './orphanSourceRecoveryPacket.mjs';
-import { buildRecoveryReport } from './orphanSourceRecovery.mjs';
+import { buildRecoveryReport, readExpected } from './orphanSourceRecovery.mjs';
 import { EXCLUSION_REASONS } from './edgeFunctionDeploymentManifest.mjs';
 
 const PROJECT = 'ygvsddcpohsnaowofuwc';
@@ -56,13 +59,97 @@ test('la destination est le chemin canonique du dépôt, un segment de nom par f
   }
 });
 
-test('un nom de 4 386 caractères reste un seul segment de chemin', () => {
-  // Cas réel : le nom de la fonction atypique est du code collé. Il ne doit ni être tronqué
-  // pour le calcul du chemin, ni provoquer un refus qui la ferait disparaître du paquet.
+test('un nom de 4 386 caractères n a pas de destination : aucune écriture ne le nomme', () => {
+  // Consigne du propriétaire (29/11) : « Ne pas créer de chemin de fichier portant le nom
+  // atypique ; conserver son identité dans le manifeste. » Le nom observé est du code collé
+  // (4 386 caractères, un import Deno complet), pas un nom de fonction déployable.
   const rogue = 'x'.repeat(4386);
-  const path = destinationPathFor(rogue);
-  assert.equal(path, `${REPO_FUNCTIONS_SUBDIR}/${rogue}/index.ts`);
-  assert.equal(path.split('/').length, 4);
+  assert.throws(() => destinationPathFor(rogue), /ORPHAN_RECOVERY_NAME_NOT_A_FUNCTION_NAME/);
+  // Un nom déployable mais long reste accepté : le refus porte sur l'implausibilité, pas
+  // sur une longueur arbitrairement basse.
+  const longButReal = 'a'.repeat(200);
+  assert.equal(
+    destinationPathFor(longButReal),
+    `${REPO_FUNCTIONS_SUBDIR}/${longButReal}/index.ts`,
+  );
+  assert.deepEqual(deployableNameCheck('scpi-strict-tof-repair'), {
+    deployable: true, code: null,
+  });
+});
+
+test('un nom plus long qu un composant de chemin est refusé avant tout écriture', () => {
+  // 255 octets est la limite portable d'un composant de chemin ; au-delà, le refus ne
+  // dépend même plus de la nature du contenu — mais il n'est atteignable que sous le seuil
+  // d'implausibilité (200 caractères), d'où un nom accentué de 130 caractères (260 octets).
+  const accented = 'é'.repeat(130);
+  assert.equal(accented.length <= 200, true);
+  assert.equal(Buffer.byteLength(accented, 'utf8'), 260);
+  assert.equal(
+    deployableNameCheck(accented).code,
+    'ORPHAN_RECOVERY_NAME_EXCEEDS_PATH_COMPONENT',
+  );
+  // Un nom déployable reste accepté, y compris à la limite exacte d'octets.
+  assert.equal(deployableNameCheck('a'.repeat(200)).deployable, true);
+  assert.equal(deployableNameCheck('é'.repeat(125)).deployable, true); // 250 octets
+});
+
+test('une identité non déployable figure au paquet sans destination, jamais en omission', () => {
+  const rogue = 'x'.repeat(4386);
+  const row = buildRecoveryRow({
+    name: rogue,
+    prodVersion: 9,
+    verifyJwt: true,
+    sourceInRepo: false,
+    blocksRevocation: true,
+    capture: { files: files(DIRECT), entrySha256: sha(DIRECT) },
+  });
+  assert.equal(row.state, 'IDENTITY_NOT_A_DEPLOYABLE_NAME');
+  assert.equal(row.destination, null);
+  assert.equal(row.destinationRefusal, 'ORPHAN_RECOVERY_NAME_NOT_A_FUNCTION_NAME');
+  // Le nom exact est transporté, pas tronqué : le manifeste doit pouvoir le hacher.
+  assert.equal(row.name, rogue);
+
+  const packet = assembleRecoveryPacket([row]);
+  assert.equal(packet.blocking.identityAnomalies.length, 1);
+  assert.equal(packet.blocking.identityAnomalies[0].refusal,
+    'ORPHAN_RECOVERY_NAME_NOT_A_FUNCTION_NAME');
+  // Une anomalie d'identité ne compte pas comme une récupération à chemin légitime.
+  assert.equal(packet.blocking.needingRecoveryWithPath, 0);
+  // Rien n'est « récupérable » : l'anomalie n'est pas un feu vert.
+  assert.equal(packet.allRecoverable, false);
+  assert.equal(stateBlocksRecovery('IDENTITY_NOT_A_DEPLOYABLE_NAME'), true);
+  // Le rendu le dit, sans imprimer 4 386 caractères de code collé.
+  const rendered = formatRecoveryPacket(packet);
+  assert.match(rendered, /Identités non déployables/);
+  assert.match(rendered, /historique d'appels à instruire séparément/);
+  assert.ok(!rendered.includes(rogue));
+});
+
+test('le doublon d une identité atypique est cité par empreinte de nom, pas par recopie', () => {
+  const rogue = 'x'.repeat(4386);
+  const rogueSha = sha(rogue);
+  const rogueRow = buildRecoveryRow({
+    name: rogue,
+    sourceInRepo: false,
+    blocksRevocation: true,
+    capture: { files: files(DIRECT), entrySha256: sha(DIRECT) },
+  });
+  const legitRow = buildRecoveryRow({
+    name: 'clever-endpoint',
+    sourceInRepo: false,
+    blocksRevocation: true,
+    duplicateOrphanRef: {
+      selector: 'IDENTITY_NOT_A_DEPLOYABLE_NAME',
+      nameSha256: rogueSha,
+    },
+    capture: { files: files(DIRECT), entrySha256: sha(DIRECT) },
+  });
+  assert.equal(legitRow.duplicateOrphanOf, null);
+  assert.equal(legitRow.duplicateOrphanRef.nameSha256, rogueSha);
+
+  const rendered = formatRecoveryPacket(assembleRecoveryPacket([rogueRow, legitRow]));
+  assert.ok(rendered.includes(rogueSha));
+  assert.ok(!rendered.includes(rogue), 'le nom atypique ne doit jamais être recopié');
 });
 
 test('l empreinte de l entrée est recalculée depuis le contenu, jamais déclarée', () => {
@@ -288,26 +375,198 @@ test('le fichier de référence commité porte une empreinte par fonction et 11 
     new URL('./orphanSourceRecoveryExpected.json', import.meta.url),
     'utf8',
   ));
-  assert.equal(expected.schema, 'orphan-source-recovery-expected-v1');
+  assert.equal(expected.schema, 'orphan-source-recovery-expected-v2');
   assert.equal(expected.projectRef, PROJECT);
   assert.ok(expected.functions.length > 0);
 
   const names = expected.functions.map((f) => f.name);
   assert.equal(new Set(names).size, names.length);
 
+  const atypical = expected.functions.filter((f) => !deployableNameCheck(f.name).deployable);
+  // Consigne du 29/11 : l'identité atypique est conservée, aucun chemin ne la nomme.
+  assert.equal(atypical.length, 1);
+
   for (const fn of expected.functions) {
-    assert.match(fn.entrySha256, /^[0-9a-f]{64}$/, `empreinte absente ou malformée : ${fn.name}`);
+    assert.match(fn.entrySha256, /^[0-9a-f]{64}$/, `empreinte absente ou malformée : ${fn.name.slice(0, 40)}`);
     assert.equal(typeof fn.entryBytes, 'number');
     assert.ok(fn.entryBytes > 0);
-    assert.equal(fn.destination, `${REPO_FUNCTIONS_SUBDIR}/${fn.name}/index.ts`);
     assert.equal(fn.sourceEntrypoint, FLAT_BUNDLE_ENTRYPOINT);
     // Une entrée sans raison de registre serait une orpheline non déclarée.
-    assert.ok(EXCLUSION_REASONS.includes(fn.registryReason), `raison inconnue : ${fn.name}`);
+    assert.ok(EXCLUSION_REASONS.includes(fn.registryReason), 'raison inconnue');
     assert.equal(typeof fn.blocksRevocation, 'boolean');
+
+    if (deployableNameCheck(fn.name).deployable) {
+      assert.equal(fn.destination, `${REPO_FUNCTIONS_SUBDIR}/${fn.name}/index.ts`);
+      assert.equal(fn.destinationRefusal ?? null, null);
+      assert.equal(fn.nameSha256 ?? null, null);
+    } else {
+      // Aucun chemin : le manifeste doit le déclarer, et porter l'identité hachée + le
+      // traitement séparé de l'historique d'appels.
+      assert.equal(fn.destination, null);
+      assert.equal(fn.destinationRefusal, deployableNameCheck(fn.name).code);
+      assert.equal(fn.nameSha256, sha(fn.name));
+      assert.equal(fn.nameBytes, Buffer.byteLength(fn.name, 'utf8'));
+      assert.equal(fn.callHistory, 'SEPARATE');
+    }
   }
+
+  // Une référence croisée ne recopie jamais le nom atypique : elle le désigne par empreinte.
+  for (const fn of expected.functions) {
+    if (fn.duplicateOrphanRef !== undefined) {
+      assert.equal(fn.duplicateOrphanRef.selector, 'IDENTITY_NOT_A_DEPLOYABLE_NAME');
+      assert.match(fn.duplicateOrphanRef.nameSha256, /^[0-9a-f]{64}$/);
+      assert.equal(fn.duplicateOrphanOf, undefined);
+      assert.ok(atypical.some((a) => a.nameSha256 === fn.duplicateOrphanRef.nameSha256));
+    }
+    if (typeof fn.duplicateOrphanOf === 'string') {
+      // Un doublon citable est un nom de fonction plausible, jamais du code collé.
+      assert.equal(deployableNameCheck(fn.duplicateOrphanOf).deployable, true);
+      assert.ok(names.includes(fn.duplicateOrphanOf));
+    } else {
+      assert.equal(fn.duplicateOrphanOf ?? null, null);
+    }
+  }
+
+  // Le texte du nom atypique n'apparaît qu'une fois : sur sa propre ligne d'identité.
+  const serialized = JSON.stringify(expected);
+  const occurrences = serialized.split(atypical[0].name).length - 1;
+  assert.equal(occurrences, 1);
 
   // Le chiffre annoncé au propriétaire est mesuré ici, pas recopié : 11 bloquantes.
   assert.equal(expected.functions.filter((f) => f.blocksRevocation === true).length, 11);
   // Et il reste des fonctions sans source qui ne bloquent pas : ne pas les confondre.
   assert.ok(expected.functions.filter((f) => f.blocksRevocation === false).length > 0);
+});
+
+test('le manifeste commité est accepté par le lecteur, identités atypiques comprises', () => {
+  const parsed = readExpected(new URL('./orphanSourceRecoveryExpected.json', import.meta.url).pathname);
+  assert.equal(parsed.fingerprints.size, 20);
+  const atypicalSha = sha('x'.repeat(4386));
+  assert.equal(parsed.refs.has(atypicalSha), false, 'le nom réel n est pas « x » répété');
+  // Les identités atypiques déclarées sont indexées par empreinte de leur nom réel.
+  assert.equal(parsed.refs.size, 1);
+  for (const [sha256, ref] of parsed.refs) {
+    assert.equal(sha(ref.name), sha256);
+    assert.ok(ref.name.length > 200);
+    // Décision du 29/11 : l'historique d'appels de ce nom est instruit séparément.
+    assert.equal(ref.callHistory, 'SEPARATE');
+  }
+});
+
+test('un manifeste dont l identité atypique porte un chemin est refusé', () => {
+  const base = JSON.parse(readFileSync(
+    new URL('./orphanSourceRecoveryExpected.json', import.meta.url),
+    'utf8',
+  ));
+  const tmp = join(mkdtempSync(join(tmpdir(), 'orphan-expected-')), 'expected.json');
+  const rogue = base.functions.find((f) => !deployableNameCheck(f.name).deployable);
+
+  // 1) un chemin réintroduit sur la ligne atypique
+  const withPath = structuredClone(base);
+  withPath.functions.find((f) => f.nameSha256 === rogue.nameSha256).destination
+    = `supabase/functions/${'x'.repeat(10)}/index.ts`;
+  writeFileSync(tmp, JSON.stringify(withPath));
+  assert.throws(() => readExpected(tmp), /ORPHAN_RECOVERY_ATYPICAL_ROW_HAS_DESTINATION/);
+
+  // 2) une empreinte de nom qui ne correspond pas au nom transporté
+  const wrongSha = structuredClone(base);
+  wrongSha.functions.find((f) => f.nameSha256 === rogue.nameSha256).nameSha256 = 'a'.repeat(64);
+  writeFileSync(tmp, JSON.stringify(wrongSha));
+  assert.throws(() => readExpected(tmp), /ORPHAN_RECOVERY_IDENTITY_SHA_MISMATCH/);
+
+  // 3) un motif de refus qui ne correspond pas à ce que le contrôle calcule
+  const wrongCode = structuredClone(base);
+  wrongCode.functions.find((f) => f.nameSha256 === rogue.nameSha256).destinationRefusal
+    = 'ORPHAN_RECOVERY_SLUG_NOT_A_SEGMENT';
+  writeFileSync(tmp, JSON.stringify(wrongCode));
+  assert.throws(() => readExpected(tmp), /ORPHAN_RECOVERY_ATYPICAL_ROW_REFUSAL_MISMATCH/);
+
+  // 4) la décision de traiter l'historique d'appels séparément est retirée : la ligne
+  // redeviendrait une simple source à récupérer, donc le manifeste est refusé.
+  const noCallHistory = structuredClone(base);
+  delete noCallHistory.functions.find((f) => f.nameSha256 === rogue.nameSha256).callHistory;
+  writeFileSync(tmp, JSON.stringify(noCallHistory));
+  assert.throws(() => readExpected(tmp), /ORPHAN_RECOVERY_ATYPICAL_ROW_CALL_HISTORY_MISSING/);
+
+  // 5) une valeur de traitement non admise ne vaut pas une décision.
+  const badCallHistory = structuredClone(base);
+  badCallHistory.functions.find((f) => f.nameSha256 === rogue.nameSha256).callHistory = 'IGNORED';
+  writeFileSync(tmp, JSON.stringify(badCallHistory));
+  assert.throws(() => readExpected(tmp), /ORPHAN_RECOVERY_ATYPICAL_ROW_CALL_HISTORY_MISSING/);
+});
+
+test('une fonction au nom atypique entre au rapport sans chemin et avec historique séparé', async () => {
+  const rogue = 'x'.repeat(4386);
+  const rogueSha = sha(rogue);
+  const report = await buildRecoveryReport({
+    ...offline({
+      [rogue]: files(DIRECT),
+      'clever-endpoint': files(DIRECT),
+    }),
+    // Le manifeste porte la décision ; le rapport ne l'invente jamais.
+    identityRefs: new Map([[rogueSha, { name: rogue, callHistory: 'SEPARATE' }]]),
+    live: [live(rogue, { version: 9, verifyJwt: true }), live('clever-endpoint', { version: 10 })],
+  });
+
+  const anomaly = report.packet.rows.find((r) => r.name === rogue);
+  assert.equal(anomaly.state, 'IDENTITY_NOT_A_DEPLOYABLE_NAME');
+  assert.equal(anomaly.destination, null);
+  assert.equal(anomaly.callHistory, 'SEPARATE');
+
+  // La fonction légitime cite l'atypique par empreinte, jamais par recopie du nom.
+  const legit = report.packet.rows.find((r) => r.name === 'clever-endpoint');
+  assert.equal(legit.duplicateOrphanOf, null);
+  assert.equal(legit.duplicateOrphanRef.nameSha256, rogueSha);
+  assert.equal(legit.destination, `${REPO_FUNCTIONS_SUBDIR}/clever-endpoint/index.ts`);
+
+  // Aucune ligne du rapport ne transporte le nom atypique dans un chemin.
+  for (const row of report.packet.rows) {
+    if (typeof row.destination === 'string') {
+      assert.ok(!row.destination.includes(rogue));
+    }
+  }
+  assert.equal(report.packet.blocking.needingRecoveryWithPath, 1);
+  assert.equal(report.packet.allRecoverable, false);
+});
+
+test('une décision d historique d appels absente reste visible comme absente', async () => {
+  const rogue = 'x'.repeat(4386);
+  const report = await buildRecoveryReport({
+    ...offline({ [rogue]: files(DIRECT) }),
+    // Manifeste muet sur cet identifiant : ce n'est pas « rien à faire ».
+    identityRefs: new Map(),
+    live: [live(rogue, { version: 9 })],
+  });
+  assert.deepEqual(
+    report.packet.blocking.identityAnomaliesWithoutCallHistory,
+    [rogue],
+  );
+  const rendered = formatRecoveryPacket(report.packet);
+  assert.match(rendered, /historique d'appels à instruire séparément/);
+  assert.ok(!rendered.includes(rogue));
+});
+
+test('le constructeur refuse un doublon citable qui n est pas un nom de fonction', () => {
+  // Garde-fou de dernier recours : même si un appelant se trompait, un nom atypique ne
+  // peut pas entrer dans un champ destiné à être imprimé.
+  assert.throws(() => buildRecoveryRow({
+    name: 'clever-endpoint',
+    sourceInRepo: false,
+    blocksRevocation: true,
+    duplicateOrphanOf: 'x'.repeat(4386),
+  }), /ORPHAN_RECOVERY_DUPLICATE_NAME_NOT_DEPLOYABLE/);
+});
+
+test('une référence d identité déclarée mais non observée est signalée, pas ignorée', async () => {
+  const declaredSha = 'b'.repeat(64);
+  const report = await buildRecoveryReport({
+    ...offline({ 'avec-cle': files(DIRECT) }),
+    identityRefs: new Map([[declaredSha, { name: 'x'.repeat(300), callHistory: 'SEPARATE' }]]),
+    live: [live('avec-cle', { version: 8 })],
+  });
+  // Le manifeste cite une identité qui n'est pas dans l'univers mesuré : le rapport le dit.
+  assert.equal(report.unresolvedIdentityRefs.length, 1);
+  assert.equal(report.unresolvedIdentityRefs[0].nameSha256, declaredSha);
+  // Et la ligne de longueur déclarée est transportée, jamais le nom présumé.
+  assert.equal(report.unresolvedIdentityRefs[0].declaredLength, 300);
 });

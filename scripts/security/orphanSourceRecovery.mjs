@@ -35,12 +35,15 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import {
   assembleRecoveryPacket,
   buildRecoveryRow,
+  deployableNameCheck,
   entrypointExpectation,
   formatRecoveryPacket,
+  IDENTITY_CALL_HISTORY_TREATMENTS,
 } from './orphanSourceRecoveryPacket.mjs';
 import { parseMultipartFunctionBody } from './collectReadback.mjs';
 import {
@@ -129,6 +132,7 @@ async function fetchBundle(slug, token, projectRef) {
  * @param {string} options.token Jeton de gestion (lecture seule).
  * @param {string} [options.projectRef] Projet à interroger.
  * @param {Map<string, string>} [options.expected] Empreintes attendues par nom.
+ * @param {Map<string, string>} [options.identityRefs] sha256 de nom atypique → nom exact.
  * @param {(slug: string) => Promise<object[]>} [options.fetchBundleImpl] Injection de test.
  * @param {(name: string) => boolean} [options.sourceInRepoImpl] Injection de test.
  * @param {(name: string) => boolean|null} [options.historyImpl] Injection de test.
@@ -139,6 +143,7 @@ export async function buildRecoveryReport({
   token,
   projectRef = PRODUCTION_PROJECT_REF,
   expected = new Map(),
+  identityRefs = new Map(),
   fetchBundleImpl = null,
   sourceInRepoImpl = sourceAtCanonicalPath,
   historyImpl = sourceAnywhereInHistory,
@@ -227,6 +232,28 @@ export async function buildRecoveryReport({
       ? [...sameBody].sort()[0]
       : null;
 
+    // Une orpheline dont le nom n'est pas un nom de fonction est citée comme **doublon**
+    // par son identité, jamais par une copie de son nom : c'est elle qui porte l'anomalie,
+    // pas la fonction légitime dont le corps coïncide.
+    const duplicateOrphanIsCitable = orphanDuplicate !== null
+      && deployableNameCheck(orphanDuplicate).deployable;
+    const duplicateOrphanOf = duplicateOrphanIsCitable ? orphanDuplicate : null;
+    const duplicateOrphanRef = orphanDuplicate !== null && !duplicateOrphanIsCitable
+      ? {
+        selector: 'IDENTITY_NOT_A_DEPLOYABLE_NAME',
+        nameSha256: createHash('sha256').update(orphanDuplicate, 'utf8').digest('hex'),
+      }
+      : null;
+
+    // Le traitement de l'historique d'appels vient du manifeste, jamais d'une valeur
+    // inventée ici : une décision absente doit rester visible comme absente.
+    const ownNameSha = !deployableNameCheck(obs.name).deployable
+      ? createHash('sha256').update(obs.name, 'utf8').digest('hex')
+      : null;
+    const callHistory = ownNameSha !== null
+      ? (identityRefs.get(ownNameSha)?.callHistory ?? null)
+      : null;
+
     return buildRecoveryRow({
       name: obs.name,
       prodVersion: Number.isInteger(obs.fn.version) ? obs.fn.version : null,
@@ -236,34 +263,95 @@ export async function buildRecoveryReport({
       blocksRevocation: obs.blocks,
       registryReason: obs.registryReason,
       duplicateOf: repoDuplicate,
-      duplicateOrphanOf: orphanDuplicate,
+      // Le nom exact n'est conservé que s'il est citable ; sinon la référence suffit.
+      duplicateOrphanOf,
+      duplicateOrphanRef,
+      callHistory,
       capture: obs.files === null
         ? null
         : { files: obs.files, entrySha256: expected.get(obs.name) ?? null },
     });
   });
 
+  // Toute référence d'identité doit correspondre à une orpheline réellement observée, et à
+  // l'empreinte déclarée au manifeste : une référence orpheline est un constat manquant.
+  const observedBySha = new Map(
+    observed
+      .filter((o) => !deployableNameCheck(o.name).deployable)
+      .map((o) => [createHash('sha256').update(o.name, 'utf8').digest('hex'), o.name]),
+  );
+  const unresolvedIdentityRefs = [...identityRefs.entries()]
+    .filter(([sha]) => !observedBySha.has(sha))
+    .map(([sha, ref]) => ({ nameSha256: sha, declaredLength: ref.name.length }));
+
   return {
     packet: assembleRecoveryPacket(rows),
     registryGaps,
     absentFromRegistry,
+    unresolvedIdentityRefs,
   };
 }
 
-function readExpected(path) {
-  if (!path) return new Map();
+/**
+ * Lit le manifeste d'empreintes attendues.
+ *
+ * Le manifeste est lu par **programme** : aucune de ses valeurs n'est recopiée à la main.
+ * C'est la raison d'être du schéma v2. Le nom le plus long observé fait 4 386 caractères et
+ * un seul de ses caractères est faux quand on le recopie ; une empreinte attendue recopiée
+ * de la même façon serait indétectable. Les références croisées entre orphelines passent
+ * donc par `nameSha256`, jamais par une copie du nom.
+ *
+ * @param {string} [path] Chemin du manifeste.
+ * @returns {{fingerprints: Map<string, string>, refs: Map<string, object>}}
+ *   `fingerprints` : nom → sha256 de `source/index.ts`.
+ *   `refs` : sha256 d'un nom atypique → `{ name, callHistory }`, pour résoudre
+ *   `duplicateOrphanRef` et porter le traitement séparé de l'historique d'appels.
+ */
+export function readExpected(path) {
+  const empty = { fingerprints: new Map(), refs: new Map() };
+  if (!path) return empty;
   const parsed = JSON.parse(readFileSync(resolve(path), 'utf8'));
   const rows = Array.isArray(parsed?.functions) ? parsed.functions : null;
   if (rows === null) throw new Error('ORPHAN_RECOVERY_EXPECTED_MALFORMED');
-  const map = new Map();
+  const fingerprints = new Map();
+  const refs = new Map();
   for (const row of rows) {
     if (typeof row?.name !== 'string' || typeof row?.entrySha256 !== 'string') {
       throw new Error('ORPHAN_RECOVERY_EXPECTED_ROW_MALFORMED');
     }
-    if (map.has(row.name)) throw new Error(`ORPHAN_RECOVERY_EXPECTED_DUPLICATE:${row.name}`);
-    map.set(row.name, row.entrySha256);
+    if (fingerprints.has(row.name)) {
+      throw new Error(`ORPHAN_RECOVERY_EXPECTED_DUPLICATE:${row.name.slice(0, 40)}`);
+    }
+    fingerprints.set(row.name, row.entrySha256);
+
+    // Une identité atypique déclare l'empreinte de son propre nom : c'est ce qui permet de
+    // la citer sans la recopier, et de vérifier que la référence n'a pas été altérée.
+    if (typeof row.nameSha256 === 'string') {
+      const computed = createHash('sha256').update(row.name, 'utf8').digest('hex');
+      if (computed !== row.nameSha256) {
+        throw new Error(`ORPHAN_RECOVERY_IDENTITY_SHA_MISMATCH:${row.name.length}`);
+      }
+      if (refs.has(row.nameSha256)) throw new Error('ORPHAN_RECOVERY_IDENTITY_SHA_DUPLICATE');
+      refs.set(row.nameSha256, { name: row.name, callHistory: row.callHistory ?? null });
+    }
+
+    // Une ligne atypique n'a pas de destination : le manifeste doit le dire, pas l'omettre.
+    const check = deployableNameCheck(row.name);
+    if (!check.deployable) {
+      if (row.destination !== null) {
+        throw new Error(`ORPHAN_RECOVERY_ATYPICAL_ROW_HAS_DESTINATION:${row.name.length}`);
+      }
+      if (typeof row.destinationRefusal !== 'string' || row.destinationRefusal !== check.code) {
+        throw new Error(`ORPHAN_RECOVERY_ATYPICAL_ROW_REFUSAL_MISMATCH:${row.name.length}`);
+      }
+      // Le traitement séparé de l'historique d'appels est une décision, pas un champ
+      // décoratif : sans elle, la ligne serait lue comme une simple source à récupérer.
+      if (!IDENTITY_CALL_HISTORY_TREATMENTS.includes(row.callHistory)) {
+        throw new Error(`ORPHAN_RECOVERY_ATYPICAL_ROW_CALL_HISTORY_MISSING:${row.name.length}`);
+      }
+    }
   }
-  return map;
+  return { fingerprints, refs };
 }
 
 function argValue(argv, flag) {
@@ -289,7 +377,8 @@ async function main(argv) {
   try {
     report = await buildRecoveryReport({
       token: process.env.SUPABASE_ACCESS_TOKEN ?? '',
-      expected,
+      expected: expected.fingerprints,
+      identityRefs: expected.refs,
     });
   } catch (error) {
     console.error(`Paquet impossible : ${error.message}`);
@@ -307,8 +396,12 @@ async function main(argv) {
   if (report.absentFromRegistry.length > 0) {
     console.log(`\nAbsentes de tout registre : ${report.absentFromRegistry.length}`);
   }
+  if (report.unresolvedIdentityRefs.length > 0) {
+    console.log(`\nRéférences d'identité non résolues : ${report.unresolvedIdentityRefs.length}`);
+  }
   // Code de sortie 1 tant qu'une source bloquante n'est pas instruite : ce paquet est un
-  // état de fait, pas une autorisation de déployer ou de révoquer.
+  // état de fait, pas une autorisation de déployer ou de révoquer. Une identité atypique
+  // n'est jamais « instruite » par ce paquet : elle demande une décision, pas une capture.
   const pending = report.packet.blocking.names.filter((n) => {
     const row = report.packet.rows.find((r) => r.name === n);
     return row !== undefined && row.state !== 'RECOVERABLE_FROM_PROVIDER_CAPTURE'

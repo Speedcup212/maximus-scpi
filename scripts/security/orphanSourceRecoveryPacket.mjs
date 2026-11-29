@@ -60,6 +60,31 @@ export const FLAT_BUNDLE_ENTRYPOINT = 'source/index.ts';
 export const IMPLAUSIBLE_NAME_LENGTH = 200;
 
 /**
+ * Au-delà de cette longueur, un nom ne peut plus être un nom de fonction déployable.
+ *
+ * Ce n'est plus une question de lisibilité : `IMPLAUSIBLE_NAME_LENGTH` sert au formatage,
+ * ce seuil-ci sert au **refus d'écriture**. Le nom le plus long observé fait 4 386
+ * caractères et reproduit un corps de fonction entier ; créer un répertoire de ce nom
+ * écrirait un chemin qui n'a pas de sens en tant que nom, et que rien ne garantit
+ * inscriptible. Une telle ligne est donc traitée comme une anomalie de plateforme : son
+ * identité reste dans le manifeste, mais aucun chemin de fichier ne la nomme.
+ *
+ * 255 octets est la limite commune des systèmes de fichiers pour un composant de chemin ;
+ * un nom de fonction plus long n'a pas de destination possible dans le dépôt.
+ */
+export const MAX_FUNCTION_NAME_BYTES = 255;
+
+/**
+ * Traitements admis pour l'historique d'appels d'une identité non déployable.
+ *
+ * Décision du propriétaire (29/11) : « traiter séparément son historique d'appels ». Ce
+ * n'est pas une case décorative — un appel entrant sur ce nom n'est pas un appel à la
+ * fonction saine dont le corps coïncide. Seule valeur admise aujourd'hui : l'historique
+ * reste à instruire, il n'est ni réputé vide, ni réputé sans effet.
+ */
+export const IDENTITY_CALL_HISTORY_TREATMENTS = Object.freeze(['SEPARATE']);
+
+/**
  * États de récupération. Aucun n'est converti en « fait » par confort.
  */
 export const RECOVERY_STATES = Object.freeze([
@@ -71,6 +96,11 @@ export const RECOVERY_STATES = Object.freeze([
   'AWAITING_PROVIDER_CAPTURE',
   /** Source absente et le fournisseur ne rend ni bundle ni empreinte exploitable. */
   'CAPTURE_UNAVAILABLE',
+  /**
+   * Le nom déployé n'est pas un nom de fonction : aucun chemin du dépôt ne peut le nommer.
+   * La récupération passe par l'identité déclarée au manifeste, jamais par un fichier.
+   */
+  'IDENTITY_NOT_A_DEPLOYABLE_NAME',
 ]);
 
 /** Un état qui interdit de considérer la récupération comme acquise. */
@@ -83,6 +113,40 @@ function sha256Hex(text) {
 }
 
 /**
+ * Le nom peut-il désigner un dossier du dépôt ?
+ *
+ * Trois refus, tous mesurés sur le nom réel le plus long observé :
+ *  - un séparateur (`/`, `\`) ou `.`/`..` écrirait hors du dossier prévu ;
+ *  - un composant de chemin de plus de 255 octets n'est pas inscriptible de façon portable ;
+ *  - un nom de plus de `IMPLAUSIBLE_NAME_LENGTH` caractères est du code collé, pas un nom.
+ *
+ * Le troisième refus n'est pas cosmétique : le nom atypique observé nomme un corps de
+ * fonction entier (4 386 caractères, un `import` Deno complet). Il reste une fonction
+ * déployée qu'il faut instruire, mais écrire `supabase/functions/<ce texte>/index.ts`
+ * produirait un chemin absurde au lieu d'une source récupérable.
+ *
+ * @param {string} slug Nom déployé.
+ * @returns {{deployable: boolean, code: string|null}}
+ */
+export function deployableNameCheck(slug) {
+  if (typeof slug !== 'string' || slug.trim() === '') {
+    return { deployable: false, code: 'ORPHAN_RECOVERY_WITHOUT_SLUG' };
+  }
+  if (slug.includes('/') || slug.includes('\\') || slug === '.' || slug === '..') {
+    return { deployable: false, code: 'ORPHAN_RECOVERY_SLUG_NOT_A_SEGMENT' };
+  }
+  // L'implausibilité passe avant la limite d'octets : pour le nom réel de 4 386 caractères,
+  // le motif utile est « ce n'est pas un nom de fonction », pas « trop long pour un dossier ».
+  if (slug.length > IMPLAUSIBLE_NAME_LENGTH) {
+    return { deployable: false, code: 'ORPHAN_RECOVERY_NAME_NOT_A_FUNCTION_NAME' };
+  }
+  if (Buffer.byteLength(slug, 'utf8') > MAX_FUNCTION_NAME_BYTES) {
+    return { deployable: false, code: 'ORPHAN_RECOVERY_NAME_EXCEEDS_PATH_COMPONENT' };
+  }
+  return { deployable: true, code: null };
+}
+
+/**
  * Calcule le chemin de destination d'une fonction dans le dépôt.
  *
  * @param {string} slug Nom de la fonction déployée.
@@ -90,14 +154,10 @@ function sha256Hex(text) {
  * @returns {string} Chemin relatif, séparateur `/`.
  */
 export function destinationPathFor(slug, subdir = REPO_FUNCTIONS_SUBDIR) {
-  if (typeof slug !== 'string' || slug.trim() === '') {
-    throw new Error('ORPHAN_RECOVERY_WITHOUT_SLUG');
-  }
-  // Un nom de fonction est un segment de chemin : un `/` ou un `..` y écrirait hors du
-  // dossier prévu. Le nom réel le plus long observé fait 4 386 caractères, il reste un seul
-  // segment ; c'est l'absence de séparateur qui doit être contrôlée, pas la longueur.
-  if (slug.includes('/') || slug.includes('\\') || slug === '.' || slug === '..') {
-    throw new Error(`ORPHAN_RECOVERY_SLUG_NOT_A_SEGMENT:${slug.slice(0, 40)}`);
+  const check = deployableNameCheck(slug);
+  if (!check.deployable) {
+    const shown = typeof slug === 'string' ? slug.slice(0, 40) : String(slug);
+    throw new Error(`${check.code}:${shown}`);
   }
   return `${subdir}/${slug}/index.ts`;
 }
@@ -172,7 +232,10 @@ export function compareAnnouncedFingerprint(announced, measured) {
  * @param {boolean|null} [params.blocksRevocation] Lecture de clé mesurée comme bloquante.
  * @param {string|null} [params.registryReason] Raison d'exclusion, si la fonction est déclarée.
  * @param {string|null} [params.duplicateOf] Nom d'une fonction **du dépôt** au corps identique.
- * @param {string|null} [params.duplicateOrphanOf] Nom d'une autre orpheline au corps identique.
+ * @param {string|null} [params.duplicateOrphanOf] Nom d'une autre orpheline au corps identique,
+ *   uniquement quand ce nom est citable (nom de fonction plausible).
+ * @param {{selector: string, nameSha256: string}|null} [params.duplicateOrphanRef] Référence
+ *   d'identité quand le doublon porte un nom non déployable : jamais une recopie de nom.
  * @param {{entrySha256: string|null, files: object[]}|null} [params.capture]
  *   Capture déjà décodée et identifiée, ou `null` si elle n'a pas été obtenue.
  * @param {string} [params.subdir] Racine des fonctions dans le dépôt.
@@ -188,10 +251,19 @@ export function buildRecoveryRow({
   registryReason = null,
   duplicateOf = null,
   duplicateOrphanOf = null,
+  duplicateOrphanRef = null,
+  callHistory = null,
   capture = null,
   subdir = REPO_FUNCTIONS_SUBDIR,
 }) {
-  const destination = destinationPathFor(name, subdir);
+  const nameCheck = deployableNameCheck(name);
+
+  // Défense en profondeur : un doublon citable est forcément un nom de fonction. Laisser
+  // passer un nom atypique ici le ferait recopier dans un rapport, ce que la décision du
+  // propriétaire interdit explicitement.
+  if (duplicateOrphanOf !== null && !deployableNameCheck(duplicateOrphanOf).deployable) {
+    throw new Error('ORPHAN_RECOVERY_DUPLICATE_NAME_NOT_DEPLOYABLE');
+  }
 
   if (sourceInRepo) {
     return {
@@ -204,13 +276,43 @@ export function buildRecoveryRow({
       registryReason,
       duplicateOf,
       duplicateOrphanOf,
+      duplicateOrphanRef,
       destination: null,
+      destinationRefusal: null,
+      callHistory: null,
       expectedEntrypoint: null,
       measuredEntrypoint: null,
       fingerprintAgrees: null,
       blockingReason: null,
     };
   }
+
+  // Un nom qui ne peut pas nommer un dossier n'a pas de destination : la ligne porte son
+  // identité exacte et le motif, mais aucun chemin. Le refus est ici une donnée du paquet,
+  // pas une exception, sinon la fonction disparaîtrait du constat au lieu d'y figurer.
+  if (!nameCheck.deployable) {
+    return {
+      name,
+      state: 'IDENTITY_NOT_A_DEPLOYABLE_NAME',
+      prodVersion,
+      verifyJwt,
+      projectRef,
+      blocksRevocation,
+      registryReason,
+      duplicateOf,
+      duplicateOrphanOf,
+      duplicateOrphanRef,
+      destination: null,
+      callHistory,
+      destinationRefusal: nameCheck.code,
+      expectedEntrypoint: FLAT_BUNDLE_ENTRYPOINT,
+      measuredEntrypoint: null,
+      fingerprintAgrees: null,
+      blockingReason: 'NOM_NON_DEPLOYABLE_AUCUN_CHEMIN',
+    };
+  }
+
+  const destination = destinationPathFor(name, subdir);
 
   if (capture === null) {
     return {
@@ -223,7 +325,10 @@ export function buildRecoveryRow({
       registryReason,
       duplicateOf,
       duplicateOrphanOf,
+      duplicateOrphanRef,
       destination,
+      destinationRefusal: null,
+      callHistory: null,
       expectedEntrypoint: FLAT_BUNDLE_ENTRYPOINT,
       measuredEntrypoint: null,
       fingerprintAgrees: null,
@@ -243,7 +348,10 @@ export function buildRecoveryRow({
       registryReason,
       duplicateOf,
       duplicateOrphanOf,
+      duplicateOrphanRef,
       destination,
+      destinationRefusal: null,
+      callHistory: null,
       expectedEntrypoint: FLAT_BUNDLE_ENTRYPOINT,
       measuredEntrypoint: null,
       fingerprintAgrees: null,
@@ -265,7 +373,10 @@ export function buildRecoveryRow({
     registryReason,
     duplicateOf,
     duplicateOrphanOf,
+    duplicateOrphanRef,
     destination,
+    destinationRefusal: null,
+    callHistory: null,
     expectedEntrypoint: FLAT_BUNDLE_ENTRYPOINT,
     measuredEntrypoint: { sha256: expectation.sha256, bytes: expectation.bytes },
     fingerprintAgrees: comparison.agrees,
@@ -306,13 +417,44 @@ export function assembleRecoveryPacket(rows) {
       .map((r) => r.name)
       .sort(),
   };
-  blocking.needingRecovery = blocking.count - blocking.coveredByDuplicate.length;
+    blocking.needingRecovery = blocking.count - blocking.coveredByDuplicate.length;
+
+  // Une identité non déployable n'est ni une source à récupérer à un chemin, ni une
+  // couverture par doublon : elle est comptée séparément pour ne pas fausser les deux
+  // autres totaux. Une seule capture couvre toujours la fonction atypique et son doublon,
+  // puisque leur corps a la même empreinte.
+  const identityAnomalies = list
+    .filter((r) => r.state === 'IDENTITY_NOT_A_DEPLOYABLE_NAME')
+    .map((r) => ({
+      name: r.name,
+      refusal: r.destinationRefusal,
+      // Décision du propriétaire : l'historique d'appels de ce nom est instruit à part.
+      callHistory: r.callHistory,
+      blocksRevocation: r.blocksRevocation,
+    }));
+
+  // Une anomalie dont le traitement de l'historique n'est pas déclaré est une instruction
+  // manquante : la signaler ici évite de la lire comme « rien à faire ».
+  const identityAnomaliesWithoutCallHistory = identityAnomalies
+    .filter((a) => !IDENTITY_CALL_HISTORY_TREATMENTS.includes(a.callHistory))
+    .map((a) => a.name);
 
   return {
-    schema: 'orphan-source-recovery-packet-v2',
+    schema: 'orphan-source-recovery-packet-v3',
     total: list.length,
     counts,
-    blocking,
+    blocking: {
+      ...blocking,
+      identityAnomalies,
+      identityAnomaliesWithoutCallHistory,
+      /**
+       * Blocages qui exigent une récupération **et** une destination légitime.
+       * C'est la charge de travail réelle de la session privilégiée.
+       */
+      needingRecoveryWithPath: list.filter((r) => r.blocksRevocation === true
+        && r.duplicateOf === null
+        && r.state !== 'IDENTITY_NOT_A_DEPLOYABLE_NAME').length,
+    },
     rows: [...list].sort((a, b) => a.name.localeCompare(b.name)),
     // `allRecoverable` est le seul feu vert de ce document, et il ne dit **rien** de la
     // sécurité : il dit que chaque source absente est disponible et vérifiée.
@@ -350,11 +492,12 @@ export function formatRecoveryPacket(packet) {
       + ` (à récupérer : ${blocking.needingRecovery}`
       + ` · couvertes par un doublon du dépôt : ${blocking.coveredByDuplicate.length})`,
     `  lectures non mesurées            : ${blocking.unmeasured.length}`,
-    `  récupérables / en attente / indisponibles / déjà au dépôt :`
+    `  récupérables / en attente / indisponibles / déjà au dépôt / identité non déployable :`
       + ` ${packet.counts.RECOVERABLE_FROM_PROVIDER_CAPTURE}`
       + ` / ${packet.counts.AWAITING_PROVIDER_CAPTURE}`
       + ` / ${packet.counts.CAPTURE_UNAVAILABLE}`
-      + ` / ${packet.counts.SOURCE_PRESENT_IN_REPO}`,
+      + ` / ${packet.counts.SOURCE_PRESENT_IN_REPO}`
+      + ` / ${packet.counts.IDENTITY_NOT_A_DEPLOYABLE_NAME}`,
     '',
   ];
 
@@ -372,12 +515,23 @@ export function formatRecoveryPacket(packet) {
       + ` verify_jwt=${row.verifyJwt ?? '?'} projet=${row.projectRef ?? '?'}`
       + ` registre=${row.registryReason ?? 'ABSENT'}`);
     if (row.destination) lines.push(`  destination   : ${displayName(row.destination)}`);
+    if (row.destinationRefusal) {
+      lines.push(`  destination   : AUCUNE — ${row.destinationRefusal}`
+        + ' (identité conservée au manifeste, jamais un chemin de fichier)');
+    }
     if (row.duplicateOf) {
       lines.push(`  doublon dépôt : ${row.duplicateOf} (corps identique, redéploiement suffit)`);
     }
     if (row.duplicateOrphanOf) {
       lines.push(`  doublon orph. : ${displayName(row.duplicateOrphanOf)}`
         + ' (corps identique, une seule capture suffit)');
+    }
+    if (row.duplicateOrphanRef) {
+      // Le nom du doublon n'est pas citable : on imprime son identité, pas son texte.
+      lines.push('  doublon orph. : identité non déployable'
+        + ` (${row.duplicateOrphanRef.selector}`
+        + `, nameSha256 ${row.duplicateOrphanRef.nameSha256})`
+        + ' — corps identique, une seule capture suffit');
     }
     if (row.measuredEntrypoint) {
       lines.push(`  entrée        : ${row.expectedEntrypoint}`
@@ -386,6 +540,21 @@ export function formatRecoveryPacket(packet) {
     if (row.blockingReason) lines.push(`  blocage       : ${row.blockingReason}`);
     lines.push('');
   }
+
+  // Traitement séparé : l'identité atypique n'est pas une ligne de récupération comme les
+  // autres. Son corps est identique à une fonction légitime, mais son historique d'appels
+  // doit être instruit à part — un appel entrant sur ce nom n'appelle pas la fonction saine.
+  if (blocking.identityAnomalies.length > 0) {
+    lines.push('Identités non déployables — traitées séparément, hors récupération de source :');
+    for (const anomaly of blocking.identityAnomalies) {
+      lines.push(`  - ${displayName(anomaly.name)} : ${anomaly.refusal}`
+        + ' ; aucun chemin écrit, historique d\'appels à instruire séparément');
+    }
+    lines.push(`  charge de récupération avec destination légitime :`
+      + ` ${blocking.needingRecoveryWithPath} fonction(s)`);
+    lines.push('');
+  }
+
   lines.push(packet.allRecoverable
     ? 'Verdict : toutes les sources absentes sont disponibles et vérifiées.'
     : 'Verdict : au moins une source absente reste non instruite.');
