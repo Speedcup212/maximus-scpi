@@ -1,0 +1,86 @@
+{
+  "project": "ygvsddcpohsnaowofuwc",
+  "sourceManifest": "6974036e",
+  "functions": [
+    {
+      "name": "clever-endpoint",
+      "prodVersion": 10,
+      "verifyJwt": true,
+      "entrySha256": "1c3620b6667e999a70c72b0c988ea7781c684cd083b8484359bcca573c60399d",
+      "entryBytes": 4376,
+      "destination": "supabase/functions/clever-endpoint/index.ts"
+    },
+    {
+      "name": "scpi-annual-external-discover",
+      "prodVersion": 6,
+      "verifyJwt": false,
+      "entrySha256": "0524588541db35313b004da5f1d39865cbddf006d57ab76eba6681392ec1167d",
+      "entryBytes": 5954,
+      "destination": "supabase/functions/scpi-annual-external-discover/index.ts"
+    },
+    {
+      "name": "scpi-annual-novaxia-lite",
+      "prodVersion": 6,
+      "verifyJwt": false,
+      "entrySha256": "891acb4025bd87eb7a4e933e4e9bb1dc604fd1544ffe00695b685e0911a4d923",
+      "entryBytes": 4582,
+      "destination": "supabase/functions/scpi-annual-novaxia-lite/index.ts"
+    },
+    {
+      "name": "scpi-annual-source-validate",
+      "prodVersion": 10,
+      "verifyJwt": false,
+      "entrySha256": "cb9cc7fa890ba749a1e18e290f27177105df0c0540fbdee544e59b662a322306",
+      "entryBytes": 5448,
+      "destination": "supabase/functions/scpi-annual-source-validate/index.ts"
+    },
+    {
+      "name": "scpi-backfill-discover-cron",
+      "prodVersion": 6,
+      "verifyJwt": false,
+      "entrySha256": "aad165db75dfc8f49939a40a0a53c704053c67eaea1e55e23c8cd2fc884082fd",
+      "entryBytes": 3540,
+      "destination": "supabase/functions/scpi-backfill-discover-cron/index.ts"
+    },
+    {
+      "name": "scpi-backfill-extract",
+      "prodVersion": 6,
+      "verifyJwt": false,
+      "entrySha256": "30ea3689fb0e103c0888c600e7366524b34cc7210f64424c8f53a9dfa79e7a75",
+      "entryBytes": 10682,
+      "destination": "supabase/functions/scpi-backfill-extract/index.ts"
+    },
+    {
+      "name": "scpi-historical-backfill",
+      "prodVersion": 6,
+      "verifyJwt": false,
+      "entrySha256": "f3e5a7953be0b8ff30f643133aad446eeb2886cbeb4f1b3a9c7aae2ffcc558be",
+      "entryBytes": 17458,
+      "destination": "supabase/functions/scpi-historical-backfill/index.ts"
+    },
+    {
+      "name": "scpi-product-page-discover",
+      "prodVersion": 6,
+      "verifyJwt": false,
+      "entrySha256": "f5aab8580ecf3bd88fef17d4410dfdd034137e38d4a7fec63068973abd7f4300",
+      "entryBytes": 2821,
+      "destination": "supabase/functions/scpi-product-page-discover/index.ts"
+    },
+    {
+      "name": "scpi-quarterly-certify",
+      "prodVersion": 6,
+      "verifyJwt": false,
+      "entrySha256": "3eff058f4be616e0996cba9498720b9139d252e24158c12843270b829793833f",
+      "entryBytes": 4791,
+      "destination": "supabase/functions/scpi-quarterly-certify/index.ts"
+    },
+    {
+      "name": "scpi-strict-tof-repair",
+      "prodVersion": 8,
+      "verifyJwt": false,
+      "entrySha256": "6989b804baf82004389de7fb885c662f1fb421f80f923371edac2dfebb3fec5b",
+      "entryBytes": 8876,
+      "destination": "supabase/functions/scpi-strict-tof-repair/index.ts"
+    }
+  ]
+}
