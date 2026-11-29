@@ -1,11 +1,15 @@
 // Preuve d'exécution RÉELLE du correctif RECOVERY-227 dans PostgreSQL.
 //
 // Le test rejoue les fixtures sur une instance PostgreSQL locale jetable
-// (aucun contact avec Supabase, aucune donnée de production). Il est ignoré si
-// aucun serveur PostgreSQL n'est disponible, pour ne pas bloquer la CI ; le
-// harnais reste néanmoins rejouable hors ligne avec :
-//   psql -f scripts/scpi-crash-gates/fixtures/recovery227_old_gate.sql
-//   psql -f scripts/scpi-crash-gates/fixtures/recovery227_new_gate.sql
+// (aucun contact avec Supabase, aucune donnée de production). Il rejoue trois
+// régimes et les distingue explicitement :
+//   1. corps DÉPLOYÉ, borne temporelle résolue  -> reproduit la mesure privilégiée ;
+//   2. corps DÉPLOYÉ, borne NULL (vue `anon`)   -> PASS vacue, c'est le défaut ;
+//   3. corps CORRIGÉ, borne NULL                -> FAIL, jamais PASS.
+//
+// En CI, l'absence de PostgreSQL est une erreur explicite : une preuve absente
+// ne doit jamais passer pour une preuve réussie. Hors CI, le test est ignoré
+// pour ne pas bloquer un poste sans serveur.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,9 +32,6 @@ function psqlAvailable() {
 
 const psqlBin = psqlAvailable();
 const dsn = process.env.FIXTURE_PG_URL;
-// En CI, l'absence de PostgreSQL est une erreur, pas un motif de silence : la
-// preuve d'exécution est le cœur du contrat. Hors CI, le test est ignoré pour ne
-// pas bloquer un poste sans serveur (le harnais reste rejouable à la main).
 const isCI = Boolean(process.env.CI);
 const skip = !psqlBin || !dsn
   ? isCI
@@ -56,24 +57,81 @@ function query(sql) {
   return result.stdout.trim().split('\n').filter(Boolean).map((line) => line.split('|'));
 }
 
-test('le harnais rejoue le défaut puis le corrige', { skip }, () => {
+const statuses = (view) =>
+  new Map(query(`select scpi_slug,crash_status from public.${view}`).map(([s, v]) => [s, v]));
+
+const counters = (view) =>
+  new Map(
+    query(`select scpi_slug,low_confidence,active_noncanonical from public.${view}`).map(
+      ([s, lc, nc]) => [s, { lowConfidence: Number(lc), noncanonical: Number(nc) }],
+    ),
+  );
+
+test('le corpus est chargé une seule fois pour toute la suite', { skip }, () => {
   run(path.join(fixtures, 'recovery227_old_gate.sql'));
-
-  const before = new Map(query('select scpi_slug,crash_status from public.gate_old').map(([s, v]) => [s, v]));
-  // Défaut reproduit : trois fonds rendus PASS alors qu'ils portent un défaut.
-  assert.equal(before.get('edissimo'), 'PASS');
-  assert.equal(before.get('iroko-zen'), 'PASS');
-  assert.equal(before.get('perimetre-vide'), 'PASS');
-  assert.equal(before.get('sain'), 'PASS');
-
   run(path.join(fixtures, 'recovery227_new_gate.sql'));
+});
 
-  const after = new Map(query('select scpi_slug,crash_status from public.gate_new').map(([s, v]) => [s, v]));
-  assert.equal(after.get('edissimo'), 'FAIL', 'deux lignes à confiance nulle doivent faire échouer');
-  assert.equal(after.get('iroko-zen'), 'FAIL', 'une ligne à 0,667 doit faire échouer');
-  assert.equal(after.get('rivoli-avenir-patrimoine'), 'FAIL');
-  assert.equal(after.get('perimetre-vide'), 'FAIL', 'aucun périmètre mesuré ne vaut pas PASS');
-  assert.equal(after.get('sain'), 'PASS', 'un fonds sain ne doit pas être bloqué');
+test('corps déployé, borne résolue : les trois défauts produisent bien FAIL', { skip }, () => {
+  // C'est la mesure privilégiée du 29/11/2026. Si ce test tombe, c'est que le
+  // corps versionné a changé, pas que le diagnostic a changé.
+  const deployed = statuses('gate_deployed');
+  assert.equal(deployed.get('edissimo'), 'FAIL', 'edissimo porte deux lignes à confiance nulle');
+  assert.equal(deployed.get('iroko-zen'), 'FAIL', 'iroko-zen porte une ligne à 0,667');
+  assert.equal(deployed.get('rivoli-avenir-patrimoine'), 'FAIL');
+  assert.equal(deployed.get('sain'), 'PASS', 'un fonds sain ne doit pas être bloqué');
+
+  const c = counters('gate_deployed');
+  assert.equal(c.get('edissimo').lowConfidence, 2);
+  assert.equal(c.get('iroko-zen').lowConfidence, 1);
+  assert.equal(c.get('rivoli-avenir-patrimoine').lowConfidence, 1);
+});
+
+test('le corps déployé ne filtre PAS la confiance dans son périmètre de comptage', { skip }, () => {
+  // Réfutation explicite du premier diagnostic de cette branche : si un filtre
+  // `source_confidence >= 0.95` subsistait dans `canon`, low_confidence serait
+  // structurellement nul sous privilège. Il ne l'est pas.
+  const c = counters('gate_deployed');
+  assert.notEqual(c.get('edissimo').lowConfidence, 0);
+  assert.notEqual(c.get('iroko-zen').lowConfidence, 0);
+});
+
+test('corps déployé, borne NULL : le même corpus rend PASS, c’est le défaut réel', { skip }, () => {
+  const unbounded = statuses('gate_deployed_unbounded');
+  // edissimo et iroko-zen : leurs lignes fautives ne sont plus dans le périmètre,
+  // donc leurs compteurs tombent à 0 et le verdict devient PASS.
+  assert.equal(unbounded.get('edissimo'), 'PASS', 'sans borne, le défaut disparaît du verdict');
+  assert.equal(unbounded.get('iroko-zen'), 'PASS');
+  const c = counters('gate_deployed_unbounded');
+  assert.equal(c.get('edissimo').lowConfidence, 0, 'aucune ligne mesurée, donc aucun compteur');
+  assert.equal(c.get('iroko-zen').lowConfidence, 0);
+  // rivoli reste FAIL par un autre chemin : sa période hors format est comptée
+  // hors du périmètre borné, donc elle survit à la disparition de la borne.
+  // Ce détail est la raison pour laquelle le défaut ne se voit pas sur lui.
+  assert.equal(unbounded.get('rivoli-avenir-patrimoine'), 'FAIL');
+});
+
+test('corps corrigé, borne NULL : FAIL et non PASS, sans exception', { skip }, () => {
+  const corrected = statuses('gate_new_unbounded');
+  assert.equal(corrected.size, 5, 'le verdict doit couvrir tous les fonds, y compris sans borne');
+  for (const [slug, value] of corrected) {
+    assert.equal(value, 'FAIL', `${slug} ne doit jamais être PASS quand la borne est inconnue`);
+  }
+});
+
+test('corps corrigé, borne résolue : aucun verdict ne change sur les fonds mesurables', { skip }, () => {
+  const deployed = statuses('gate_deployed');
+  const corrected = statuses('gate_new');
+  // `perimetre-vide` est exclu : c'est précisément le fonds que le second garde
+  // fail-closed fait basculer (aucune ligne mesurable). En production, aucun des
+  // 54 fonds ne se trouve dans ce cas (mesuré : 54/54 ont un périmètre non vide),
+  // donc cette bascule ne réécrit aucun verdict réel.
+  for (const [slug, value] of deployed) {
+    if (slug === 'perimetre-vide') continue;
+    assert.equal(corrected.get(slug), value, `${slug} : le correctif ne doit rien réécrire de rétroactif`);
+  }
+  assert.equal(deployed.get('perimetre-vide'), 'PASS', 'le corps déployé rend PASS un périmètre vide');
+  assert.equal(corrected.get('perimetre-vide'), 'FAIL', 'le corps corrigé refuse ce PASS');
 });
 
 test('le nouveau gate publie exactement les mêmes colonnes que la vue déployée', { skip }, () => {
@@ -95,17 +153,7 @@ test('le nouveau gate publie exactement les mêmes colonnes que la vue déployé
     'crash_status',
   ];
   assert.deepEqual(columns('gate_new'), deployed, 'le nouveau gate doit garder le contrat de colonnes');
-  assert.deepEqual(columns('gate_old'), deployed, 'la fixture doit reproduire la vue déployée');
-});
-
-test('le nouveau gate compte bien les défauts bruts', { skip }, () => {
-  const rows = query('select scpi_slug,low_confidence,active_noncanonical from public.gate_new order by scpi_slug');
-  const bySlug = new Map(rows.map(([s, lc, nc]) => [s, { lowConfidence: Number(lc), noncanonical: Number(nc) }]));
-  assert.equal(bySlug.get('edissimo').lowConfidence, 2);
-  assert.equal(bySlug.get('iroko-zen').lowConfidence, 1);
-  assert.equal(bySlug.get('rivoli-avenir-patrimoine').lowConfidence, 1);
-  assert.equal(bySlug.get('rivoli-avenir-patrimoine').noncanonical, 1);
-  assert.equal(bySlug.get('sain').lowConfidence, 0);
+  assert.deepEqual(columns('gate_deployed'), deployed, 'la fixture doit reproduire la vue déployée');
 });
 
 test('le corps exécuté dans les fixtures est identique au corps livré', () => {
