@@ -21,10 +21,13 @@ import {
   normalizePeriod,
   parseCountCell,
   parseMonetaryCell,
+  MAX_VALUE_ROW_OFFSET_PT,
   readAlignedCapitalSeries,
   readColumnSeries,
   readLayoutFromPages,
   reconcilePartsAndPrice,
+  resolveAlignmentActivation,
+  resolveTargetPeriod,
   type Layout,
   type LayoutItem,
 } from './columnSeries.js';
@@ -161,6 +164,165 @@ test('l’en-tête retenu est celui du tableau du libellé, pas le dernier de la
 
   assert.equal(series?.label, 'Nombre de parts');
   assert.deepEqual(series?.header.map((cell) => cell.period), ['2025-T4', '2026-T1', '2026-T2', '2026-T3']);
+});
+
+// ─── 2 bis. Bornes de la ligne de valeurs ───────────────────────────────────
+
+test('une ligne numérique d’un tableau voisin n’est jamais prise pour la série', () => {
+  // Le libellé est ici SANS valeurs (celles-ci sont plus bas, dans un autre
+  // tableau). Sans borne verticale, la première ligne numérique rencontrée
+  // serait adoptée : des montants plausibles, mais d'un autre tableau.
+  //
+  // La distance est écrite en clair (80 pt) et NON dérivée de la constante :
+  // un test qui suivrait la constante resterait vert même si la borne était
+  // supprimée, et ne prouverait donc rien.
+  const items: LayoutItem[][] = [[
+    ...row(700, [[55, 'Évolution du capital']]),
+    ...row(690, PERIOD_X.map((x, index) => [x, PERIODS_TEXT[index] ?? ''] as const)),
+    ...row(650, [[198, 'Nombre de parts']]),
+    // Tableau distant de 80 pt sous le libellé, hors de toute fenêtre raisonnable.
+    ...row(570, [
+      [198, 'Marché des parts'],
+      [380, '1 965 867'], [430, '1 989 709'], [480, '2 022 738'], [530, '2 045 350'],
+    ]),
+  ]];
+
+  assert.ok(MAX_VALUE_ROW_OFFSET_PT < 80, 'la borne doit être plus courte que la distance du test');
+
+  const series = readColumnSeries(layoutOf(items), {
+    label: 'Nombre de parts', isValueCell: isNumericCell, page: 1,
+  });
+  assert.equal(series, null, 'aucune série ne doit être attribuée à ce libellé');
+});
+
+test('la série s’arrête au libellé suivant, pas au-delà', () => {
+  // Libellé sans valeurs, suivi immédiatement du libellé suivant qui, lui,
+  // porte des valeurs alignées. Prendre ces valeurs attribuerait au premier
+  // libellé les chiffres du second.
+  const items: LayoutItem[][] = [[
+    ...row(700, [[55, 'Évolution du capital']]),
+    ...row(690, PERIOD_X.map((x, index) => [x, PERIODS_TEXT[index] ?? ''] as const)),
+    ...row(650, [[198, 'Nombre de parts']]),
+    ...row(640, [[198, 'Nombre d’associés']]),
+    ...row(630, [
+      [380, '1 965 867'], [430, '1 989 709'], [480, '2 022 738'], [530, '2 045 350'],
+    ]),
+  ]];
+
+  const series = readColumnSeries(layoutOf(items), {
+    label: 'Nombre de parts', isValueCell: isNumericCell, page: 1,
+  });
+  assert.equal(series, null, 'les valeurs du libellé suivant ne doivent pas être empruntées');
+});
+
+test('une ligne de valeurs collée au libellé reste lue normalement', () => {
+  // Contrôle positif du garde précédent : la même page, mais le libellé porte
+  // bien ses propres valeurs sur la ligne suivante.
+  const series = readColumnSeries(layoutOf(capitalTable()), {
+    label: 'Nombre de parts', isValueCell: isNumericCell, page: 1,
+  });
+  assert.equal(series?.alignable, true);
+  assert.deepEqual(series?.columns.map((c) => c.str), [
+    '1 965 867', '1 989 709', '2 022 738', '2 045 350',
+  ]);
+});
+
+// ─── 2 ter. Période cible : exacte ou refusée ───────────────────────────────
+
+test('la colonne cible est celle de la période demandée, jamais la dernière', () => {
+  const layout = layoutOf(capitalTable());
+  const first = decideAlignedParts({
+    layout, expectedPeriod: '2026-T1', price: 224, currentParts: undefined,
+  });
+  assert.equal(first.applied, true);
+  assert.equal(first.expectedPeriod, '2026-T1');
+  assert.equal(first.alignedParts, 1_989_709);
+  assert.equal(first.alignedCapitalisationEur, 445_694_000);
+
+  const last = decideAlignedParts({
+    layout, expectedPeriod: '3T 2026', price: 224, currentParts: undefined,
+  });
+  assert.equal(last.expectedPeriod, '2026-T3');
+  assert.equal(last.alignedParts, 2_045_350);
+});
+
+test('une période absente de l’en-tête est refusée, pas remplacée par la dernière', () => {
+  const decision = decideAlignedParts({
+    layout: layoutOf(capitalTable()), expectedPeriod: '2026-T4', price: 224, currentParts: undefined,
+  });
+  assert.equal(decision.applied, false);
+  assert.equal(decision.failure, 'EXPECTED_PERIOD_ABSENT');
+  assert.equal(decision.alignedParts, null);
+});
+
+test('une période non trimestrielle (annuel, rattrapage) est refusée', () => {
+  for (const period of ['2026', '2026-T', 'annuel 2026', 'rattrapage 2026-T3', '']) {
+    const target = resolveTargetPeriod(
+      [{ period: '2025-T4' }, { period: '2026-T1' }, { period: '2026-T3' }],
+      period,
+    );
+    assert.equal('failed' in target, true, period);
+    assert.equal('failed' in target ? target.failed : null, 'EXPECTED_PERIOD_NOT_QUARTERLY', period);
+  }
+});
+
+test('un en-tête qui répète une période est ambigu et rend la colonne non adoptable', () => {
+  const target = resolveTargetPeriod(
+    [{ period: '2026-T3' }, { period: '2026-T3' }],
+    '2026-T3',
+  );
+  assert.equal('failed' in target, true);
+  assert.equal('failed' in target ? target.failed : null, 'EXPECTED_PERIOD_AMBIGUOUS');
+});
+
+// ─── 2 quater. Activation étroite ──────────────────────────────────────────
+
+test('le raccordement n’est activé que pour le document contrôlé', () => {
+  const activation = resolveAlignmentActivation({
+    scpiSlug: 'kyaneos-pierre',
+    period: '2026-T3',
+    pdfSha256: '4def42a528fa1b75372bc132607895169dbc75899c824a55756ddefdff69413c',
+  });
+  assert.equal(activation.enabled, true);
+});
+
+test('une autre SCPI, une autre période ou un autre PDF ne reçoivent rien', () => {
+  const outOfScope = resolveAlignmentActivation({
+    scpiSlug: 'iroko-zen', period: '2026-T3', pdfSha256: 'a'.repeat(64),
+  });
+  assert.equal(outOfScope.enabled, false);
+  assert.equal(outOfScope.enabled ? null : outOfScope.reason, 'ALIGNMENT_DISABLED_OUT_OF_SCOPE');
+
+  const otherPeriod = resolveAlignmentActivation({
+    scpiSlug: 'kyaneos-pierre',
+    period: '2026-T2',
+    pdfSha256: '4def42a528fa1b75372bc132607895169dbc75899c824a55756ddefdff69413c',
+  });
+  assert.equal(otherPeriod.enabled, false);
+  assert.equal(
+    otherPeriod.enabled ? null : otherPeriod.reason,
+    'ALIGNMENT_DISABLED_PERIOD_NOT_ACTIVATED',
+  );
+
+  // Même slug, même période, document réédité : la preuve ne couvre pas ce fichier.
+  const otherDocument = resolveAlignmentActivation({
+    scpiSlug: 'kyaneos-pierre', period: '2026-T3', pdfSha256: 'b'.repeat(64),
+  });
+  assert.equal(otherDocument.enabled, false);
+  assert.equal(
+    otherDocument.enabled ? null : otherDocument.reason,
+    'ALIGNMENT_DISABLED_DOCUMENT_NOT_ACTIVATED',
+  );
+});
+
+test('sans identité de document, aucune activation n’est possible', () => {
+  for (const input of [
+    { scpiSlug: null, period: '2026-T3', pdfSha256: null },
+    { scpiSlug: 'kyaneos-pierre', period: null, pdfSha256: null },
+    { scpiSlug: 'kyaneos-pierre', period: '2026-T3', pdfSha256: null },
+  ]) {
+    assert.equal(resolveAlignmentActivation(input).enabled, false);
+  }
 });
 
 // ─── 3. Contrôle arithmétique ───────────────────────────────────────────────

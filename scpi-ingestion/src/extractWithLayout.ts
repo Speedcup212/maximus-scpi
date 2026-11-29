@@ -21,11 +21,24 @@ import {
   applyPartsDecision,
   decideAlignedParts,
   decideCapitalisationProvenance,
+  resolveAlignmentActivation,
+  type ActivationFailureReason,
   type AlignedPartsDecision,
   type CapitalisationProvenance,
   type Layout,
 } from './columnSeries.js';
 import { readPdfViews, type PdfParser } from './pdfLayout.js';
+
+/**
+ * Identité du document traité, telle que la chaîne d'ingestion la connaît.
+ * Le raccordement géométrique n'agit que si les trois dimensions concordent
+ * avec une activation déclarée (voir `ALIGNMENT_ACTIVATIONS` dans
+ * `columnSeries.ts`). Sans cette identité, aucun alignement n'est adopté.
+ */
+export interface AlignmentContext {
+  readonly scpiSlug: string;
+  readonly pdfSha256: string;
+}
 
 export interface ExtractionAlignment {
   /** Vrai seulement si une valeur alignée a été adoptée. */
@@ -39,6 +52,8 @@ export interface ExtractionAlignment {
   readonly capitalisationProvenance: CapitalisationProvenance | null;
   readonly reconciliationOk: boolean | null;
   readonly headerPeriods: readonly string[];
+  /** Pourquoi le raccordement s'applique ou non à ce document (`null` si activé). */
+  readonly activationBlockedBy: ActivationFailureReason | null;
 }
 
 export interface ExtractionWithLayout {
@@ -58,12 +73,14 @@ const NO_ALIGNMENT: Omit<ExtractionAlignment, 'partsFromTextPipeline'> = {
   capitalisationProvenance: null,
   reconciliationOk: null,
   headerPeriods: [],
+  activationBlockedBy: null,
 };
 
 function describeAlignment(
   decision: AlignedPartsDecision,
   provenance: CapitalisationProvenance | null,
   partsFromTextPipeline: number | null,
+  activationBlockedBy: ActivationFailureReason | null = null,
 ): ExtractionAlignment {
   return {
     applied: decision.applied,
@@ -79,6 +96,7 @@ function describeAlignment(
     headerPeriods: decision.reading === null
       ? []
       : decision.reading.parts.columns.map((column) => column.period),
+    activationBlockedBy,
   };
 }
 
@@ -87,11 +105,16 @@ function describeAlignment(
  * (parcours d'ingestion : le texte sert aussi à détecter la période). Évite une
  * seconde analyse du même document et garantit que le texte utilisé pour la
  * détection et celui utilisé pour l'extraction sont identiques.
+ *
+ * `document` porte l'identité du fichier (slug + empreinte). Sans elle, ou si
+ * elle ne correspond à aucune activation déclarée, aucune valeur n'est adoptée :
+ * le raccordement est livré mais n'agit que sur le document contrôlé.
  */
 export function extractFromTextAndLayout(
   text: string,
   layout: Layout,
   period: string | null,
+  document: AlignmentContext | null = null,
 ): { readonly extraction: ExtractionResult; readonly alignment: ExtractionAlignment } {
   const base = extractFromText(text);
   const partsFromTextPipeline = base.chiffres_cles.nombre_parts ?? null;
@@ -103,9 +126,27 @@ export function extractFromTextAndLayout(
     };
   }
 
+  const activation = resolveAlignmentActivation({
+    scpiSlug: document?.scpiSlug ?? null,
+    period,
+    pdfSha256: document?.pdfSha256 ?? null,
+  });
+  if (!activation.enabled) {
+    return {
+      extraction: base,
+      alignment: {
+        ...NO_ALIGNMENT,
+        reason: activation.reason,
+        expectedPeriod: period,
+        partsFromTextPipeline,
+        activationBlockedBy: activation.reason,
+      },
+    };
+  }
+
   const decision = decideAlignedParts({
     layout,
-    expectedPeriod: period,
+    expectedPeriod: activation.activation.period,
     price: base.chiffres_cles.prix_part ?? null,
     currentParts: base.chiffres_cles.nombre_parts,
   });
@@ -134,9 +175,10 @@ export async function extractWithLayout(
   buffer: Buffer,
   period: string | null,
   parse: PdfParser,
+  document: AlignmentContext | null = null,
 ): Promise<ExtractionWithLayout> {
   const views = await readPdfViews(buffer, parse);
-  const { extraction, alignment } = extractFromTextAndLayout(views.text, views.layout, period);
+  const { extraction, alignment } = extractFromTextAndLayout(views.text, views.layout, period, document);
 
   return {
     extraction,
