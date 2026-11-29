@@ -207,6 +207,9 @@ jobs:
       - name: SCPI bulletin extraction test
         run: node --import tsx/esm --test scpi-ingestion/src/extractor.test.ts
 
+      - name: SCPI bulletin extraction label/value binding proof
+        run: node --test scripts/scpi-crash-gates/kyaneosT3ExtractionProof.test.mjs
+
       - name: Surveillance signal regression tests
         run: npx vitest run src/tests/surveillanceSignals.test.ts src/tests/scpiPublicationFreshness.test.ts
 
