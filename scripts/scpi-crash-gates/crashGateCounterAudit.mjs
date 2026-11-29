@@ -1,15 +1,27 @@
-// Contrôle read-only des compteurs du gate public de certification.
+// Contrôle read-only du gate public de certification.
 //
-// Constat mesuré le 29/11/2026 : `public.scpi_crash_test_status` calcule ses
-// compteurs dans un CTE `canon` déjà filtré sur `source_confidence >= 0.95` et
-// sur une période canonique. Les défauts qui auraient dû le faire échouer sont
-// donc hors du périmètre mesuré : une ligne à confiance basse ne peut pas être
-// comptée comme « ligne à confiance basse » puisqu'elle est éliminée avant le
-// comptage. Le compteur vaut alors 0 et le gate rend PASS.
+// DIAGNOSTIC CORRIGÉ le 29/11/2026. La version précédente de ce script
+// affirmait que `public.scpi_crash_test_status` comptait ses défauts dans un CTE
+// déjà filtré sur `source_confidence >= 0.95`. C'est FAUX : le corps versionné
+// (`supabase/migrations/20261028114000_scpi_crash_status_tof_quarantine_fail_closed.sql`)
+// n'a aucun filtre de confiance dans son périmètre de comptage, et la
+// contre-vérification privilégiée du 29/11/2026 le confirme (edissimo=2,
+// iroko-zen=1, rivoli-avenir-patrimoine=1, kyaneos=0).
 //
-// Ce script mesure les mêmes défauts directement sur les lignes brutes, sans
-// filtre de confiance ni de période, et compare au compteur publié. Il ne
-// contacte aucune API d'écriture et ne lit aucune clé privilégiée.
+// Le défaut réel est une dépendance aux droits du lecteur. En lecture `anon`,
+// `scpi_operational_status.last_document_period` est NULL (mesuré : 54/54), la
+// jointure `source_period <= last_document_period` ne retient aucune ligne, tous
+// les compteurs valent 0 et le gate rend PASS. Le même corps rend donc deux
+// verdicts selon le rôle du lecteur.
+//
+// Ce script mesure les défauts bruts, puis qualifie l'écart observé :
+//   * `PERIMETER_UNVERIFIABLE` : le lecteur ne voit pas la borne temporelle, donc
+//     le verdict publié ne peut rien affirmer. Ni PASS ni « gate honnête ».
+//   * `PASS_ON_HIDDEN_DEFECTS` : la borne est connue et le compteur est pourtant
+//     inférieur à la mesure — là seulement, un défaut est réellement masqué.
+//
+// Il ne contacte aucune API d'écriture et ne lit aucune clé privilégiée : la
+// clé attendue est la clé publishable déjà servie par le bundle du site.
 
 const CANONICAL_PERIOD = /^20\d{2}-T[1-4]$/;
 const MIN_CONFIDENCE = 0.95;
@@ -25,8 +37,8 @@ const isActiveRow = (row) => {
 };
 
 /**
- * Recalcule, par SCPI, les défauts que le gate est censé refuser.
- * Aucun filtre de confiance : c'est précisément ce filtre qui masquait le défaut.
+ * Recalcule, par SCPI, les défauts bruts des lignes publiées.
+ * Aucun filtre de confiance n'est appliqué : c'est la mesure de référence.
  */
 export function measureRawDefects(rows) {
   const bySlug = new Map();
@@ -47,17 +59,38 @@ export function measureRawDefects(rows) {
 }
 
 /**
- * Confronte le compteur publié à la mesure brute.
- * Le sens de l'erreur est important : un compteur inférieur à la mesure brute
- * signifie que le gate a perdu la trace d'un défaut, donc qu'il peut rendre PASS.
+ * Détermine si la borne temporelle du gate est lisible par le lecteur courant.
+ * Tant que `last_document_period` est NULL partout, aucun verdict publié ne peut
+ * être interprété comme une validation : la vérification est impossible.
  */
-export function classifyFunds({ rawRows, reportedRows }) {
+export function classifyPerimeter(operationalRows) {
+  const rows = (operationalRows ?? []).filter((r) => String(r?.scpi_slug ?? '').trim());
+  const boundVisible = rows.filter((r) => r?.last_document_period != null).length;
+  return {
+    funds: rows.length,
+    boundVisible,
+    boundHidden: rows.length - boundVisible,
+    perimeterVerifiable: rows.length > 0 && boundVisible > 0,
+  };
+}
+
+/**
+ * Confronte les compteurs publiés à la mesure brute, en tenant compte du fait
+ * que la borne soit vérifiable ou non.
+ *
+ * Sens de l'erreur : un compteur inférieur à la mesure alors que la borne est
+ * connue signifie que le gate a perdu la trace d'un défaut. Quand la borne n'est
+ * pas connue, un compteur nul n'est pas une preuve d'absence de défaut : c'est
+ * l'aveu que le périmètre n'a pas pu être constitué.
+ */
+export function classifyFunds({ rawRows, reportedRows, operationalRows = null }) {
   const measured = measureRawDefects(rawRows);
   const reportedBySlug = new Map(
     (reportedRows ?? [])
       .map((r) => [String(r?.scpi_slug ?? '').trim(), r])
       .filter(([slug]) => Boolean(slug)),
   );
+  const perimeter = operationalRows ? classifyPerimeter(operationalRows) : null;
 
   const findings = [];
   for (const [slug, raw] of measured) {
@@ -102,25 +135,41 @@ export function classifyFunds({ rawRows, reportedRows }) {
       continue;
     }
 
+    // La borne de ce fonds est-elle visible ? Si elle ne l'est pas, le compteur
+    // nul ne démontre rien : il faut le dire, pas conclure à un masquage.
+    const boundRow = (operationalRows ?? []).find((r) => String(r?.scpi_slug ?? '').trim() === slug);
+    const boundKnown = boundRow ? boundRow.last_document_period != null : null;
+    const code = boundKnown === false
+      ? 'PERIMETER_UNVERIFIABLE'
+      : crashStatus === 'PASS' ? 'PASS_ON_HIDDEN_DEFECTS' : 'COUNTER_UNDERCOUNTS';
+
     findings.push({
       scpi_slug: slug,
-      code: crashStatus === 'PASS' ? 'PASS_ON_HIDDEN_DEFECTS' : 'COUNTER_UNDERCOUNTS',
+      code,
       crash_status: crashStatus,
       gaps,
       measured: raw,
     });
   }
 
-  const blockers = findings.filter((f) => f.code === 'PASS_ON_HIDDEN_DEFECTS' || f.code === 'REPORTED_ROW_MISSING');
+  // Un PASS n'est un mensonge que si le périmètre était réellement constituable.
+  const hidden = findings.filter((f) => f.code === 'PASS_ON_HIDDEN_DEFECTS');
+  const unverifiable = findings.filter((f) => f.code === 'PERIMETER_UNVERIFIABLE');
+  const missing = findings.filter((f) => f.code === 'REPORTED_ROW_MISSING');
+  const blockers = [...hidden, ...missing];
+
   return {
-    schema: 'scpi-crash-gate-counter-audit-v1',
+    schema: 'scpi-crash-gate-counter-audit-v2',
     fundsMeasured: measured.size,
     fundsReported: reportedBySlug.size,
-    passOnHiddenDefects: blockers.filter((f) => f.code === 'PASS_ON_HIDDEN_DEFECTS').length,
+    perimeter,
+    passOnHiddenDefects: hidden.length,
     undercounting: findings.filter((f) => f.code === 'COUNTER_UNDERCOUNTS').length,
-    missingReportedRow: blockers.filter((f) => f.code === 'REPORTED_ROW_MISSING').length,
-    // Un gate honnête ne peut pas rendre PASS un fonds dont il cache un défaut.
-    gateHonest: blockers.length === 0,
+    perimeterUnverifiable: unverifiable.length,
+    missingReportedRow: missing.length,
+    // `gateHonest` ne porte plus que sur ce qui est démontrable avec les droits
+    // du lecteur : un périmètre non vérifiable n'est jamais déclaré honnête.
+    gateHonest: blockers.length === 0 && (perimeter?.perimeterVerifiable ?? true),
     blockedFunds: blockers.map((f) => f.scpi_slug),
     findings,
   };
@@ -132,7 +181,7 @@ function redactKey(key) {
   return `${value.slice(0, 4)}…${value.length} caractères`;
 }
 
-// PostgREST plafonne toute réponse à 1000 lignes : un lecture non paginée
+// PostgREST plafonne toute réponse à 1000 lignes : une lecture non paginée
 // tronque silencieusement le corpus et fabrique de faux « fonds sans ligne ».
 const PAGE_SIZE = 1000;
 
@@ -157,9 +206,10 @@ async function readRows({ baseUrl, apiKey, table, select, fetchImpl = fetch }) {
     const payload = await response.json();
     if (!Array.isArray(payload)) throw new Error(`${table}: réponse inattendue`);
     rows.push(...payload);
+    // Une table dont aucune ligne n'est lisible n'est pas une erreur : c'est un
+    // fait à rapporter (rôle sans droit). La pagination s'arrête simplement.
     if (payload.length < PAGE_SIZE) break;
   }
-  if (!rows.length) throw new Error(`${table}: aucune ligne lisible, mesure impossible`);
   return rows;
 }
 
@@ -172,6 +222,7 @@ export async function auditPublicSurface({ baseUrl, apiKey, fetchImpl = fetch })
     select: 'scpi_slug,source_period,qa_status,source_confidence,source_url',
     fetchImpl,
   });
+  if (!rawRows.length) throw new Error('scpi_indicator_history: aucune ligne lisible, mesure impossible');
   const reportedRows = await readRows({
     baseUrl,
     apiKey,
@@ -179,7 +230,15 @@ export async function auditPublicSurface({ baseUrl, apiKey, fetchImpl = fetch })
     select: 'scpi_slug,crash_status,legacy_status,missing_source,low_confidence,active_noncanonical',
     fetchImpl,
   });
-  return classifyFunds({ rawRows, reportedRows });
+  if (!reportedRows.length) throw new Error('scpi_crash_test_status: aucune ligne lisible, mesure impossible');
+  const operationalRows = await readRows({
+    baseUrl,
+    apiKey,
+    table: 'scpi_operational_status',
+    select: 'scpi_slug,last_document_period',
+    fetchImpl,
+  });
+  return classifyFunds({ rawRows, reportedRows, operationalRows });
 }
 
 async function main(argv) {
@@ -205,7 +264,15 @@ async function main(argv) {
     console.log(JSON.stringify(report, null, 2));
   } else {
     console.log(`Fonds mesurés : ${report.fundsMeasured} · lignes publiées : ${report.fundsReported}`);
+    if (report.perimeter) {
+      const p = report.perimeter;
+      console.log(
+        `Borne temporelle visible : ${p.boundVisible}/${p.funds} · ` +
+        (p.perimeterVerifiable ? 'périmètre vérifiable' : 'PÉRIMÈTRE NON VÉRIFIABLE'),
+      );
+    }
     console.log(`PASS malgré défaut masqué : ${report.passOnHiddenDefects}`);
+    console.log(`Périmètre non vérifiable : ${report.perimeterUnverifiable}`);
     console.log(`Compteur sous-évalué sans PASS : ${report.undercounting}`);
     console.log(`Gate honnête : ${report.gateHonest ? 'oui' : 'NON'}`);
     for (const f of report.findings.filter((x) => x.code !== 'CONSISTENT')) {
