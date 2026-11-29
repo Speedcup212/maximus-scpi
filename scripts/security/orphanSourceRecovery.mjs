@@ -44,6 +44,7 @@ import {
   entrypointExpectation,
   formatRecoveryPacket,
   IDENTITY_CALL_HISTORY_TREATMENTS,
+  identityRecordCheck,
 } from './orphanSourceRecoveryPacket.mjs';
 import { parseMultipartFunctionBody } from './collectReadback.mjs';
 import {
@@ -324,19 +325,26 @@ export function readExpected(path) {
     }
     fingerprints.set(row.name, row.entrySha256);
 
-    // Une identité atypique déclare l'empreinte de son propre nom : c'est ce qui permet de
-    // la citer sans la recopier, et de vérifier que la référence n'a pas été altérée.
-    if (typeof row.nameSha256 === 'string') {
-      const computed = createHash('sha256').update(row.name, 'utf8').digest('hex');
-      if (computed !== row.nameSha256) {
-        throw new Error(`ORPHAN_RECOVERY_IDENTITY_SHA_MISMATCH:${row.name.length}`);
-      }
-      if (refs.has(row.nameSha256)) throw new Error('ORPHAN_RECOVERY_IDENTITY_SHA_DUPLICATE');
-      refs.set(row.nameSha256, { name: row.name, callHistory: row.callHistory ?? null });
+    const check = deployableNameCheck(row.name);
+
+    // Une identité atypique déclare l'empreinte de son propre nom et sa longueur en octets :
+    // c'est ce qui permet de la citer sans la recopier, et de vérifier que la référence n'a
+    // pas été altérée. Le contrôle est **inconditionnel** sur une ligne atypique — une
+    // simple présence conditionnelle laissait passer une ligne sans identité, et un SHA
+    // déclaré sans être recalculé ne prouvait rien.
+    if (!check.deployable) {
+      const identity = identityRecordCheck(row.name, row);
+      if (!identity.ok) throw new Error(`${identity.code}:${row.name.length}`);
+      const { nameSha256 } = row;
+      if (refs.has(nameSha256)) throw new Error('ORPHAN_RECOVERY_IDENTITY_SHA_DUPLICATE');
+      refs.set(nameSha256, { name: row.name, callHistory: row.callHistory ?? null });
+    } else if (row.nameSha256 !== undefined && row.nameSha256 !== null) {
+      // Une ligne déployable ne porte pas d'identité hachée : l'accepter laisserait croire
+      // qu'elle est citée par référence alors que son nom est écrit en clair.
+      throw new Error(`ORPHAN_RECOVERY_DEPLOYABLE_ROW_HAS_IDENTITY:${row.name.slice(0, 40)}`);
     }
 
     // Une ligne atypique n'a pas de destination : le manifeste doit le dire, pas l'omettre.
-    const check = deployableNameCheck(row.name);
     if (!check.deployable) {
       if (row.destination !== null) {
         throw new Error(`ORPHAN_RECOVERY_ATYPICAL_ROW_HAS_DESTINATION:${row.name.length}`);

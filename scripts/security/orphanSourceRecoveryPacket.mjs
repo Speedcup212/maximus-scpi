@@ -112,6 +112,52 @@ function sha256Hex(text) {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
+/** Forme admise d'une empreinte : 64 caractères hexadécimaux minuscules, rien d'autre. */
+const HEX64 = /^[0-9a-f]{64}$/;
+
+/**
+ * Vérifie l'identité déclarée d'une fonction dont le nom n'est pas déployable.
+ *
+ * L'identité de ces fonctions n'est jamais recopiée : elle est désignée par l'empreinte de
+ * son nom et par sa longueur en octets. Ces deux valeurs sont donc la seule prise sur
+ * l'identité ; les accepter sans les recalculer reviendrait à faire confiance à une
+ * retranscription — exactement ce que le manifeste existe pour éviter.
+ *
+ * Les deux valeurs sont **exigées** , pas seulement vérifiées si présentes : une ligne
+ * atypique sans empreinte de nom serait une identité qu'aucune référence ne peut résoudre,
+ * donc un constat manquant déguisé en ligne valide. La longueur est comparée en **octets**
+ * (`Buffer.byteLength`), jamais en caractères : un nom accentué a deux longueurs distinctes,
+ * et c'est l'octet qui décide de l'inscriptibilité d'un chemin.
+ *
+ * @param {string} name Nom exact transporté par la ligne.
+ * @param {{nameSha256?: unknown, nameBytes?: unknown}} record Ligne du manifeste.
+ * @returns {{ok: boolean, code: string|null}}
+ */
+export function identityRecordCheck(name, record) {
+  const declaredSha = record?.nameSha256;
+  if (declaredSha === undefined || declaredSha === null) {
+    return { ok: false, code: 'ORPHAN_RECOVERY_IDENTITY_SHA_MISSING' };
+  }
+  if (typeof declaredSha !== 'string' || !HEX64.test(declaredSha)) {
+    return { ok: false, code: 'ORPHAN_RECOVERY_IDENTITY_SHA_MALFORMED' };
+  }
+  if (sha256Hex(name) !== declaredSha) {
+    return { ok: false, code: 'ORPHAN_RECOVERY_IDENTITY_SHA_MISMATCH' };
+  }
+
+  const declaredBytes = record?.nameBytes;
+  if (declaredBytes === undefined || declaredBytes === null) {
+    return { ok: false, code: 'ORPHAN_RECOVERY_IDENTITY_BYTES_MISSING' };
+  }
+  if (!Number.isInteger(declaredBytes) || declaredBytes < 0) {
+    return { ok: false, code: 'ORPHAN_RECOVERY_IDENTITY_BYTES_MALFORMED' };
+  }
+  if (declaredBytes !== Buffer.byteLength(name, 'utf8')) {
+    return { ok: false, code: 'ORPHAN_RECOVERY_IDENTITY_BYTES_MISMATCH' };
+  }
+  return { ok: true, code: null };
+}
+
 /**
  * Le nom peut-il désigner un dossier du dépôt ?
  *

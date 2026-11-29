@@ -495,6 +495,108 @@ test('un manifeste dont l identité atypique porte un chemin est refusé', () =>
   assert.throws(() => readExpected(tmp), /ORPHAN_RECOVERY_ATYPICAL_ROW_CALL_HISTORY_MISSING/);
 });
 
+/**
+ * Contrôle indépendant du 29/11 sur `cc8e1f02` : le lecteur ne recalculait `nameSha256` que
+ * sous `if (typeof row.nameSha256 === 'string')`, et la branche `!check.deployable` imposait
+ * destination/refus/historique sans exiger l'empreinte. Le test du manifeste statique ne
+ * prouvait donc rien du lecteur : une ligne atypique **sans** identité passait.
+ *
+ * Ces tests attaquent le lecteur seul, avec des manifestes réduits à une ligne atypique.
+ */
+test('le lecteur refuse une ligne atypique sans empreinte de nom, sans octets ou avec un SHA altéré', () => {
+  // Nom court mais non déployable (séparateur) : l'anomalie ne dépend pas des 4 386 octets,
+  // seule la forme d'identité est en cause ici.
+  const name = '../evasion';
+  const tmpDir = mkdtempSync(join(tmpdir(), 'orphan-identity-'));
+  const good = {
+    name,
+    entrySha256: sha(PLAIN),
+    destination: null,
+    destinationRefusal: 'ORPHAN_RECOVERY_SLUG_NOT_A_SEGMENT',
+    callHistory: 'SEPARATE',
+    nameSha256: sha(name),
+    nameBytes: Buffer.byteLength(name, 'utf8'),
+  };
+  const write = (patch) => {
+    const file = join(tmpDir, `expected-${Math.random().toString(36).slice(2)}.json`);
+    const row = { ...good, ...patch };
+    for (const [k, v] of Object.entries(patch)) if (v === undefined) delete row[k];
+    writeFileSync(file, JSON.stringify({ functions: [row] }));
+    return file;
+  };
+
+  // Témoin : la ligne complète est acceptée, et indexée par l'empreinte de son nom.
+  const accepted = readExpected(write({}));
+  assert.equal(accepted.refs.size, 1);
+  assert.ok(accepted.refs.has(sha(name)));
+
+  // 1) empreinte de nom absente — c'est le cas que la condition `typeof … === 'string'`
+  //    laissait passer sans un mot.
+  assert.throws(() => readExpected(write({ nameSha256: undefined })),
+    /ORPHAN_RECOVERY_IDENTITY_SHA_MISSING/);
+  // 2) empreinte de nom d'un type inattendu : ni absente, ni valide.
+  assert.throws(() => readExpected(write({ nameSha256: 42 })),
+    /ORPHAN_RECOVERY_IDENTITY_SHA_MALFORMED/);
+  // 3) empreinte tronquée : 63 caractères hexadécimaux ne sont pas une empreinte.
+  assert.throws(() => readExpected(write({ nameSha256: sha(name).slice(0, 63) })),
+    /ORPHAN_RECOVERY_IDENTITY_SHA_MALFORMED/);
+  // 4) empreinte d'un autre nom : elle est bien formée mais ne correspond pas au nom porté.
+  assert.throws(() => readExpected(write({ nameSha256: 'a'.repeat(64) })),
+    /ORPHAN_RECOVERY_IDENTITY_SHA_MISMATCH/);
+  // 5) longueur en octets absente.
+  assert.throws(() => readExpected(write({ nameBytes: undefined })),
+    /ORPHAN_RECOVERY_IDENTITY_BYTES_MISSING/);
+  // 6) longueur en octets d'un type inattendu.
+  assert.throws(() => readExpected(write({ nameBytes: '9' })),
+    /ORPHAN_RECOVERY_IDENTITY_BYTES_MALFORMED/);
+  // 7) longueur en octets divergente, y compris une valeur plausible (caractères ≠ octets).
+  assert.throws(() => readExpected(write({ nameBytes: name.length + 1 })),
+    /ORPHAN_RECOVERY_IDENTITY_BYTES_MISMATCH/);
+});
+
+test('le lecteur mesure la longueur en octets, pas en caractères, sur un nom accentué', () => {
+  // 130 caractères accentués font 260 octets : le nom est refusé pour dépassement de
+  // composant de chemin, et une longueur déclarée en caractères doit alors être rejetée.
+  const name = 'é'.repeat(130);
+  const refusal = deployableNameCheck(name).code;
+  assert.equal(refusal, 'ORPHAN_RECOVERY_NAME_EXCEEDS_PATH_COMPONENT');
+  const dir = mkdtempSync(join(tmpdir(), 'orphan-bytes-'));
+  const write = (nameBytes) => {
+    const file = join(dir, `expected-${Math.random().toString(36).slice(2)}.json`);
+    writeFileSync(file, JSON.stringify({
+      functions: [{
+        name,
+        entrySha256: sha(PLAIN),
+        destination: null,
+        destinationRefusal: refusal,
+        callHistory: 'SEPARATE',
+        nameSha256: sha(name),
+        nameBytes,
+      }],
+    }));
+    return file;
+  };
+  assert.equal(readExpected(write(260)).refs.size, 1);
+  assert.throws(() => readExpected(write(130)), /ORPHAN_RECOVERY_IDENTITY_BYTES_MISMATCH/);
+});
+
+test('le lecteur refuse une identité hachée posée sur une ligne au nom déployable', () => {
+  // Symétrique du cas précédent : une ligne déployable est citée par son nom, en clair.
+  // Lui donner une identité hachée ferait croire à une référence qui n'existe pas.
+  const dir = mkdtempSync(join(tmpdir(), 'orphan-deployable-'));
+  const file = join(dir, 'expected.json');
+  writeFileSync(file, JSON.stringify({
+    functions: [{
+      name: 'clever-endpoint',
+      entrySha256: sha(PLAIN),
+      destination: `${REPO_FUNCTIONS_SUBDIR}/clever-endpoint/index.ts`,
+      nameSha256: sha('clever-endpoint'),
+      nameBytes: 15,
+    }],
+  }));
+  assert.throws(() => readExpected(file), /ORPHAN_RECOVERY_DEPLOYABLE_ROW_HAS_IDENTITY/);
+});
+
 test('une fonction au nom atypique entre au rapport sans chemin et avec historique séparé', async () => {
   const rogue = 'x'.repeat(4386);
   const rogueSha = sha(rogue);
