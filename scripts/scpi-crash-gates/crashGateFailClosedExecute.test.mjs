@@ -28,7 +28,21 @@ function psqlAvailable() {
 
 const psqlBin = psqlAvailable();
 const dsn = process.env.FIXTURE_PG_URL;
-const skip = !psqlBin || !dsn ? 'psql et FIXTURE_PG_URL requis pour cette preuve' : false;
+// En CI, l'absence de PostgreSQL est une erreur, pas un motif de silence : la
+// preuve d'exécution est le cœur du contrat. Hors CI, le test est ignoré pour ne
+// pas bloquer un poste sans serveur (le harnais reste rejouable à la main).
+const isCI = Boolean(process.env.CI);
+const skip = !psqlBin || !dsn
+  ? isCI
+    ? false
+    : 'psql et FIXTURE_PG_URL requis pour cette preuve'
+  : false;
+
+if (isCI && (!psqlBin || !dsn)) {
+  throw new Error(
+    `preuve PostgreSQL indisponible en CI (psql=${psqlBin ?? 'absent'}, FIXTURE_PG_URL=${dsn ? 'défini' : 'absent'})`,
+  );
+}
 
 function run(file) {
   const result = spawnSync(psqlBin, [dsn, '-v', 'ON_ERROR_STOP=1', '-f', file], { encoding: 'utf8' });
