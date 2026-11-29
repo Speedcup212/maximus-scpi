@@ -210,6 +210,19 @@ jobs:
       - name: SCPI bulletin extraction label/value binding proof
         run: node --test scripts/scpi-crash-gates/kyaneosT3ExtractionProof.test.mjs
 
+      # Le typecheck de scpi-ingestion n'était couvert par AUCUNE étape CI : la
+      # vérification n'existait que locale, et le build ne lance pas `tsc`.
+      # Les dépendances du sous-paquet sont installées isolément, depuis son
+      # propre verrou, pour que l'absence de `@types/js-yaml` ou de `playwright`
+      # dans l'arbre racine ne soit jamais interprétée comme une erreur de code.
+      - name: Typecheck scpi-ingestion and label/value alignment package
+        working-directory: scpi-ingestion
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          cd ..
+          node --test scripts/scpi-crash-gates/kyaneosT3ReextractionPackage.test.mjs
+
       - name: Surveillance signal regression tests
         run: npx vitest run src/tests/surveillanceSignals.test.ts src/tests/scpiPublicationFreshness.test.ts
 
