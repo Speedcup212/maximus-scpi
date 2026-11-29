@@ -1,0 +1,34 @@
+name: SCPI crash gate counter integrity
+# Contrôle read-only du gate public de certification (RECOVERY-227).
+# Aucun secret, aucune écriture Supabase, aucun déploiement : uniquement des tests.
+on:
+  pull_request:
+    paths:
+      - 'scripts/scpi-crash-gates/**'
+      - 'supabase/migrations/20261129_recovery227_*.sql'
+      - '.github/workflows/scpi-crash-gate-integrity.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Contrats statiques du correctif et du contrôle
+        run: node --test scripts/scpi-crash-gates/crashGateCounterAudit.test.mjs scripts/scpi-crash-gates/crashGateFailClosedMigration.test.mjs
+      - name: Preuve d'exécution réelle du correctif sur PostgreSQL
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/16/bin:${PATH}"
+          PGDATA="$(mktemp -d)"
+          initdb -D "$PGDATA" -U postgres --auth=trust >/dev/null
+          pg_ctl -D "$PGDATA" -o "-p 55432 -k /tmp -c listen_addresses=''" -l /tmp/pg.log start >/dev/null
+          for _ in $(seq 1 30); do pg_isready -h /tmp -p 55432 >/dev/null && break; sleep 1; done
+          FIXTURE_PG_URL="postgresql://postgres@/postgres?host=/tmp&port=55432" \
+            node --test scripts/scpi-crash-gates/crashGateFailClosedExecute.test.mjs
+          pg_ctl -D "$PGDATA" stop -m fast >/dev/null || true
