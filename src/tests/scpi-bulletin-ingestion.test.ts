@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { extractPdfLinks } from '../../netlify/functions/utils/scpi-bulletin-ingestion';
+import {
+  extractPdfLinks,
+  resolvePeriodConcordance,
+} from '../../netlify/functions/utils/scpi-bulletin-ingestion';
 
 describe('official bulletin discovery document exclusions', () => {
   it('keeps the quarterly bulletin and excludes the actual Altixia ISR report', () => {
@@ -16,5 +19,30 @@ describe('official bulletin discovery document exclusions', () => {
       <a href="/bulletin.pdf">Bulletin T2 2026</a>`;
     expect(extractPdfLinks(html, 'https://www.altixia.fr/').map(x => x.url))
       .toEqual(['https://www.altixia.fr/bulletin.pdf']);
+  });
+});
+
+describe('period concordance before geometric adoption', () => {
+  it('requires the document period to agree with the queued period', () => {
+    const conflict = resolvePeriodConcordance({ candidatePeriod: '2026-T3', documentPeriod: '2026-T2' });
+    expect(conflict.conflict).toBe(true);
+    // L'ingestion conserve la période annoncée ; seule la géométrie est refusée.
+    expect(conflict.effectivePeriod).toBe('2026-T3');
+    expect(conflict.alignmentPeriod).toBeNull();
+  });
+
+  it('adopts the period when both sources agree, in either spelling', () => {
+    const agreeing = resolvePeriodConcordance({ candidatePeriod: '2026-T3', documentPeriod: '2026-T3' });
+    expect(agreeing.conflict).toBe(false);
+    expect(agreeing.alignmentPeriod).toBe('2026-T3');
+  });
+
+  it('never invents a conflict from a missing source', () => {
+    expect(resolvePeriodConcordance({ candidatePeriod: '2026-T3', documentPeriod: null }))
+      .toEqual({ conflict: false, effectivePeriod: '2026-T3', alignmentPeriod: '2026-T3' });
+    expect(resolvePeriodConcordance({ candidatePeriod: null, documentPeriod: '2026-T1' }))
+      .toEqual({ conflict: false, effectivePeriod: '2026-T1', alignmentPeriod: '2026-T1' });
+    expect(resolvePeriodConcordance({ candidatePeriod: null, documentPeriod: null }))
+      .toEqual({ conflict: false, effectivePeriod: null, alignmentPeriod: null });
   });
 });

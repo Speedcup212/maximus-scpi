@@ -192,6 +192,35 @@ function parsePeriod(value: string): { period: string; key: number } | null {
   return null;
 }
 
+/**
+ * Décide si la période lue dans le document concorde avec celle annoncée par
+ * la file. L'adoption GÉOMÉTRIQUE n'est permise que si les deux concordent :
+ * une colonne de série est choisie par sa période, donc se tromper de période
+ * revient à lire la valeur d'une autre colonne.
+ *
+ * Un désaccord n'interrompt PAS l'ingestion : l'extraction texte et la période
+ * enregistrée restent celles d'avant ce lot. Seul l'alignement est refusé, et
+ * le conflit est consigné (jamais silencieux).
+ */
+export function resolvePeriodConcordance(input: {
+  readonly candidatePeriod: string | null | undefined;
+  readonly documentPeriod: string | null | undefined;
+}): {
+  readonly conflict: boolean;
+  readonly effectivePeriod: string | null;
+  readonly alignmentPeriod: string | null;
+} {
+  const candidate = input.candidatePeriod ?? null;
+  const document = input.documentPeriod ?? null;
+  const conflict = candidate !== null && document !== null && candidate !== document;
+  return {
+    conflict,
+    effectivePeriod: candidate || document || null,
+    // En conflit, aucune période n'est proposée à la lecture géométrique.
+    alignmentPeriod: conflict ? null : candidate || document || null,
+  };
+}
+
 function safeUrl(raw: string, base: string): string | null {
   try {
     const url = new URL(decodeHtml(raw.trim()), base);
@@ -765,11 +794,32 @@ export async function processNextScpiBulletin(client: SupabaseClient): Promise<P
     const periodFromPdf = parsePeriod(
       `${candidate.linkText} ${filenameFromUrl(candidate.pdfUrl)} ${text.slice(0, 6_000)}`
     );
-    const period = candidate.period || periodFromPdf?.period || null;
 
-    // L'alignement exige de nommer la colonne à adopter : sans période connue,
-    // il n'est pas tenté et l'extraction reste celle de l'extracteur.
-    const { extraction, alignment } = extractFromTextAndLayout(text, views.layout, period);
+    // Concordance de période : condition de l'adoption GÉOMÉTRIQUE seulement.
+    // La colonne de série lue par géométrie dépend de la période retenue ; si
+    // la période annoncée par la file et celle lue dans le document diffèrent,
+    // adopter l'une des deux produirait une valeur rattachée à la mauvaise
+    // colonne. Le raccordement est donc refusé, et le conflit est consigné.
+    //
+    // L'extraction et la période enregistrée restent celles d'avant ce lot :
+    // refuser l'ingestion entière changerait le comportement de toutes les SCPI
+    // pour un signal (le texte du lien) qui n'a jamais été une garantie.
+    const concordance = resolvePeriodConcordance({
+      candidatePeriod: candidate.period,
+      documentPeriod: periodFromPdf?.period,
+    });
+    const periodConflict = concordance.conflict;
+    const period = concordance.effectivePeriod;
+
+    // L'alignement exige une période nommable, non conflictuelle, ET une
+    // activation déclarée pour ce document précis (slug + période + empreinte).
+    // Hors activation, l'extraction reste celle de l'extracteur, motif consigné.
+    const { extraction, alignment } = extractFromTextAndLayout(
+      text,
+      views.layout,
+      concordance.alignmentPeriod,
+      { scpiSlug: source.scpi_slug, pdfSha256: sha256 },
+    );
     const qa = runQa(toExtractedMetrics(extraction));
 
     if (!period) {
@@ -864,6 +914,8 @@ export async function processNextScpiBulletin(client: SupabaseClient): Promise<P
               reconciliation_ok: alignment.reconciliationOk,
               header_periods: alignment.headerPeriods,
               capitalisation_provenance: alignment.capitalisationProvenance,
+              activation_blocked_by: alignment.activationBlockedBy,
+              period_conflict: periodConflict,
             },
           },
           qa_status: qaStatus,
@@ -903,7 +955,16 @@ export async function processNextScpiBulletin(client: SupabaseClient): Promise<P
       last_success_at: new Date().toISOString(),
       verification_status: sourceStatus,
       confidence_level: confidenceLevel,
-      last_error: rejected.length ? rejected.join(' | ').slice(0, 2_000) : aspimTofCandidate ? 'TOF ASPIM candidat : QA indépendante par page requise' : null,
+      last_error: rejected.length
+        ? rejected.join(' | ').slice(0, 2_000)
+        : aspimTofCandidate
+          ? 'TOF ASPIM candidat : QA indépendante par page requise'
+          // Un conflit de période n'est pas une erreur d'extraction : il
+          // interdit seulement l'adoption géométrique. Il est consigné ici
+          // pour qu'il ne soit jamais silencieux, sans dégrader le statut.
+          : periodConflict
+            ? `Période discordante : file=${candidate.period} · document=${periodFromPdf?.period} — adoption géométrique refusée`
+            : null,
       error_count: 0,
       next_check_at: futureIso(24),
     });
