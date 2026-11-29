@@ -117,6 +117,57 @@ export function normalizePeriod(label) {
  */
 export const COLUMN_TOLERANCE_PT = 12;
 
+/**
+ * Bornes de la ligne de valeurs — MIROIR de `scpi-ingestion/src/columnSeries.ts`.
+ *
+ * Le paquet de preuve garde sa propre copie de l'algorithme pour rester
+ * exécutable sans transpileur, mais il doit prendre les MÊMES décisions : le
+ * test de parité `kyaneosT3Parity.test.mjs` compare les deux sur des cas réels
+ * et sur les cas de refus. Toute divergence (borne différente, garde absente)
+ * y devient bruyante.
+ */
+export const MAX_VALUE_ROW_OFFSET_PT = 24;
+export const LABEL_COLUMN_TOLERANCE_X_PT = 4;
+
+/**
+ * Résout la période cible d'une série, ou refuse de la résoudre.
+ * Miroir de `resolveTargetPeriod` : période exacte ou refus nommé, jamais la
+ * dernière colonne par défaut, jamais une période annuelle ou de rattrapage.
+ */
+export function resolveTargetPeriod(header, expectedPeriod) {
+  const wanted = normalizePeriod(expectedPeriod ?? null);
+  if (wanted === null) return { failed: 'EXPECTED_PERIOD_NOT_QUARTERLY' };
+  const matches = header.filter((cell) => cell.period === wanted);
+  if (matches.length === 0) return { failed: 'EXPECTED_PERIOD_ABSENT' };
+  if (matches.length > 1) return { failed: 'EXPECTED_PERIOD_AMBIGUOUS' };
+  return { period: wanted };
+}
+
+function startsInLabelColumn(row, labelX) {
+  const first = row.fragments[0];
+  if (first === undefined) return false;
+  return first.x <= labelX + LABEL_COLUMN_TOLERANCE_X_PT;
+}
+
+/**
+ * Ligne de valeurs d'un libellé, bornée verticalement et arrêtée au libellé
+ * suivant. Miroir exact de `findValueRow` côté production.
+ */
+function findValueRow(rows, labelY, labelX, isValueCell) {
+  const below = rows
+    .filter((row) => row.y <= labelY + 1 && labelY - row.y <= MAX_VALUE_ROW_OFFSET_PT)
+    .sort((a, b) => b.y - a.y);
+
+  for (const row of below) {
+    const hasValue = row.fragments.some(
+      (fragment) => isValueCell(fragment.str) && fragment.x > labelX + LABEL_COLUMN_TOLERANCE_X_PT,
+    );
+    if (hasValue) return row;
+    if (row.y < labelY && startsInLabelColumn(row, labelX)) return undefined;
+  }
+  return undefined;
+}
+
 export function readColumnSeries(layout, { label, isValueCell = () => true, page = null }) {
   const labelNeedle = label.toLowerCase();
   const candidatePages = page === null ? layout.pages.map((_, i) => i) : [page - 1];
@@ -144,11 +195,9 @@ export function readColumnSeries(layout, { label, isValueCell = () => true, page
     if (headerRow === undefined) continue;
     const header = headerRow.cells;
 
-    // Les valeurs suivent le libellé : même ligne de base, à droite, ou ligne
-    // immédiatement inférieure quand l'étiquette occupe sa propre ligne.
-    const valueRow = rows
-      .filter((row) => row.y <= labelRow.y + 1)
-      .find((row) => row.fragments.some((fragment) => isValueCell(fragment.str) && fragment.x > labelRow.fragments[0].x));
+    // Les valeurs suivent le libellé, bornées verticalement et arrêtées au
+    // libellé suivant (voir `findValueRow`, miroir de la production).
+    const valueRow = findValueRow(rows, labelRow.y, labelRow.fragments[0]?.x ?? 0, isValueCell);
     if (valueRow === undefined) continue;
 
     const columns = [];

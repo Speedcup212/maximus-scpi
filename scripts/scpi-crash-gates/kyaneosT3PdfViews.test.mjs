@@ -23,6 +23,13 @@ import { extractFromText } from '../../scpi-ingestion/src/extractor.ts';
 import { readLayoutFromPages } from '../../scpi-ingestion/src/columnSeries.ts';
 
 const PDF_SHA = '4def42a528fa1b75372bc132607895169dbc75899c824a55756ddefdff69413c';
+
+/**
+ * Identité du document contrôlé : le raccordement géométrique n'agit que sur
+ * ce triplet (slug, période, empreinte). Les tests qui attendent une adoption
+ * doivent donc le fournir ; ceux qui l'omettent prouvent le contraire.
+ */
+const KYANEOS_DOCUMENT = { scpiSlug: 'kyaneos-pierre', pdfSha256: PDF_SHA };
 const pdfPath = process.env.KYANEOS_T3_PDF ?? '';
 const hasPdf = pdfPath !== '';
 
@@ -57,7 +64,7 @@ test('sur le PDF officiel, les 8 métriques sont corroborées après raccordemen
   const observed = createHash('sha256').update(buffer).digest('hex');
   assert.equal(observed, PDF_SHA, 'le fichier fourni doit être le bulletin de la ligne publiée');
 
-  const result = await extractWithLayout(buffer, '2026-T3', pdfParse);
+  const result = await extractWithLayout(buffer, '2026-T3', pdfParse, KYANEOS_DOCUMENT);
   const c = result.extraction.chiffres_cles;
 
   assert.equal(result.alignment.applied, true);
@@ -82,7 +89,7 @@ test('la capitalisation adoptée porte sa provenance, pas seulement sa valeur', 
     return;
   }
   const pdfParse = await loadPdfParse();
-  const result = await extractWithLayout(await readFile(pdfPath), '2026-T3', pdfParse);
+  const result = await extractWithLayout(await readFile(pdfPath), '2026-T3', pdfParse, KYANEOS_DOCUMENT);
 
   const provenance = result.alignment.capitalisationProvenance;
   assert.ok(provenance !== null);
@@ -102,11 +109,76 @@ test('une période inconnue du document ne reçoit aucune valeur alignée', asyn
     return;
   }
   const pdfParse = await loadPdfParse();
-  const result = await extractWithLayout(await readFile(pdfPath), '2026-T4', pdfParse);
+  const result = await extractWithLayout(await readFile(pdfPath), '2026-T4', pdfParse, KYANEOS_DOCUMENT);
 
   assert.equal(result.alignment.applied, false);
-  assert.equal(result.alignment.reason, 'EXPECTED_PERIOD_ABSENT');
+  // Le refus est PLUS précoce que la résolution de colonne : seule la période
+  // 2026-T3 est activée pour ce document, donc 2026-T4 n'atteint jamais la
+  // lecture géométrique. C'est le comportement voulu — pas un cas non couvert :
+  // le refus `EXPECTED_PERIOD_ABSENT` (période demandée absente d'une série
+  // pourtant activée) est couvert sur données synthétiques par
+  // `columnSeries.test.ts`.
+  assert.equal(result.alignment.reason, 'ALIGNMENT_DISABLED_PERIOD_NOT_ACTIVATED');
   assert.equal(result.extraction.chiffres_cles.nombre_parts, undefined);
+});
+
+test('une période autre que celle activée n’est jamais adoptée par défaut', async (t) => {
+  if (!hasPdf) {
+    t.skip('KYANEOS_T3_PDF absent : fournir le bulletin officiel pour exécuter ce test.');
+    return;
+  }
+  const pdfParse = await loadPdfParse();
+  const buffer = await readFile(pdfPath);
+
+  // Sans activation, l'extraction reste celle de l'extracteur : la dernière
+  // colonne du tableau (2 045 350 parts) ne peut pas être adoptée « au hasard »
+  // pour une autre période.
+  for (const period of ['2026-T2', '2025-T4', '2026-T1']) {
+    const result = await extractWithLayout(buffer, period, pdfParse, KYANEOS_DOCUMENT);
+    assert.equal(result.alignment.applied, false, period);
+    assert.equal(result.alignment.alignedParts, null, period);
+  }
+});
+
+test('sans identité de document, le parcours rend exactement l’extracteur', async (t) => {
+  if (!hasPdf) {
+    t.skip('KYANEOS_T3_PDF absent : fournir le bulletin officiel pour exécuter ce test.');
+    return;
+  }
+  const pdfParse = await loadPdfParse();
+  const buffer = await readFile(pdfPath);
+  const text = (await pdfParse(buffer)).text;
+  const legacy = extractFromText(text);
+
+  const views = await readPdfViews(buffer, pdfParse);
+  const { extraction, alignment } = extractFromTextAndLayout(
+    views.text, views.layout, '2026-T3', null,
+  );
+
+  assert.deepEqual(extraction, legacy, 'aucune adoption sans identité de document');
+  assert.equal(alignment.applied, false);
+  assert.equal(alignment.reason, 'ALIGNMENT_DISABLED_OUT_OF_SCOPE');
+  assert.equal(alignment.activationBlockedBy, 'ALIGNMENT_DISABLED_OUT_OF_SCOPE');
+});
+
+test('un document réédité (autre empreinte) n’est pas activé', async (t) => {
+  if (!hasPdf) {
+    t.skip('KYANEOS_T3_PDF absent : fournir le bulletin officiel pour exécuter ce test.');
+    return;
+  }
+  const pdfParse = await loadPdfParse();
+  const buffer = await readFile(pdfPath);
+  const text = (await pdfParse(buffer)).text;
+  const legacy = extractFromText(text);
+
+  const views = await readPdfViews(buffer, pdfParse);
+  const { extraction, alignment } = extractFromTextAndLayout(views.text, views.layout, '2026-T3', {
+    scpiSlug: 'kyaneos-pierre', pdfSha256: 'b'.repeat(64),
+  });
+
+  assert.deepEqual(extraction, legacy);
+  assert.equal(alignment.applied, false);
+  assert.equal(alignment.activationBlockedBy, 'ALIGNMENT_DISABLED_DOCUMENT_NOT_ACTIVATED');
 });
 
 test('sans géométrie exploitable, le parcours rend exactement l’extracteur', async (t) => {
@@ -117,7 +189,7 @@ test('sans géométrie exploitable, le parcours rend exactement l’extracteur',
   const pdfParse = await loadPdfParse();
   const text = (await pdfParse(await readFile(pdfPath))).text;
   const legacy = extractFromText(text);
-  const { extraction } = extractFromTextAndLayout(text, readLayoutFromPages([]), '2026-T3');
+  const { extraction } = extractFromTextAndLayout(text, readLayoutFromPages([]), '2026-T3', KYANEOS_DOCUMENT);
 
   assert.deepEqual(extraction, legacy, 'aucun champ ne doit changer sans série lisible');
 });
@@ -128,7 +200,7 @@ test('le nombre de parts raccordé reste cohérent avec la capitalisation et le 
     return;
   }
   const pdfParse = await loadPdfParse();
-  const { extraction } = await extractWithLayout(await readFile(pdfPath), '2026-T3', pdfParse);
+  const { extraction } = await extractWithLayout(await readFile(pdfPath), '2026-T3', pdfParse, KYANEOS_DOCUMENT);
   const c = extraction.chiffres_cles;
 
   const parts = c.nombre_parts;

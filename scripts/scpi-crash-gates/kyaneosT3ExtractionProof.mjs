@@ -251,7 +251,12 @@ async function main(argv) {
   );
   const preFix = compareExtraction(extractFromText(parsed.text));
 
-  const wiredRun = await extractWithLayout(buffer, KYANEOS_T3_BULLETIN_ROW.period, pdfParse);
+  // Identité du document fournie : le raccordement n'agit que sur le triplet
+  // (slug, période, empreinte) déclaré. Sans elle, aucune valeur n'est adoptée.
+  const wiredRun = await extractWithLayout(buffer, KYANEOS_T3_BULLETIN_ROW.period, pdfParse, {
+    scpiSlug: KYANEOS_T3_BULLETIN_ROW.scpiSlug,
+    pdfSha256: KYANEOS_T3_BULLETIN_ROW.pdfSha256,
+  });
   const result = compareWiredExtraction(wiredRun.extraction);
 
   console.log(JSON.stringify({

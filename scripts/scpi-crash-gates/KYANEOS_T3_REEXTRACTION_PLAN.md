@@ -156,15 +156,25 @@ du bulletin (p.7) définit le TD comme le dividende brut versé au titre de
 | La période du bulletin est **trimestrielle** (`2026-T3`) | — |
 | La définition du TD porte sur **l'année** | `tdPeriodicityYearly = true` |
 | La base est le prix au **1er janvier de l'année n** | base annuelle, pas trimestrielle |
-| Bulletin T3 2026 | millésime retenu : `2026` |
+| Le millésime de la distribution du graphique n'est **pas nommé** | `tdReferenceYear = null` |
 
 **Un TD annuel ne doit donc pas être présenté comme un TD du seul T3.** Le plan
-porte `conflationWithQuarter = false` et `tdReferenceYear = '2026'`.
+porte `conflationWithQuarter = false`.
 
-**Limite nommée :** le document ne détaille pas explicitement le millésime de la
-distribution retenue pour ce graphique. Le contrôle porte sur ce qui est lisible
-(définition, base « au 1er janvier », période du bulletin) et n'anticipe pas la
-politique de distribution.
+**Correction du 29/11 22:09Z — le millésime n'est pas 2026.** La version
+précédente de ce plan écrivait `tdReferenceYear = '2026'` en le déduisant de la
+période du bulletin. C'était une extrapolation : le document publie le TD dans un
+bulletin T3 2026, mais ne date pas la distribution retenue pour le graphique.
+
+| Champ | Valeur | Sens |
+|---|---|---|
+| `tdReferenceYear` | `null` | millésime **inconnu**, non déduit |
+| `tdReferenceYearStatus` | `INCONNU_NON_NOMME_PAR_LE_DOCUMENT` | la raison, écrite |
+| `tdPromotionBlocked` | `true` | le TD n'est pas promu en donnée certifiée |
+| `tdPromotionBlockedBy` | `TD_REFERENCE_YEAR_UNKNOWN` | blocage nommé, remonté par la QA |
+
+Conséquence opérationnelle : la QA peut être à **8/8 métriques** et la promotion
+du TD reste bloquée. Un TD non daté ne doit pas alimenter un calcul de rendement.
 
 ## 7. Capitalisation : valeur précise, provenance et dates
 
@@ -191,21 +201,38 @@ Un test échoue si les deux sont fusionnées.
 
 ## 8. Plan atomique registre / file, et readback
 
-`atomicWritePlan()` rend un plan `v2`, `executable: false`, exigeant un
-déploiement Supabase explicite. Il corrige deux manques relevés par la revue :
-aucune résolution explicite registre/file, et un rollback limité à
-`extraction_json` alors que les indicateurs changent.
+`atomicWritePlan()` rend un plan **`v3`**, `executable: false`, exigeant un
+déploiement Supabase explicite. Il intègre les corrections de la revue du
+29/11 22:09Z en plus des deux manques précédents (résolution registre/file
+absente, rollback limité à `extraction_json`).
+
+**Ce que la v3 ajoute, et pourquoi :**
+
+| Correction | Défaut fermé |
+|---|---|
+| `queueRowKey` = clé complète (`scpi_slug`, `source_period`, `source_kind`) | une ligne de file voisine ne peut plus être touchée par un filtre approximatif |
+| `RESOLVE_BULLETIN_ROW` + `RESOLVE_INDICATORS_AND_HISTORY_ROWS` | la ligne de période à créer n'était pas distinguée d'une ligne à mettre à jour |
+| `captureExistence` sur chaque résolution | le rollback ne savait pas si une ligne **existait** avant le lot |
+| `rollback.restoreRule` + `onMissingBefore` | une ligne créée par le lot doit être **supprimée**, pas « restaurée » à vide |
+| Précondition `TARGET_PERIOD_EXACT` | la colonne adoptée doit être 2026-T3, jamais « la dernière lue » |
+| Précondition `TD_PROMOTION_BLOCKED` | un TD sans millésime ne peut pas être promu
 
 **Lignes réellement touchées** (`touchedRows`) : `scpi_bulletins`,
 `scpi_indicators`, `scpi_indicator_history`, `scpi_source_registry`,
 `scpi_backfill_queue` — chacune avec son filtre et ses colonnes à photographier.
 
-**Résolution registre/file avant écriture** (`resolveBeforeWrite`) :
+**Résolution des lignes existantes avant écriture** (`resolveBeforeWrite`) :
 
 1. **RESOLVE_REGISTRY_ROW** — exactement 1 ligne attendue ; 0 ligne ou plus
    d'une ligne interrompt le lot.
-2. **RESOLVE_QUEUE_ROW** — au plus 1 ligne ; **aucune création**. L'absence de
-   ligne de file n'est pas un blocage, elle est consignée.
+2. **RESOLVE_BULLETIN_ROW** — exactement 1 ligne attendue : le document publié
+   existe déjà, sans quoi il n'y a rien à ré-extraire.
+3. **RESOLVE_QUEUE_ROW** — au plus 1 ligne, clé complète ; **aucune création**.
+   L'absence de ligne de file n'est pas un blocage, elle est consignée avec
+   `existedBefore = false`.
+4. **RESOLVE_INDICATORS_AND_HISTORY_ROWS** — 0 ou 1 ligne par table. Une ligne
+   absente **avant** le lot est *créée* par le lot : le rollback doit la
+   supprimer, et non tenter de la restaurer.
 
 **Préconditions nommées** : empreinte du PDF inchangée, document relisible,
 série alignable et contrôle parts×prix OK, QA complète, dates effectives
@@ -219,9 +246,16 @@ distinctes, sémantique du TD déclarée, valeurs précédentes photographiées.
 **Rollback complet** : restauration de **toutes** les lignes photographiées —
 bulletin (`extraction_json`, `qa_status`, `extraction_confidence`),
 indicateurs, historique, registre, file — avec vérification par readback contre
-le snapshot. Le `pdf_sha256` du bulletin n'est **jamais** restauré : il n'est
-jamais modifié. Aucun statut de certification n'est forcé : Kyaneos ne devient
-PASS que par une vérification indépendante ultérieure.
+le snapshot. La règle est explicite et vaut pour chaque table :
+`existedBefore = true` → réécrire les colonnes du snapshot ;
+`existedBefore = false` → **SUPPRIMER** la ligne créée. Sans cette distinction,
+un rollback laisserait en place une ligne de `scpi_indicator_history` apparue
+avec la ré-extraction, et le gate strict compterait une période qui n'existait
+pas avant.
+
+Le `pdf_sha256` du bulletin n'est **jamais** restauré : il n'est jamais modifié.
+Aucun statut de certification n'est forcé : Kyaneos ne devient PASS que par une
+vérification indépendante ultérieure.
 
 ## 9. Ce que ce paquet ne fait pas
 

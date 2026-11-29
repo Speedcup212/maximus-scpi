@@ -122,7 +122,7 @@ Une preuve qui passerait avant comme après ne prouverait rien : c'est pourquoi
 `kyaneosT3ExtractionProof.test.mjs` impose que le harnais échoue sur la sortie
 d'avant correction et refuse un document dont l'empreinte diffère.
 
-## 6. Limites assumées
+## 6. Limites assumées (état du dossier de preuve initial)
 
 - `nombre_parts` reste **refusé** sur ce document. Le texte extrait par le
   parseur perd le séparateur de colonnes (`1 965 8671 989 709`) : l'alignement
@@ -136,3 +136,27 @@ d'avant correction et refuse un document dont l'empreinte diffère.
   change donc aucun verdict de gate et ne touche ni `69/69`, ni la cohorte.
 - Aucune ré-extraction n'a été lancée : elle écrit en base, ce qui reste du
   ressort de la session privilégiée.
+
+## 6 bis. Mise à jour du 29/11 22:23Z — le raccordement est livré, sous activation étroite
+
+Les deux limites ci-dessus décrivaient le paquet de preuve **avant**
+raccordement. Depuis le raccordement fail-closed, sur le document officiel :
+
+| Métrique | Avant raccordement | Après raccordement |
+|---|---|---|
+| `nombre_parts` | absent (refus documenté) | **2 045 350**, colonne 2026-T3 |
+| `capitalisation` | 458 000 000 (encart arrondi) | **458 158 000**, cellule du tableau |
+| Métriques concordantes | 6/8 (contrat de QA unifié) | **8/8** |
+
+**Ce que le raccordement n'autorise pas.** Il n'agit que sur le triplet
+(slug `kyaneos-pierre`, période `2026-T3`, empreinte `4def42a5…413c`). Un autre
+slug, une autre période ou un PDF réédité laissent l'extraction **strictement
+identique** à celle de l'extracteur, et le motif est consigné
+(`ALIGNMENT_DISABLED_OUT_OF_SCOPE`, `…_PERIOD_NOT_ACTIVATED`,
+`…_DOCUMENT_NOT_ACTIVATED`). Lever cette limite pour une autre SCPI est un
+changement de code explicite, visible dans un diff.
+
+**8/8 n'est toujours pas une certification.** La QA porte sur l'extraction. Le
+registre (`incomplete`/`low`) et la file T3 restent les vrais bloqueurs, et le TD
+reste non promouvable tant que son millésime n'est pas nommé par une source
+(`TD_REFERENCE_YEAR_UNKNOWN`). Aucune donnée n'a été écrite.

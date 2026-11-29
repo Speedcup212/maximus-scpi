@@ -122,7 +122,7 @@ test('le plan est en lecture seule et ne déclare aucune dépendance à la valeu
   const plan = planWith();
   assert.equal(plan.readOnly, true);
   assert.equal(plan.alignment.dependsOnValueMagnitude, false);
-  assert.equal(plan.schema, 'kyaneos-t3-reextraction-plan-v2');
+  assert.equal(plan.schema, 'kyaneos-t3-reextraction-plan-v3');
 });
 
 test('les dates effectives du bloc « Valeurs de part » restent distinctes du trimestre', () => {
@@ -143,13 +143,37 @@ test('la QA signale le nombre de parts absent au lieu de le considérer comme un
   const qa = independentQa({ plan: planWith(), extraction: EXTRACTION_CURRENT });
 
   assert.equal(qa.certificationAllowed, false);
-  assert.equal(qa.matched, 7);
+  assert.equal(qa.matched, 6);
   assert.equal(qa.total, 8);
-  assert.deepEqual(qa.blockedBy, ['nombreParts:ABSENT']);
+  // Deux écarts réels, pas un : le nombre de parts n'est pas extrait par la vue
+  // texte, ET la capitalisation extraite est l'encart arrondi (458 M€) alors que
+  // la référence est désormais la cellule précise du tableau (458 158 k€).
+  // Un contrat unifié rend cet écart visible au lieu de le tolérer.
+  assert.deepEqual(qa.blockedBy, ['nombreParts:ABSENT', 'capitalisationEur:MISMATCH']);
 
   const parts = qa.checks.find((check) => check.key === 'nombreParts');
   assert.equal(parts.actual, null);
   assert.equal(parts.status, 'ABSENT');
+
+  const capitalisation = qa.checks.find((check) => check.key === 'capitalisationEur');
+  assert.equal(capitalisation.expected, 458_158_000);
+  assert.equal(capitalisation.actual, 458_000_000);
+  assert.equal(capitalisation.status, 'MISMATCH');
+});
+
+test('une extraction portant la capitalisation précise concorde, sans tolérance', () => {
+  const extraction = {
+    ...EXTRACTION_CURRENT,
+    chiffres_cles: { ...EXTRACTION_CURRENT.chiffres_cles, capitalisation: 458_158_000, nombre_parts: 2_045_350 },
+  };
+  const qa = independentQa({ plan: planWith(), extraction });
+
+  assert.equal(qa.matched, 8);
+  assert.equal(qa.total, 8);
+  assert.deepEqual(qa.blockedBy, []);
+  // 8/8 n'autorise toujours pas la certification ni la promotion du TD.
+  assert.equal(qa.certificationAllowed, false);
+  assert.deepEqual(qa.promotionBlockedBy, ['TD_REFERENCE_YEAR_UNKNOWN']);
 });
 
 test('une valeur différente de la référence est un MISMATCH, pas un match tolérant', () => {
@@ -200,12 +224,55 @@ test('le plan d’écriture n’est pas exécutable et n’écrit qu’après le
   assert.match(plan.rollback.invariant, /empreinte du document ne change jamais/);
 });
 
+test('la colonne cible est la période du bulletin, jamais la dernière colonne lue', () => {
+  const plan = planWith();
+  assert.equal(plan.targetPeriod.period, '2026-T3');
+  assert.equal(plan.targetPeriod.defaultToLastColumn, false);
+  assert.equal(plan.targetPeriod.refuseIfPeriodAbsent, true);
+  assert.equal(plan.targetPeriod.refuseIfPeriodAmbiguous, true);
+  assert.equal(plan.targetPeriod.refuseIfNotQuarterly, true);
+});
+
+test('un TD sans millésime nommé bloque la promotion, même à 8/8', () => {
+  const qa = independentQa({ plan: planWith(), extraction: EXTRACTION_CURRENT });
+  assert.equal(qa.promotionBlockedBy.includes('TD_REFERENCE_YEAR_UNKNOWN'), true);
+  assert.equal(qa.certificationAllowed, false);
+});
+
+test('le rollback supprime les lignes qui n’existaient pas avant le lot', () => {
+  const plan = atomicWritePlan();
+  assert.match(plan.rollback.restoreRule, /existedBefore = false/);
+  assert.match(plan.rollback.restoreRule, /SUPPRIMER/);
+
+  const history = plan.rollback.restores.find((entry) => entry.table === 'public.scpi_indicator_history');
+  assert.match(history.onMissingBefore, /DELETE/);
+  const indicators = plan.rollback.restores.find((entry) => entry.table === 'public.scpi_indicators');
+  assert.match(indicators.onMissingBefore, /DELETE/);
+
+  // Chaque étape de résolution consigne l'existence préalable.
+  for (const step of plan.resolveBeforeWrite) {
+    assert.equal(step.captureExistence, true, step.step);
+  }
+});
+
+test('la ligne de file est identifiée par sa clé complète, sans motif', () => {
+  const plan = atomicWritePlan();
+  assert.deepEqual(plan.queueRowKey, {
+    scpi_slug: 'kyaneos-pierre', source_period: '2026-T3', source_kind: 'bulletin',
+  });
+});
+
 test('le plan résout explicitement le registre et la file avant toute écriture', () => {
   const plan = atomicWritePlan();
-  assert.equal(plan.schema, 'kyaneos-t3-atomic-write-plan-v2');
+  assert.equal(plan.schema, 'kyaneos-t3-atomic-write-plan-v3');
 
   const resolved = plan.resolveBeforeWrite.map((step) => step.step);
-  assert.deepEqual(resolved, ['RESOLVE_REGISTRY_ROW', 'RESOLVE_QUEUE_ROW']);
+  assert.deepEqual(resolved, [
+    'RESOLVE_REGISTRY_ROW',
+    'RESOLVE_BULLETIN_ROW',
+    'RESOLVE_QUEUE_ROW',
+    'RESOLVE_INDICATORS_AND_HISTORY_ROWS',
+  ]);
 
   const registry = plan.resolveBeforeWrite.find((step) => step.step === 'RESOLVE_REGISTRY_ROW');
   assert.equal(registry.table, 'public.scpi_source_registry');
@@ -289,7 +356,10 @@ test('le TD est annuel par définition, même publié dans un bulletin trimestri
   // La définition ASPIM du glossaire porte sur l'année n, base 1er janvier.
   assert.equal(td.tdPeriodicityYearly, true);
   assert.match(td.tdBase, /1er janvier/);
-  assert.equal(td.tdReferenceYear, '2026');
+  // Le millésime n'est PAS nommé par le document : il reste inconnu.
+  assert.equal(td.tdReferenceYear, null);
+  assert.equal(td.tdReferenceYearStatus, 'INCONNU_NON_NOMME_PAR_LE_DOCUMENT');
+  assert.equal(td.tdPromotionBlocked, true);
   // Un TD annuel ne peut pas être présenté comme un TD du trimestre seul.
   assert.equal(td.conflationWithQuarter, false);
   assert.equal(td.verifiedAgainstGlossary, true);
@@ -304,11 +374,13 @@ test('la valeur du TD de référence correspond à celle de la sémantique décl
 test('le plan expose la sémantique du TD et la provenance précise de la capitalisation', () => {
   const plan = planWith();
 
-  assert.equal(plan.schema, 'kyaneos-t3-reextraction-plan-v2');
+  assert.equal(plan.schema, 'kyaneos-t3-reextraction-plan-v3');
   assert.equal(plan.tdSemantics.tdPeriodicityYearly, true);
   assert.equal(plan.tdSemantics.conflationWithQuarter, false);
 
   const capitalisation = plan.capitalisationProvenance;
+  // Contrat unique : la référence de QA et la cible d'écriture valent la même chose.
+  assert.equal(capitalisation.preciseValueEur, KYANEOS_T3_REFERENCE.capitalisationEur.value);
   assert.equal(capitalisation.preciseValueEur, 458_158_000);
   assert.equal(capitalisation.publishedCell, '458 158 k€');
   assert.equal(capitalisation.period, '2026-T3');

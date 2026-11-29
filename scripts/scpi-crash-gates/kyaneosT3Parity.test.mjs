@@ -24,6 +24,7 @@ import {
   parseCountCell,
   parseMonetaryCell,
   readColumnSeries,
+  resolveTargetPeriod,
 } from '../../scpi-ingestion/src/columnSeries.ts';
 
 function row(y, cells) {
@@ -128,6 +129,65 @@ test('les deux implémentations refusent l’alignement de la même façon', () 
     fromProof.unassigned.map((cell) => cell.str),
     fromProduction.unassigned.map((cell) => cell.str),
   );
+});
+
+test('les deux implémentations refusent la même ligne de valeurs hors bornes', () => {
+  // Libellé sans valeurs, puis un tableau 80 pt plus bas : la borne verticale
+  // est écrite en clair pour que le test reste négatif même si la constante
+  // était relâchée dans une seule des deux implémentations.
+  const pages = [[
+    ...row(690, PERIODS.map((str, index) => [PERIOD_X[index], str])),
+    ...row(650, [[198, 'Nombre de parts']]),
+    ...row(570, [
+      [198, 'Marché des parts'],
+      [380, PARTS[0]], [430, PARTS[1]], [480, PARTS[2]], [530, PARTS[3]],
+    ]),
+  ]];
+
+  const fromProof = proof.readColumnSeries(proofLayout(pages), {
+    label: 'Nombre de parts', isValueCell: proof.isNumericCell,
+  });
+  const fromProduction = readColumnSeries(productionLayout(pages), {
+    label: 'Nombre de parts', isValueCell: isNumericCell,
+  });
+
+  assert.equal(fromProof, null);
+  assert.equal(fromProduction, null);
+});
+
+test('les deux implémentations arrêtent la série au libellé suivant', () => {
+  const pages = [[
+    ...row(690, PERIODS.map((str, index) => [PERIOD_X[index], str])),
+    ...row(650, [[198, 'Nombre de parts']]),
+    ...row(640, [[198, 'Nombre d’associés']]),
+    ...row(630, [
+      [380, PARTS[0]], [430, PARTS[1]], [480, PARTS[2]], [530, PARTS[3]],
+    ]),
+  ]];
+
+  const fromProof = proof.readColumnSeries(proofLayout(pages), {
+    label: 'Nombre de parts', isValueCell: proof.isNumericCell,
+  });
+  const fromProduction = readColumnSeries(productionLayout(pages), {
+    label: 'Nombre de parts', isValueCell: isNumericCell,
+  });
+
+  assert.equal(fromProof, null);
+  assert.equal(fromProduction, null);
+});
+
+test('les deux implémentations résolvent la période cible de la même façon', () => {
+  const header = [{ period: '2025-T4' }, { period: '2026-T1' }, { period: '2026-T3' }];
+  for (const period of ['2026-T3', '3T 2026', '2026-T1', '2026-T4', '2026', '', 'annuel 2026']) {
+    assert.deepEqual(proof.resolveTargetPeriod(header, period), resolveTargetPeriod(header, period), period);
+  }
+  // Doublon d'en-tête : ambigu dans les deux implémentations.
+  const duplicated = [{ period: '2026-T3' }, { period: '2026-T3' }];
+  assert.deepEqual(
+    proof.resolveTargetPeriod(duplicated, '2026-T3'),
+    resolveTargetPeriod(duplicated, '2026-T3'),
+  );
+  assert.equal(resolveTargetPeriod(duplicated, '2026-T3').failed, 'EXPECTED_PERIOD_AMBIGUOUS');
 });
 
 test('les deux implémentations lisent les mêmes cellules numériques', () => {
