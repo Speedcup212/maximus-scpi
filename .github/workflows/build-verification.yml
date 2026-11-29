@@ -215,6 +215,11 @@ jobs:
       - name: SCPI geometric series parity with proof package
         run: node --import tsx/esm --test scripts/scpi-crash-gates/kyaneosT3Parity.test.mjs
 
+      # Preuves sur le PDF officiel : SKIPPED sans KYANEOS_T3_PDF, jamais
+      # « réussi par défaut ». L'étape n'échoue donc pas sur un simple skip.
+      - name: SCPI PDF views on official document (skips without KYANEOS_T3_PDF)
+        run: node --import tsx/esm --test scripts/scpi-crash-gates/kyaneosT3PdfViews.test.mjs
+
       - name: SCPI bulletin extraction label/value binding proof
         run: node --test scripts/scpi-crash-gates/kyaneosT3ExtractionProof.test.mjs
 
