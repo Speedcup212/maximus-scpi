@@ -36,6 +36,7 @@ import {
   readbackConfigSha256,
   validateReadback,
   bundleFingerprint,
+  readRecoveredProvenance,
 } from './edgeFunctionDeploymentManifest.mjs';
 
 const noEvidence = () => undefined;
@@ -1378,4 +1379,123 @@ test('le calcul d empreintes est stable et indépendant de l ordre du registre',
   });
   assert.equal(a.bundleSha256, b.bundleSha256);
   assert.match(a.bundleSha256, /^[0-9a-f]{64}$/);
+});
+
+// ---------------------------------------------------------------------------
+// Réconciliation registre / sources récupérées (contrôle indépendant du 30/11)
+//
+// Le défaut relevé : `edgeFunctionDeploymentManifest.json` conservait dix noms en
+// `SOURCE_ABSENT_FROM_REPO` alors que leurs sources étaient déjà versionnées. Le dossier
+// dérivé propageait donc un état obsolète. Ces tests mordent sur les deux sens de l'erreur.
+// ---------------------------------------------------------------------------
+
+test('les dix sources récupérées ne sont plus déclarées absentes du dépôt', () => {
+  const m = manifest();
+  const absent = m.outOfPerimeter.filter((x) => x.reason === 'SOURCE_ABSENT_FROM_REPO');
+  assert.equal(absent.length, 0, `aucune source ne doit rester « absente » : ${absent.map((x) => x.name).join(', ')}`);
+
+  const present = m.outOfPerimeter.filter((x) => x.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION');
+  assert.equal(present.length, 10);
+  for (const x of present) {
+    assert.equal(x.blocksRevocation, true, `${x.name} : une source récupérée qui lit encore la clé legacy bloque`);
+    assert.ok(existsSync(join(FUNCTIONS_DIR, x.name, 'index.ts')), `${x.name} : la source doit exister`);
+    assert.ok(x.recoveredSource, `${x.name} : la récupération doit être déclarée`);
+  }
+});
+
+test('une source récupérée n ouvre pas la révocation, même présente et vérifiée', () => {
+  const m = manifest();
+  assert.equal(m.revocationAllowed, false);
+  assert.equal(m.counts.revocationBlockers, 16);
+  // La correction de registre ne change pas le gate : elle rend le patch possible, elle ne
+  // prouve pas la migration. Un vert de CI ne doit pas se lire « révocation désormais sûre ».
+  assert.equal(m.counts.rollbackReady, 0);
+});
+
+test('la provenance de chaque source récupérée est recalculée, pas recopiée', () => {
+  const m = manifest();
+  assert.equal(m.counts.recoveredButUnproven, 0);
+  // Témoin : la version de production déclarée au registre doit venir des octets récupérés.
+  const recovered = m.outOfPerimeter.filter((x) => x.recoveredSource);
+  assert.equal(recovered.length, 10);
+  for (const x of recovered) {
+    assert.equal(x.recoveredSource.provenance, 'recovered-orphan-provenance-20261129.json', x.name);
+    assert.equal(x.recoveredSource.keyReadInSource, 'DIRECT_LEGACY', x.name);
+  }
+});
+
+test('une provenance falsifiée est refusée : le registre ne croit pas sa propre déclaration', () => {
+  // Le fichier du disque est intact ; on falsifie la provenance lue (ce que ferait un commit
+  // qui « réconcilie » en changeant le manifeste sans changer les octets).
+  const tampered = readRecoveredProvenance();
+  const target = 'scpi-quarterly-certify';
+  const entry = tampered.entries.get(target);
+  entry.measuredSha256 = 'f'.repeat(64);
+  const m = buildManifest();
+  const codes = validateManifest(m, tampered).map((v) => v.code);
+  assert.ok(codes.includes('RECOVERED_SOURCE_FILE_SHA_MISMATCH'), codes.join(','));
+});
+
+test('une provenance d un autre projet est refusée', () => {
+  const wrongProject = readRecoveredProvenance();
+  for (const e of wrongProject.entries.values()) e.projectRef = 'un-autre-projet';
+  const codes = validateManifest(buildManifest(), wrongProject).map((v) => v.code);
+  assert.ok(codes.includes('RECOVERED_SOURCE_WRONG_PROJECT'), codes.join(','));
+});
+
+test('une source récupérée mais absente du disque est un refus, pas une conformité', () => {
+  const missing = readRecoveredProvenance();
+  const entry = missing.entries.get('clever-endpoint');
+  entry.sourcePresent = false;
+  entry.measuredSha256 = null;
+  const codes = validateManifest(buildManifest(), missing).map((v) => v.code);
+  assert.ok(codes.includes('RECOVERED_SOURCE_FILE_ABSENT'), codes.join(','));
+});
+
+test('une version de production divergente entre registre et provenance est refusée', () => {
+  const drifted = readRecoveredProvenance();
+  drifted.entries.get('clever-endpoint').prodVersion = 99;
+  const codes = validateManifest(buildManifest(), drifted).map((v) => v.code);
+  assert.ok(codes.includes('RECOVERED_SOURCE_PROD_VERSION_MISMATCH'), codes.join(','));
+});
+
+test('une récupération non revendiquée alors que la source est versionnée est un refus', () => {
+  // Le sens inverse du défaut du 30/11 : des octets présents et un registre muet laisserait
+  // exactement l'état obsolète d'origine.
+  const m = buildManifest();
+  for (const x of m.outOfPerimeter) {
+    if (x.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION') {
+      delete x.recoveredSource;
+      x.reason = 'SOURCE_ABSENT_FROM_REPO';
+    }
+  }
+  const codes = validateManifest(m).map((v) => v.code);
+  assert.ok(codes.includes('RECOVERED_SOURCE_NOT_REGISTERED'), codes.join(','));
+});
+
+test('un motif « source présente » sans mesure de lecture legacy est refusé', () => {
+  const m = buildManifest();
+  const row = m.outOfPerimeter.find((x) => x.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION');
+  row.recoveredSource = { ...row.recoveredSource, keyReadInSource: 'SUPPOSED_MIGRATED' };
+  const codes = validateManifest(m).map((v) => v.code);
+  assert.ok(codes.includes('RECOVERED_SOURCE_LEGACY_READ_NOT_MEASURED'), codes.join(','));
+});
+
+test('un registre réconcilié ne peut pas rendre la source « présente » non bloquante', () => {
+  const m = buildManifest();
+  const row = m.outOfPerimeter.find((x) => x.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION');
+  row.blocksRevocation = false;
+  const codes = validateManifest(m).map((v) => v.code);
+  assert.ok(codes.includes('PRESENT_LEGACY_READ_WITHOUT_REVOCATION_BLOCK'), codes.join(','));
+});
+
+test('le registre commité enregistre l état de source de chaque orpheline', () => {
+  const snapshot = ledgerSnapshot(buildManifest());
+  const recovered = snapshot.outOfPerimeter.filter((x) => x.recoveredSource);
+  assert.equal(recovered.length, 10, 'le snapshot doit porter les dix récupérations');
+  for (const x of recovered) {
+    assert.equal(x.recoveredSource.keyReadInSource, 'DIRECT_LEGACY', x.name);
+  }
+  // Et le motif, lui, a bien changé dans le registre commité.
+  assert.equal(snapshot.outOfPerimeter.filter((x) => x.reason === 'SOURCE_ABSENT_FROM_REPO').length, 0);
 });

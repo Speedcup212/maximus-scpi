@@ -34,7 +34,7 @@ lu comme « migration terminée ». La CI le traite comme un constat, pas comme 
 | Bloqueurs de révocation | **16** |
 | `rollbackReady` | **0/16** |
 | Périmètre | 6 déployée(s) + 7 restante(s) + 1 patch clé-seule + 2 lot coordonné = **16** |
-| Opérations restantes attribuées | **30** (2 Cursor, 28 ChatGPT) |
+| Opérations restantes attribuées | **40** (13 Cursor, 27 ChatGPT) |
 
 Motifs : `REVOCATION_BLOCKERS_PRESENT`, `ROLLBACK_NOT_READY`.
 
@@ -119,7 +119,7 @@ une protection qui n'est plus là.
 | `netlify-key-source` | `CODE_PRESENT` | `_keySource.ts`, `lead-fallback.ts`, `funnel-event.ts` + 2 suites Vitest |
 | `ingest-hmac-separation` | `CODE_PRESENT_NOT_DEPLOYED` | `_ingest-hmac.ts` + `ingestHmacSeparation.test.ts` (9 tests) ; `INGEST_HMAC_SECRET` non créé |
 | `frontend-publishable-apikey` | `CODE_PRESENT` | `restHeaders`/`functionHeaders` sur `apikey` uniquement |
-| `orphan-sources-recovered` | `VERIFIED` (lecture) | 10 sources vérifiées contre 2 références indépendantes ; **aucune déployée** |
+| `orphan-sources-recovered` | `SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION` (10) | sources versionnées et vérifiées contre 2 références indépendantes ; elles lisent **encore** la clé legacy, aucune n'est déployée |
 
 ### 4.1 Restant à déployer (ChatGPT — session interactive)
 
@@ -138,6 +138,44 @@ change (`applyKeyOnlyPatch.mjs`, 17 tests, refuse toute autre édition).
 `verify_jwt=true`) — `verify_jwt` et garde `apikey` basculent **ensemble**, jamais l'un sans
 l'autre.
 
+### 4.4 Sources récupérées : présence ≠ migration
+
+Le registre a longtemps conservé dix sources en `SOURCE_ABSENT_FROM_REPO` alors que leurs
+octets étaient déjà versionnés. Le contrôle indépendant du 30/11 l'a relevé : le dossier dérivé
+propageait donc un état obsolète, et laissait croire à une récupération à refaire.
+
+Les trois états sont désormais **distincts et jamais additionnés** :
+
+| État | Nombre | Ce qu'il reste à faire |
+|---|---|---|
+| Sources absentes du dépôt | 0 | plus rien : les dix sources perdues sont revenues au dépôt (`SOURCE_ABSENT_FROM_REPO` n'apparaît plus qu'à titre historique) |
+| Sources présentes, lecture legacy | 10 | écrire le patch clé nommée (Cursor), puis déployer (ChatGPT) |
+| Sources présentes et patchées | 4 | patch déjà écrit, déploiement ChatGPT restant |
+
+La provenance de chaque source récupérée n'est pas déclarée mais **recalculée** : le SHA-256
+des octets du dépôt est comparé à la fois au manifeste de récupération
+(`recovered-orphan-provenance-20261129.json`) et au manifeste d'empreintes établi **avant** la
+récupération (`orphanSourceRecoveryExpected.json`), projet, version et `verify_jwt` compris.
+Une récupération revendiquée dont la provenance ne se vérifie pas fait **refuser** le registre
+(`RECOVERED_SOURCE_*`) ; une source versionnée que le registre n'annonce pas est refusée aussi
+(`RECOVERED_SOURCE_NOT_REGISTERED`). Les deux sens de l'erreur sont couverts.
+
+| `clever-endpoint` | v10 | `DIRECT_LEGACY` | **oui** |
+| `scpi-annual-external-discover` | v6 | `DIRECT_LEGACY` | **oui** |
+| `scpi-annual-novaxia-lite` | v6 | `DIRECT_LEGACY` | **oui** |
+| `scpi-annual-source-validate` | v10 | `DIRECT_LEGACY` | **oui** |
+| `scpi-backfill-discover-cron` | v6 | `DIRECT_LEGACY` | **oui** |
+| `scpi-backfill-extract` | v6 | `DIRECT_LEGACY` | **oui** |
+| `scpi-historical-backfill` | v6 | `DIRECT_LEGACY` | **oui** |
+| `scpi-product-page-discover` | v6 | `DIRECT_LEGACY` | **oui** |
+| `scpi-quarterly-certify` | v6 | `DIRECT_LEGACY` | **oui** |
+| `scpi-strict-tof-repair` | v8 | `DIRECT_LEGACY` | **oui** |
+
+**Ce que cette preuve ne dit pas**, et qui reste bloquant : elle n'atteste ni une relecture
+fournisseur fraîche, ni qu'un patch ait été écrit, ni qu'un déploiement ait eu lieu. Ces dix
+sources lisent encore `SUPABASE_SERVICE_ROLE_KEY` **directement** : `blocksRevocation` reste
+`true`.
+
 ---
 
 ## 5. Opérations restantes, attribuées
@@ -149,14 +187,15 @@ valeur par défaut silencieuse. Les attributions sont dérivées de l'état, pas
 **Règle dure** : tout déploiement Supabase est côté ChatGPT. Cursor prépare, vérifie et
 documente ; il ne déploie pas, ne révoque pas, n'écrit pas en base.
 
-### 5.1 Cursor (2)
+### 5.1 Cursor (13)
 
 | Opération | Condition |
 |---|---|
+| Écrire le patch clé nommée des **10 sources récupérées** | source vérifiée à l'octet près ; la lecture directe de `SUPABASE_SERVICE_ROLE_KEY` est à remplacer, aucun déploiement côté Cursor |
 | Réconcilier le drift de `client-surveillance` | source du dépôt ≠ octets déployés (prod v7 lit la clé en direct) ; diagnostic d'abord, déploiement ensuite côté ChatGPT |
 | Retirer le repli legacy des deux fonctions OIDC | **seulement après** confirmation que la clé nommée est la source effective en prod |
 
-### 5.2 ChatGPT (28)
+### 5.2 ChatGPT (27)
 
 | Famille | Nombre | Détail |
 |---|---|---|
@@ -164,7 +203,7 @@ documente ; il ne déploie pas, ne révoque pas, n'écrit pas en base.
 | Patch clé-seule `scpi-certified-promote` | 1 | bundle prod sauvegardé puis patché |
 | Déployer le lot coordonné (2 fonctions) | 2 | `verify_jwt` + garde ensemble |
 | Déployer les 4 orphelines réintégrées | 4 | source vérifiée dans le dépôt, prod encore legacy |
-| Réintégrer 10 sources absentes du dépôt | 10 | lecture privilégiée du bundle prod nécessaire |
+| Déployer les **10 sources récupérées** après patch | 10 | plus aucune récupération à faire : le patch est la seule inconnue |
 | Produire l'évidence de rollback par fonction | 1 | readback fournisseur + attestation **signée** hors dépôt |
 | Exercer une restauration sur projet jetable | 1 | coût et conditions à arbitrer par le propriétaire |
 | Révoquer `anon`/`service_role` + rotation JWT | 1 | **dernier**, seulement à `rollbackReady=16/16` |
@@ -173,7 +212,7 @@ documente ; il ne déploie pas, ne révoque pas, n'écrit pas en base.
 
 | Motif | Bloquantes | Non bloquantes |
 |---|---|---|
-| `SOURCE_ABSENT_FROM_REPO` | 10 | 0 |
+| `SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION` | 10 | 0 |
 | `NO_SERVICE_KEY_READ` | 0 | 10 |
 | `SOURCE_REINTEGRATED_PENDING_DEPLOY` | 4 | 0 |
 | `PROD_DRIFT_PENDING_DEPLOY` | 2 | 0 |
@@ -185,6 +224,22 @@ documente ; il ne déploie pas, ne révoque pas, n'écrit pas en base.
 Ces deux familles ne s'additionnent pas : le périmètre est **mesuré** sur les sources, le
 hors-périmètre est **déclaré** par le registre. Un total unique mélangerait une mesure et une
 déclaration — c'est ainsi qu'un dossier enjolive un chiffre sans le vouloir.
+
+### 5.4 Codes de refus propres à la réconciliation des sources
+
+| Code | Situation qui le déclenche |
+|---|---|
+| `RECOVERED_SOURCE_NOT_IN_PROVENANCE` | une source revendiquée récupérée n'apparaît pas dans le manifeste de provenance |
+| `RECOVERED_SOURCE_WRONG_PROJECT` | la provenance décrit un autre projet que la production |
+| `RECOVERED_SOURCE_FILE_ABSENT` | la source est annoncée présente, le fichier ne l'est pas |
+| `RECOVERED_SOURCE_FILE_SHA_MISMATCH` | les octets du dépôt ne produisent pas l'empreinte que la provenance déclare |
+| `RECOVERED_SOURCE_EXPECTED_SHA_MISSING` | le manifeste d'empreintes établi avant récupération ne porte pas d'empreinte |
+| `RECOVERED_SOURCE_UNEXPECTED_SHA` | les octets du dépôt diffèrent de l'empreinte établie **avant** la récupération |
+| `RECOVERED_SOURCE_PROD_VERSION_MISMATCH` | la version de production du registre diffère de celle des octets récupérés |
+| `RECOVERED_SOURCE_KEY_READ_UNDECLARED` | la ligne revendique une récupération sans dire quelle lecture de clé elle porte |
+| `RECOVERED_SOURCE_LEGACY_READ_NOT_MEASURED` | une ligne « source présente, lecture legacy » ne mesure pas cette lecture |
+| `RECOVERED_SOURCE_NOT_REGISTERED` | des octets sont versionnés mais le registre n'annonce aucune récupération |
+| `PRESENT_LEGACY_READ_WITHOUT_REVOCATION_BLOCK` | une source présente qui lit encore la clé legacy ne bloque pas la révocation |
 
 ---
 

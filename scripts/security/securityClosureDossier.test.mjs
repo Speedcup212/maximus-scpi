@@ -376,21 +376,41 @@ test('le compteur de bloqueurs du dossier égale celui du registre, sans arrondi
   assert.equal(built.dossier.counts.revocationBlockers, fromRegistry);
 });
 
-test('les sources absentes du dépôt sont comptées séparément du périmètre et du hors-périmètre', () => {
+test('le motif déclaré de chaque source hors périmètre est corroboré par le système de fichiers', () => {
   const built = buildClosureDossier({ manifest });
   assert.equal(built.ok, true);
-  const absentInPerimeter = (manifest.functions ?? [])
-    .filter((f) => !existsSync(join(REPO_ROOT, 'supabase', 'functions', f.name, 'index.ts')))
-    .length;
-  const absentOutOfPerimeter = (manifest.outOfPerimeter ?? [])
-    .filter((f) => !existsSync(join(REPO_ROOT, 'supabase', 'functions', f.name, 'index.ts')))
-    .length;
+  const filesystemSaysPresent = (name) => existsSync(join(REPO_ROOT, 'supabase', 'functions', name, 'index.ts'));
+
   // Mesure, pas déclaration : c'est le système de fichiers qui tranche.
+  const absentInPerimeter = (manifest.functions ?? [])
+    .filter((f) => !filesystemSaysPresent(f.name))
+    .length;
   assert.equal(built.dossier.consumers.perimeterSourcesAbsentFromRepo.length, absentInPerimeter);
-  // Et le motif déclaré ne doit pas être confondu avec la mesure ci-dessus.
-  const declaredAbsent = built.dossier.consumers.outOfPerimeterByReason.SOURCE_ABSENT_FROM_REPO;
-  assert.ok(declaredAbsent, 'le registre doit porter SOURCE_ABSENT_FROM_REPO');
-  assert.ok(absentOutOfPerimeter > 0, `le motif déclaré doit correspondre à des sources absentes (mesuré : ${absentOutOfPerimeter})`);
+
+  // Garde de fond (contrôle indépendant du 30/11) : un motif « source absente » sur une
+  // source présente est un état obsolète. L'assertion porte donc sur l'accord entre chaque
+  // motif et le disque, et non sur la présence d'un motif particulier dans le registre —
+  // l'ancienne version de ce test exigeait `SOURCE_ABSENT_FROM_REPO` et verrouillait
+  // précisément l'état périmé qu'il fallait corriger.
+  const mismatches = (manifest.outOfPerimeter ?? [])
+    .filter((f) => f.reason === 'SOURCE_ABSENT_FROM_REPO' && filesystemSaysPresent(f.name))
+    .map((f) => f.name);
+  assert.deepEqual(mismatches, [], 'aucune source déclarée absente ne doit être présente sur le disque');
+
+  // Et les motifs qui affirment une source **présente** doivent l'être réellement.
+  const claimedPresent = (manifest.outOfPerimeter ?? [])
+    .filter((f) => f.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION'
+      || f.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY')
+    .filter((f) => !filesystemSaysPresent(f.name))
+    .map((f) => f.name);
+  assert.deepEqual(claimedPresent, [], 'une source déclarée présente doit exister dans le dépôt');
+
+  // Les trois états sont comptés séparément et totalisent le hors-périmètre source-déclaré.
+  const ss = built.dossier.sourceStates.counts;
+  assert.equal(ss.absent + ss.presentLegacy + ss.reintegrated,
+    (manifest.outOfPerimeter ?? []).filter((f) => f.reason.startsWith('SOURCE_')).length);
+  assert.equal(built.dossier.sourceStates.recoveredButUnproven, 0,
+    'aucune récupération revendiquée ne doit rester sans provenance vérifiable');
 });
 
 // ---------------------------------------------------------------------------
@@ -469,4 +489,59 @@ test('le document ne revendique ni révocation, ni rollback prêt, ni périmètr
 
 test('le document ne contient aucune valeur ressemblant à une clé', () => {
   assert.deepEqual(findSecretShaped(doc()), []);
+});
+
+// ---------------------------------------------------------------------------
+// 9. Le document ne peut plus propager un état de source obsolète
+//
+// Contrôle indépendant du 30/11 : le registre laissait dix sources récupérées en
+// « source absente », et le document humain recopiait le chiffre. Ces gardes portent sur la
+// **dérivation** (chiffre écrit vs chiffre calculé), pas sur la prose.
+// ---------------------------------------------------------------------------
+
+test('le document ne peut pas déclarer une source absente du dépôt quand le registre en compte zéro', () => {
+  const d = doc();
+  const ss = buildClosureDossier({ manifest }).dossier.sourceStates.counts;
+  assert.equal(ss.absent, 0, 'le registre ne doit plus compter aucune source absente');
+  // Une ligne de table « SOURCE_ABSENT_FROM_REPO | 10 » serait exactement l'état obsolète.
+  const staleRows = d.split('\n').filter((l) => /`SOURCE_ABSENT_FROM_REPO`/.test(l) && /\|\s*[1-9]\d*\s*\|/.test(l));
+  assert.deepEqual(staleRows, [], `le document annonce encore des sources absentes : ${staleRows.join(' / ')}`);
+});
+
+test('les trois états de source du document égalent les compteurs calculés', () => {
+  const d = doc();
+  const ss = buildClosureDossier({ manifest }).dossier.sourceStates.counts;
+  assert.match(d, new RegExp(`\\| Sources absentes du dépôt \\| ${ss.absent} \\|`));
+  assert.match(d, new RegExp(`\\| Sources présentes, lecture legacy \\| ${ss.presentLegacy} \\|`));
+  assert.match(d, new RegExp(`\\| Sources présentes et patchées \\| ${ss.reintegrated} \\|`));
+});
+
+test('le nombre d opérations Cursor et ChatGPT du document égale le dossier calculé', () => {
+  const d = doc();
+  const built = buildClosureDossier({ manifest });
+  const cursor = built.dossier.ownership[ACTORS.CURSOR].length;
+  const chatgpt = built.dossier.ownership[ACTORS.CHATGPT].length;
+  assert.match(d, new RegExp(`\\|\\s*Opérations restantes attribuées\\s*\\|\\s*\\*\\*${built.dossier.operations.length}\\*\\*`));
+  assert.match(d, new RegExp(`\\*\\*${built.dossier.operations.length}\\*\\* \\(${cursor} Cursor, ${chatgpt} ChatGPT\\)`));
+});
+
+test('le document nomme les codes de refus de provenance que le registre peut produire', () => {
+  const d = doc();
+  for (const code of [
+    'RECOVERED_SOURCE_UNEXPECTED_SHA',
+    'RECOVERED_SOURCE_NOT_REGISTERED',
+    'RECOVERED_SOURCE_FILE_SHA_MISMATCH',
+    'PRESENT_LEGACY_READ_WITHOUT_REVOCATION_BLOCK',
+  ]) {
+    assert.ok(d.includes(code), `code absent du document : ${code}`);
+  }
+});
+
+test('chaque source récupérée est nommée dans la table du document', () => {
+  const d = doc();
+  const recovered = buildClosureDossier({ manifest }).dossier.sourceStates.recovered;
+  assert.equal(recovered.length, 10);
+  for (const r of recovered) {
+    assert.ok(d.includes(r.name), `source récupérée absente du document : ${r.name}`);
+  }
 });

@@ -120,7 +120,16 @@ export const DEPLOY_STATES = Object.freeze([
 
 /** Raisons d'exclusion du périmètre initial (jamais du déploiement en général). */
 export const EXCLUSION_REASONS = Object.freeze([
+  /** Aucune source dans le dépôt : rien à corriger, rien à redéployer depuis ici. */
   'SOURCE_ABSENT_FROM_REPO',
+  /**
+   * Source **présente** dans le dépôt (récupérée depuis le corps déployé) et identique aux
+   * octets de production, mais elle lit encore la clé legacy **directement** : la migration
+   * n'a pas eu lieu. C'est un état distinct de `SOURCE_ABSENT_FROM_REPO` — il n'y a plus rien
+   * à récupérer, il reste un patch à écrire — et distinct de
+   * `SOURCE_REINTEGRATED_PENDING_DEPLOY`, où le patch est déjà écrit.
+   */
+  'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
   /** Source réintégrée au dépôt + patch clé prêt ; prod encore sur le bundle legacy. */
   'SOURCE_REINTEGRATED_PENDING_DEPLOY',
   /** Connexion SQL directe (`SUPABASE_DB_URL`) — hors familles de clés API. */
@@ -460,75 +469,97 @@ const OUT_OF_PERIMETER = [
    * aurait cassés sans qu'aucun gate ne s'y oppose. Versions et verdicts constatés sur les
    * octets du fournisseur (deux captures identiques octet pour octet).
    *
-   * `SOURCE_ABSENT_FROM_REPO` est le cas majoritaire : la source n'existe dans aucun commit,
-   * elle ne peut donc être ni corrigée ni redéployée depuis le dépôt.
+   * ## Sources présentes ≠ migration faite
+   *
+   * Dix de ces consommateurs ont depuis été **récupérés** (`GET …/functions/{slug}/body`,
+   * `recovered-orphan-provenance-20261129.json`) et leur source est versionnée, à l'octet
+   * près, dans `supabase/functions/<nom>/index.ts`. Leur raison n'est donc plus
+   * `SOURCE_ABSENT_FROM_REPO` — il n'y a plus rien à récupérer chez le fournisseur — mais
+   * `SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION` : la source récupérée **lit encore
+   * directement** `SUPABASE_SERVICE_ROLE_KEY`, donc la révocation la casserait toujours.
+   *
+   * Cette distinction est la correction demandée au contrôle indépendant du 30/11 : un
+   * registre qui laisse une source récupérée sous « source absente » propage un état
+   * obsolète jusqu'au dossier de clôture, et fait croire à une récupération à refaire.
+   * `blocksRevocation` reste **true** : la présence de la source ne débloque rien, elle
+   * rend seulement le patch possible sans nouvelle récupération.
    */
   {
     name: 'clever-endpoint',
-    reason: 'SOURCE_ABSENT_FROM_REPO',
+    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
+    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
     prodVersion: 10,
     keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
     blocksRevocation: true,
   },
   {
     name: 'scpi-annual-external-discover',
-    reason: 'SOURCE_ABSENT_FROM_REPO',
+    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
+    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
     prodVersion: 6,
     keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
     blocksRevocation: true,
   },
   {
     name: 'scpi-annual-novaxia-lite',
-    reason: 'SOURCE_ABSENT_FROM_REPO',
+    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
+    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
     prodVersion: 6,
     keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
     blocksRevocation: true,
   },
   {
     name: 'scpi-annual-source-validate',
-    reason: 'SOURCE_ABSENT_FROM_REPO',
+    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
+    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
     prodVersion: 10,
     keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
     blocksRevocation: true,
   },
   {
     name: 'scpi-backfill-discover-cron',
-    reason: 'SOURCE_ABSENT_FROM_REPO',
+    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
+    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
     prodVersion: 6,
     keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
     blocksRevocation: true,
   },
   {
     name: 'scpi-backfill-extract',
-    reason: 'SOURCE_ABSENT_FROM_REPO',
+    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
+    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
     prodVersion: 6,
     keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
     blocksRevocation: true,
   },
   {
     name: 'scpi-historical-backfill',
-    reason: 'SOURCE_ABSENT_FROM_REPO',
+    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
+    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
     prodVersion: 6,
     keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
     blocksRevocation: true,
   },
   {
     name: 'scpi-product-page-discover',
-    reason: 'SOURCE_ABSENT_FROM_REPO',
+    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
+    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
     prodVersion: 6,
     keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
     blocksRevocation: true,
   },
   {
     name: 'scpi-quarterly-certify',
-    reason: 'SOURCE_ABSENT_FROM_REPO',
+    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
+    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
     prodVersion: 6,
     keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
     blocksRevocation: true,
   },
   {
     name: 'scpi-strict-tof-repair',
-    reason: 'SOURCE_ABSENT_FROM_REPO',
+    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
+    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
     prodVersion: 8,
     keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
     blocksRevocation: true,
@@ -866,6 +897,116 @@ export function readProdEvidence(name) {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Provenance des sources orphelines récupérées, lue **par programme**.
+ *
+ * Le registre ne peut pas se contenter d'affirmer « la source est revenue » : il doit le
+ * prouver contre les mêmes octets que le manifeste de récupération. Ce module relit donc deux
+ * artefacts déjà versionnés — `recovered-orphan-provenance-20261129.json` (ce que la session
+ * privilégiée a déposé) et `orphanSourceRecoveryExpected.json` (les empreintes établies
+ * *avant* la récupération) — et recalcule le SHA-256 du fichier **du dépôt**.
+ *
+ * Pourquoi ici et pas dans `recoveredOrphanSources.mjs` : ce dernier importe `REPO_ROOT`
+ * depuis ce module, donc l'importer en retour créerait un cycle. Les deux prédicats de chemin
+ * et de nom déployable viennent donc du paquet de récupération, qui n'importe rien de ce
+ * fichier.
+ *
+ * Ce qui est vérifié, et ce qui ne l'est pas : la provenance atteste que le fichier du dépôt
+ * produit l'empreinte attendue **et** qu'elle est celle du corps déployé. Elle n'atteste ni
+ * une relecture fournisseur fraîche (un readback daté est une autre preuve), ni la présence
+ * de la source dans un commit de `main`, ni qu'un déploiement ait eu lieu. Ces trois
+ * affirmations resteraient fausses même avec un SHA correct.
+ */
+export const RECOVERED_PROVENANCE_PATH = join(HERE, 'recovered-orphan-provenance-20261129.json');
+export const RECOVERY_EXPECTED_PATH = join(HERE, 'orphanSourceRecoveryExpected.json');
+
+export function readRecoveredProvenance({
+  provenancePath = RECOVERED_PROVENANCE_PATH,
+  expectedPath = RECOVERY_EXPECTED_PATH,
+} = {}) {
+  let provenance;
+  let expected;
+  try {
+    provenance = JSON.parse(readFileSync(provenancePath, 'utf8'));
+    expected = JSON.parse(readFileSync(expectedPath, 'utf8'));
+  } catch (error) {
+    return { entries: new Map(), reason: `PROVENANCE_UNREADABLE:${error.code ?? 'parse'}` };
+  }
+  const expectedByName = new Map();
+  for (const row of expected?.functions ?? []) {
+    if (typeof row?.name === 'string' && typeof row?.entrySha256 === 'string') {
+      expectedByName.set(row.name, row);
+    }
+  }
+  if (!Array.isArray(provenance?.functions) || expectedByName.size === 0) {
+    return { entries: new Map(), reason: 'PROVENANCE_MALFORMED' };
+  }
+  const entries = new Map();
+  for (const row of provenance.functions) {
+    if (typeof row?.name !== 'string' || typeof row?.destination !== 'string') continue;
+    const expectedSha = expectedByName.get(row.name)?.entrySha256 ?? null;
+    const abs = join(REPO_ROOT, row.destination);
+    const present = existsSync(abs);
+    entries.set(row.name, {
+      destination: row.destination,
+      declaredSha256: typeof row.entrySha256 === 'string' ? row.entrySha256 : null,
+      declaredBytes: Number.isInteger(row.entryBytes) ? row.entryBytes : null,
+      expectedSha256: expectedSha,
+      prodVersion: row.prodVersion ?? null,
+      verifyJwt: row.verifyJwt ?? null,
+      projectRef: provenance.project ?? null,
+      sourceManifest: provenance.sourceManifest ?? null,
+      sourcePresent: present,
+      // `destination` est déjà relatif à la racine du dépôt (`supabase/functions/...`) :
+      // le hacher via `sha256File` le préfixerait deux fois et rendrait `null`, ce qui
+      // ferait passer une provenance fausse pour « non mesurable ».
+      measuredSha256: present
+        ? createHash('sha256').update(readFileSync(abs)).digest('hex')
+        : null,
+    });
+  }
+  return { entries, reason: null };
+}
+
+/**
+ * Confronte une entrée hors périmètre à sa provenance de récupération.
+ *
+ * Trois issues seulement, jamais un « à peu près » :
+ *  - `null` : la ligne ne revendique aucune récupération, rien à vérifier ici ;
+ *  - `[]` : la revendication est prouvée (source présente, SHA des octets déployés, SHA
+ *    attendu avant récupération, version et `verify_jwt` tous égaux) ;
+ *  - codes : la revendication est fausse ou incomplète, et le registre refuse.
+ *
+ * @param {object} entry Entrée hors périmètre du registre.
+ * @param {{entries: Map<string, object>}} recovery Provenance lue.
+ * @returns {string[]|null} Codes d'erreur, vide si conforme, `null` si non revendiqué.
+ */
+export function verifyRecoveredProvenance(entry, recovery) {
+  if (!entry?.recoveredSource) return null;
+  const errors = [];
+  const rec = recovery?.entries?.get(entry.name);
+  if (!rec) return ['RECOVERED_SOURCE_NOT_IN_PROVENANCE'];
+  if (rec.projectRef !== PRODUCTION_PROJECT_REF) errors.push('RECOVERED_SOURCE_WRONG_PROJECT');
+  if (!rec.sourcePresent) errors.push('RECOVERED_SOURCE_FILE_ABSENT');
+  if (HEX64.test(rec.measuredSha256 ?? '') && rec.measuredSha256 !== rec.declaredSha256) {
+    errors.push('RECOVERED_SOURCE_FILE_SHA_MISMATCH');
+  }
+  if (!HEX64.test(rec.expectedSha256 ?? '')) errors.push('RECOVERED_SOURCE_EXPECTED_SHA_MISSING');
+  else if (rec.measuredSha256 !== rec.expectedSha256) errors.push('RECOVERED_SOURCE_UNEXPECTED_SHA');
+  if (rec.prodVersion !== entry.prodVersion) errors.push('RECOVERED_SOURCE_PROD_VERSION_MISMATCH');
+  if (typeof entry.recoveredSource.keyReadInSource !== 'string') {
+    errors.push('RECOVERED_SOURCE_KEY_READ_UNDECLARED');
+  }
+  // Une source récupérée n'est jamais un état neutre : soit elle lit encore la clé legacy
+  // (migration à faire), soit elle est déjà patchée et relève d'un autre motif. La déclarer
+  // « présente » **et** non bloquante laisserait la révocation casser un endpoint.
+  if (entry.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION'
+    && entry.recoveredSource.keyReadInSource !== 'DIRECT_LEGACY') {
+    errors.push('RECOVERED_SOURCE_LEGACY_READ_NOT_MEASURED');
+  }
+  return errors;
 }
 
 /** Empreinte SHA-256 canonique d'un objet JSON (clés triées) : elle lie le contenu. */
@@ -1631,6 +1772,7 @@ export function buildManifest(
   // octets déployés a été fournie. Une absence de capture n'est jamais une conformité —
   // c'est exactement ainsi que 11 consommateurs directs ont pu rester invisibles.
   const capturedEvidence = keyConsumerEvidence?.() ?? null;
+  const recoveredProvenance = readRecoveredProvenance();
   const keyConsumerCoverage = (() => {
     const declared = [...PERIMETER, ...OUT_OF_PERIMETER];
     if (!Array.isArray(capturedEvidence)) {
@@ -1656,6 +1798,24 @@ export function buildManifest(
     pendingCoordinatedLot: functions.filter((f) => f.deployState === 'PENDING_COORDINATED_LOT').length,
     outOfPerimeter: OUT_OF_PERIMETER.length,
     revocationBlockers: OUT_OF_PERIMETER.filter((f) => f.blocksRevocation).length,
+    /**
+     * Trois états de source, jamais additionnés sous un même nom :
+     *  - `absent`           : rien dans le dépôt, récupération fournisseur requise ;
+     *  - `presentLegacy`    : source versionnée à l'octet près, lit encore la clé legacy ;
+     *  - `reintegrated`     : source versionnée **et** patch clé déjà écrit.
+     * Une quatrième ligne — `recoveredButUnproven` — compte les récupérations revendiquées
+     * dont la provenance ne se vérifie pas. Elle doit rester à zéro.
+     */
+    outOfPerimeterBySourceState: {
+      absent: OUT_OF_PERIMETER.filter((f) => f.reason === 'SOURCE_ABSENT_FROM_REPO').length,
+      presentLegacy: OUT_OF_PERIMETER
+        .filter((f) => f.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION').length,
+      reintegrated: OUT_OF_PERIMETER
+        .filter((f) => f.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY').length,
+    },
+    recoveredButUnproven: OUT_OF_PERIMETER
+      .map((f) => verifyRecoveredProvenance(f, recoveredProvenance))
+      .filter((codes) => Array.isArray(codes) && codes.length > 0).length,
     // Deux readiness distinctes : préparer le rollback d'une fonction non encore migrée
     // n'autorise rien, et valider une fonction migrée est le seul état qui compte ensuite.
     preDeployReady: functions.filter((f) => f.rollback.preDeployReady).length,
@@ -1678,7 +1838,13 @@ export function buildManifest(
     },
     counts,
     functions,
-    outOfPerimeter: OUT_OF_PERIMETER,
+    // Copie défensive : `OUT_OF_PERIMETER` est une constante de module, et un consommateur
+    // qui muterait le résultat (test, outil de diagnostic) corromprait le registre pour tout
+    // le reste du processus. Le registre est une source de vérité, pas un état mutable.
+    outOfPerimeter: OUT_OF_PERIMETER.map((x) => ({
+      ...x,
+      ...(x.recoveredSource ? { recoveredSource: { ...x.recoveredSource } } : {}),
+    })),
     revocationAllowed: counts.revocationBlockers === 0
       && keyConsumerCoverage.unmeasured === 0
       && keyConsumerCoverage.divergences === 0
@@ -1687,10 +1853,27 @@ export function buildManifest(
   };
 }
 
+/**
+ * Rend un nom citable dans un code de violation, sans imprimer un nom atypique de plusieurs
+ * milliers de caractères : un journal de CI n'est pas un dépotoir.
+ */
+function displayForViolation(name) {
+  if (typeof name !== 'string') return '<nom invalide>';
+  return name.length > 200 ? `<nom de ${name.length} caractères>` : name;
+}
+
+/**
+ * Rend un nom affichable sans imprimer un nom atypique de plusieurs milliers de caractères.
+ */
+export function shortName(name) {
+  return displayForViolation(name);
+}
+
 /** Invariants bloquants. Retourne la liste des violations (vide = conforme). */
-export function validateManifest(manifest) {
+export function validateManifest(manifest, recovery = readRecoveredProvenance()) {
   const violations = [];
   const v = (code, detail) => violations.push({ code, detail });
+  const recoveredProvenance = recovery;
 
   if (manifest.version !== MANIFEST_VERSION) v('VERSION_UNKNOWN', manifest.version);
 
@@ -1789,8 +1972,23 @@ export function validateManifest(manifest) {
     if (x.reason === 'SOURCE_ABSENT_FROM_REPO' && !x.blocksRevocation) {
       v('ORPHAN_WITHOUT_REVOCATION_BLOCK', x.name);
     }
+    if (x.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION' && !x.blocksRevocation) {
+      v('PRESENT_LEGACY_READ_WITHOUT_REVOCATION_BLOCK', x.name);
+    }
     if (x.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY' && !x.blocksRevocation) {
       v('REINTEGRATED_PENDING_WITHOUT_REVOCATION_BLOCK', x.name);
+    }
+    // Une source récupérée doit être prouvée par sa provenance, pas affirmée : le SHA des
+    // octets du dépôt est recalculé et comparé aux deux manifestes de récupération.
+    for (const code of verifyRecoveredProvenance(x, recoveredProvenance) ?? []) {
+      v(code, displayForViolation(x.name));
+    }
+    // Le sens inverse compte autant : une ligne qui n'annonce aucune récupération alors que
+    // ses octets sont versionnés laisserait exactement l'état obsolète que le contrôle du
+    // 30/11 a relevé (registre « source absente » + fichier présent).
+    if (!x.recoveredSource && recoveredProvenance?.entries?.has(x.name)
+      && recoveredProvenance.entries.get(x.name).sourcePresent) {
+      v('RECOVERED_SOURCE_NOT_REGISTERED', x.name);
     }
   }
 
@@ -1824,6 +2022,15 @@ export function ledgerSnapshot(manifest) {
       // donc jamais détecter qu'elle avait divergé de la production (v11 annoncé, v8 réel).
       prodVersion: x.prodVersion,
       blocksRevocation: x.blocksRevocation,
+      // Une source récupérée n'est pas une source encore absente. Enregistrer cette
+      // distinction dans le registre commité est ce qui empêche le dossier dérivé de
+      // propager un état obsolète : `--check` compare ce snapshot.
+      recoveredSource: x.recoveredSource
+        ? {
+          provenance: x.recoveredSource.provenance,
+          keyReadInSource: x.recoveredSource.keyReadInSource,
+        }
+        : null,
     })),
   };
 }

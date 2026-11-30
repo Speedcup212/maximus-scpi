@@ -464,6 +464,23 @@ export function remainingOperations(manifest, consumers, overrides = {}) {
         ACTORS.CHATGPT,
         'source vérifiée dans le dépôt, version prod encore en lecture legacy',
       );
+    } else if (entry.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION') {
+      // Deux opérations distinctes, et c'est le point : la source est **là**, mais elle lit
+      // encore la clé legacy. Il n'y a plus rien à récupérer chez le fournisseur ; il reste
+      // un patch à écrire (Cursor) puis à déployer (ChatGPT). Les fondre en une ligne
+      // « déployer » laisserait croire qu'un déploiement suffit à migrer.
+      add(
+        `patch-orphan:${entry.name}`,
+        `Écrire le patch clé nommée de ${displayName(entry.name)}`,
+        ACTORS.CURSOR,
+        'source récupérée et vérifiée à l\'octet près : la lecture directe de SUPABASE_SERVICE_ROLE_KEY est à remplacer',
+      );
+      add(
+        `deploy-orphan:${entry.name}`,
+        `Déployer ${displayName(entry.name)} après patch clé`,
+        ACTORS.CHATGPT,
+        'déploiement Supabase en session interactive, bundle prod sauvegardé au préalable',
+      );
     } else if (entry.reason === 'PROD_DRIFT_PENDING_DEPLOY') {
       add(
         `drift:${entry.name}`,
@@ -578,12 +595,17 @@ export function buildClosureDossier(options = {}) {
   if (!attribution.ok) return attribution;
 
   // 4. Cohérence des bloqueurs : aucun ne doit être perdu en route.
+  //
+  // Le motif `USES_DB_URL_NOT_SERVICE_ROLE` ne bloque plus la révocation : il n'apparaît donc
+  // jamais dans les opérations, et l'exempter ici est correct. `NO_SERVICE_KEY_READ` non plus,
+  // par définition. Tout autre motif bloquant doit avoir produit au moins une opération.
   const blocking = (manifest.outOfPerimeter ?? []).filter((f) => f.blocksRevocation === true);
   const covered = new Set(
     ops.filter((o) => o.id.includes(':')).map((o) => o.id.split(/:(.+)/)[1]),
   );
+  const NON_OPERATION_REASONS = new Set(['USES_DB_URL_NOT_SERVICE_ROLE', 'NO_SERVICE_KEY_READ']);
   const dropped = blocking
-    .filter((b) => b.reason !== 'USES_DB_URL_NOT_SERVICE_ROLE')
+    .filter((b) => !NON_OPERATION_REASONS.has(b.reason))
     .filter((b) => !covered.has(b.name))
     .map((b) => displayName(b.name));
   if (dropped.length > 0) {
@@ -626,6 +648,25 @@ export function buildClosureDossier(options = {}) {
       outOfPerimeterByReason: outOfPerimeterByReason(manifest),
     },
     migration: migrationBatches(manifest),
+    /**
+     * Trois états de source, **jamais additionnés**. Le contrôle du 30/11 a relevé qu'un
+     * registre laissait « source absente » sur dix sources pourtant versionnées : le dossier
+     * dérivé propageait donc un état obsolète et faisait croire à une récupération à refaire.
+     */
+    sourceStates: {
+      counts: manifest.counts.outOfPerimeterBySourceState ?? null,
+      recoveredButUnproven: manifest.counts.recoveredButUnproven ?? null,
+      recovered: (manifest.outOfPerimeter ?? [])
+        .filter((x) => x.recoveredSource)
+        .map((x) => ({
+          name: displayName(x.name),
+          reason: x.reason,
+          provenance: x.recoveredSource.provenance ?? null,
+          keyReadInSource: x.recoveredSource.keyReadInSource ?? null,
+          prodVersion: x.prodVersion,
+          blocksRevocation: x.blocksRevocation === true,
+        })),
+    },
     counts,
     operations: ops,
     ownership: {
@@ -737,6 +778,34 @@ export function formatClosureDossier(dossier) {
     lines.push('');
     lines.push('Les deux familles ne s additionnent pas : le périmètre est mesuré sur les sources, le hors-périmètre est déclaré par le registre. Un total unique mélangerait une mesure et une déclaration.');
     lines.push('');
+  }
+
+  // Trois états de source, séparés. Une source récupérée mais non migrée n'est ni « absente »
+  // ni « migrée » : la fondre dans l'un des deux ferait soit refaire une récupération inutile,
+  // soit croire la révocation possible.
+  const ss = dossier.sourceStates;
+  if (ss && ss.counts) {
+    lines.push('### 3.1. État des sources hors périmètre (trois états, jamais additionnés)');
+    lines.push('');
+    lines.push('| État | Nombre | Ce que cela veut dire |');
+    lines.push('|---|---|---|');
+    lines.push(`| Sources absentes du dépôt | ${ss.counts.absent} | récupération fournisseur requise, rien n'est patchable ici |`);
+    lines.push(`| Sources présentes, lecture legacy | ${ss.counts.presentLegacy} | versionnées à l octet près, **patch clé à écrire** puis à déployer |`);
+    lines.push(`| Sources présentes et patchées | ${ss.counts.reintegrated} | patch écrit, déploiement ChatGPT restant |`);
+    lines.push('');
+    lines.push(`Récupérations revendiquées dont la provenance ne se vérifie pas : **${ss.recoveredButUnproven}**`
+      + ' (doit être zéro ; le générateur refuse le dossier dans le cas contraire).');
+    lines.push('');
+    if (ss.recovered.length > 0) {
+      lines.push('| Source récupérée | Version prod | Lecture mesurée | Bloque la révocation |');
+      lines.push('|---|---|---|---|');
+      for (const r of ss.recovered) {
+        lines.push(`| \`${r.name}\` | v${r.prodVersion} | \`${r.keyReadInSource}\` | ${r.blocksRevocation ? '**oui**' : 'non'} |`);
+      }
+      lines.push('');
+      lines.push('Une source récupérée n est **pas** une source migrée : ces lignes restent bloquantes tant que le patch clé n est pas déployé et prouvé.');
+      lines.push('');
+    }
   }
 
   lines.push('## 4. Preuves de migration par lot');
