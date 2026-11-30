@@ -1,70 +1,27 @@
-name: Publish isolated capitalization fix (one-shot)
+name: Production capitalization smoke (read only)
 on:
   push:
     branches: ['recovery/t3-dual-pdf-20261130']
     paths: ['.github/workflows/isolated-capitalization-release-20261130.yml']
 permissions:
   contents: read
-  checks: read
-  statuses: read
-concurrency:
-  group: maximus-isolated-release-20261130
-  cancel-in-progress: false
 jobs:
-  release:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 5
     steps:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install pinned browser
-        run: |
+      - run: |
           python -m pip install --disable-pip-version-check playwright==1.56.0
           python -m playwright install chromium
-      - name: Check exact deploy and CI; preview smoke; publish; production smoke
-        env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
+      - name: Read public comparator in browser
         run: |
           mkdir -p evidence
           python - <<'PY'
-          import json,os,urllib.request,urllib.error,time,re,pathlib
+          import json,re
           from playwright.sync_api import sync_playwright
-          SITE='e4f16f87-663d-4965-8de8-00f6840f1aa7'
-          DEPLOY='6b0db460d00b05f0d0edeab7'
-          EXPECTED='8d4de1a43bc979a2258d1e7390d6bc573dd39aaa'
-          BASE='2f60880e0737d619d357c4b2941f6a463696f08e'
-          REPO='Speedcup212/maximus-scpi'
-          nt=os.environ.get('NETLIFY_AUTH_TOKEN','')
-          if not nt: raise SystemExit('Existing Netlify release credential unavailable')
-          def api(base,path,token,method='GET'):
-              req=urllib.request.Request(base+path,headers={'Authorization':'Bearer '+token,'Accept':'application/json','User-Agent':'MaximusSCPI-guarded-release'},method=method)
-              try:
-                  with urllib.request.urlopen(req,timeout=35) as f:return json.load(f)
-              except urllib.error.HTTPError as e:raise RuntimeError('API HTTP '+str(e.code)) from None
-          def net(path,method='GET'): return api('https://api.netlify.com/api/v1',path,nt,method)
-          def gh(path):return api('https://api.github.com',path,os.environ['GH_TOKEN'])
-          def current():
-              site=net('/sites/'+SITE)
-              if site.get('id')!=SITE or site.get('name')!='maximusscpi':raise RuntimeError('Site mismatch')
-              return site.get('published_deploy') or {}
-          def checks_ready():
-              checks=gh('/repos/'+REPO+'/commits/'+EXPECTED+'/check-runs').get('check_runs',[])
-              names=[c['name'] for c in checks]
-              if not all(n in names for n in ('build','check','verify-official-bulletins')) or names.count('browser')<2:return False
-              if any(c.get('conclusion') in ('failure','cancelled','timed_out','action_required') for c in checks):raise RuntimeError('CI failure')
-              return all(c.get('status')=='completed' and c.get('conclusion') in ('success','neutral','skipped') for c in checks) and all(c.get('conclusion')=='success' for c in checks if c['name'] in ('build','check','verify-official-bulletins','browser'))
-          for attempt in range(32):
-              d=net('/deploys/'+DEPLOY)
-              if d.get('site_id')!=SITE or d.get('commit_ref')!=EXPECTED or d.get('context')!='deploy-preview':raise RuntimeError('Exact preview identity mismatch')
-              if d.get('state') in ('error','failed','canceled','cancelled'):raise RuntimeError('Netlify build failure')
-              if d.get('state')=='ready' and checks_ready():break
-              time.sleep(12)
-          else:raise RuntimeError('CI or Netlify not ready')
-          prev=current()
-          if prev.get('commit_ref')!=BASE or not prev.get('id'):raise RuntimeError('Production changed: do not overwrite')
-          print('VERIFIED_CI_AND_PREVIEW '+EXPECTED,flush=True)
           def smoke(base,label):
               with sync_playwright() as pw:
                   browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
@@ -88,30 +45,12 @@ jobs:
                       page.screenshot(path='evidence/'+label+'.png',full_page=False)
                       print('SMOKE_'+label.upper()+' '+json.dumps(values,ensure_ascii=False),flush=True)
                   finally:browser.close()
-          smoke('https://deploy-preview-488--maximusscpi.netlify.app','preview')
-          if current().get('id')!=prev['id']:raise RuntimeError('Production changed during smoke')
-          # Exact deployment was certified by the unchanged Netlify build gates.
-          published=net('/sites/'+SITE+'/deploys/'+DEPLOY+'/restore','POST')
-          if published.get('id')!=DEPLOY or published.get('commit_ref')!=EXPECTED:raise RuntimeError('Restore response mismatch; inspect actual production')
-          try:
-              for _ in range(12):
-                  cur=current()
-                  if cur.get('id')==DEPLOY and cur.get('commit_ref')==EXPECTED:break
-                  time.sleep(5)
-              else:raise RuntimeError('New deployment not current')
-              smoke('https://maximusscpi.com','production')
-          except Exception:
-              if current().get('id')==DEPLOY:
-                  net('/sites/'+SITE+'/deploys/'+prev['id']+'/restore','POST')
-                  print('ROLLED_BACK_TO '+prev['id'],flush=True)
-              raise
-          print('PRODUCTION_VERIFIED '+DEPLOY+' '+EXPECTED,flush=True)
-          pathlib.Path('evidence/result.json').write_text(json.dumps({'deploy_id':DEPLOY,'sha':EXPECTED,'previous_deploy':prev['id'],'production_verified':True},indent=2))
+          smoke('https://maximusscpi.com','production')
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: isolated-capitalization-release-proof
+          name: production-capitalization-check
           path: evidence/
           retention-days: 7
           if-no-files-found: warn
