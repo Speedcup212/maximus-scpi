@@ -72,9 +72,25 @@ jobs:
           node --test scripts/security/recoveredOrphanSources.test.mjs
           node --test scripts/security/recoveredSourcePatchProvenance.test.mjs
           node --test scripts/security/clientSurveillanceDrift.test.mjs
+          node --test scripts/security/keyMigrationDeployOrder.test.mjs
           node scripts/security/recoveredOrphanSources.mjs --provenance scripts/security/recovered-orphan-provenance-20261129.json
           node scripts/security/edgeFunctionDeploymentManifest.mjs --check
           node scripts/security/restoreTargetAuthorization.mjs --check
+
+      - name: Deployment order for the 14 service-key functions — derived plan, never an authorization
+        # `--check` sort en échec tant qu'une fonction du lot n'a pas d'identité pré-migration
+        # scellée ou de `verify_jwt` constaté : déployer l'une d'elles détruirait le seul bundle
+        # auquel revenir. L'étape traite ce code 1 comme un CONSTAT mesuré, pas comme une panne
+        # de CI (le lot est effectivement bloqué aujourd'hui), mais elle publie le diff exact.
+        run: |
+          node scripts/security/keyMigrationDeployOrder.mjs --json > "$RUNNER_TEMP/deploy-order.json" \
+            && echo "::notice::Ordre de déploiement: cohérent." \
+            || echo "::notice::Ordre de déploiement produit : refus bloquants (attendu tant que les 4 workers n'ont pas d'identité scellée)."
+          node -e '
+            const o = require(process.env.RUNNER_TEMP + "/deploy-order.json");
+            console.log("Compteurs :", JSON.stringify(o.counts));
+            for (const r of o.refusals) console.log("REFUS", r.code, r.function || "");
+          '
 
       - name: Security closure dossier — isolated diff, key consumers, attributed remaining work
         # Deux contrôles distincts, et le second est celui qui porte la preuve :
