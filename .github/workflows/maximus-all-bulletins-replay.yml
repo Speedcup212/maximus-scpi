@@ -1,69 +1,67 @@
-name: MaximusSCPI - exact queued Kyaneos issuer archive recovery
+name: All SCPI bulletins - complete archive replay
 on:
+  schedule:
+    - cron: '43 5,11,17 * * *'
+  workflow_dispatch:
   push:
-    branches: ['recovery/all-bulletins-completeness-20261027']
-    paths: ['.github/workflows/maximus-all-bulletins-replay.yml']
+    branches: [main, recovery/all-bulletins-completeness-20261027]
+    paths:
+      - scripts/agents/bulletin_complete_pipeline*
+      - scripts/agents/bulletin_fields.py
+      - scripts/agents/bulletin_source_resolver*
+      - supabase/functions/scpi-bulletin-replay-oidc/**
+      - .github/workflows/maximus-all-bulletins-replay.yml
+  pull_request:
+    paths:
+      - scripts/agents/bulletin_complete_pipeline*
+      - scripts/agents/bulletin_fields.py
+      - scripts/agents/bulletin_source_resolver*
+      - supabase/functions/scpi-bulletin-replay-oidc/**
+      - .github/workflows/maximus-all-bulletins-replay.yml
 permissions:
   contents: read
   id-token: write
+concurrency:
+  group: all-scpi-bulletin-replay-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: false
 jobs:
-  exact-replay:
+  replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [1, 2, 3, 4]
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install independent readers
+      - name: Independent native PDF readers and complete-page OCR
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends poppler-utils
-          python -m pip install --disable-pip-version-check pymupdf==1.26.5
-      - name: Read registered archive using existing OIDC replay bridge
+          sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng
+          python -m pip install --disable-pip-version-check 'PyMuPDF==1.26.5'
+      - name: Adversarial financial field and source tests
         run: |
-          mkdir -p evidence
-          python - <<'PY'
-          import hashlib,json,os,pathlib,subprocess,urllib.request,urllib.parse,urllib.error,unicodedata,fitz
-          base='https://ygvsddcpohsnaowofuwc.supabase.co'
-          audience='maximus-scpi-bulletin-replay-ygvsddcpohsnaowofuwc'
-          u=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']
-          u+=('&' if '?' in u else '?')+urllib.parse.urlencode({'audience':audience})
-          with urllib.request.urlopen(urllib.request.Request(u,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']}),timeout=30) as f:
-              token=json.load(f)['value']
-          request=urllib.request.Request(base+'/functions/v1/scpi-bulletin-replay-oidc',data=json.dumps({'op':'claim','parser_version':'all-bulletins-20261027-v3'}).encode(),headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'},method='POST')
-          try:
-              with urllib.request.urlopen(request,timeout=60) as f: claimed=json.load(f)
-          except urllib.error.HTTPError as e: raise SystemExit('Bridge HTTP '+str(e.code))
-          task=claimed.get('task') or {}
-          expected='866f8ed4-1df4-4274-8ec5-f597f98d2261'
-          if task.get('document_key')!=expected: raise SystemExit('Expected exact queued document; no download performed')
-          sha='4def42a528fa1b75372bc132607895169dbc75899c824a55756ddefdff69413c'
-          name='kyaneos-pierre/2026-T3/'+sha+'.pdf'
-          if task.get('pdf_path')!=name: raise SystemExit('Unexpected registered archive path')
-          signed=task.get('archived_download_url')
-          if not signed: raise SystemExit('Registered signed archive unavailable')
-          if urllib.parse.urlsplit(signed).hostname!='ygvsddcpohsnaowofuwc.supabase.co': raise SystemExit('Wrong archive origin')
-          try:
-              with urllib.request.urlopen(signed,timeout=45) as f: data=f.read(5000000)
-          except urllib.error.HTTPError as e: raise SystemExit('Archive HTTP '+str(e.code))
-          if hashlib.sha256(data).hexdigest()!=sha or len(data)!=1401858 or not data.startswith(b'%PDF'): raise SystemExit('Archive identity mismatch')
-          p=pathlib.Path('/tmp/kyaneos.pdf');p.write_bytes(data)
-          d=fitz.open(p)
-          if len(d)!=9: raise SystemExit('Wrong page count')
-          out={'sha256':sha,'byte_size':len(data),'pages':len(d),'source_period':'2026-T3','document_key':expected,'readers':['MuPDF','Poppler'],'human_attestation':False,'evidence':{}}
-          for n in [1,3,4,5,8]:
-              a=unicodedata.normalize('NFKC',d[n-1].get_text('text',sort=True))
-              c=unicodedata.normalize('NFKC',subprocess.check_output(['pdftotext','-layout','-f',str(n),'-l',str(n),str(p),'-'],text=True))
-              out['evidence'][str(n)]={'mupdf':a[:12000],'poppler':c[:12000]}
-              d[n-1].get_pixmap(matrix=fitz.Matrix(1.3,1.3),alpha=False).save('evidence/kyaneos-page-'+str(n)+'.png')
-          pathlib.Path('evidence/report.json').write_text(json.dumps(out,ensure_ascii=False,indent=2))
-          print('VERIFIED_ARCHIVE '+json.dumps(out,ensure_ascii=False),flush=True)
-          p.unlink()
-          PY
-      - uses: actions/upload-artifact@v4
-        if: always()
+          python -m unittest discover -s scripts/agents -p 'bulletin*_test.py' -v
+          python -m unittest discover -s scripts/agents -p 'corum*_test.py' -v
+      - name: Verify actual service role permissions and durable queue health
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        run: python scripts/agents/bulletin_complete_pipeline.py --preflight --out test-results/bulletin-replay-${{ matrix.slot }}
+      - name: Drain durable queue - all 65 SCPI and all registered periods
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        run: python scripts/agents/bulletin_complete_pipeline.py --run --out test-results/bulletin-replay-${{ matrix.slot }}
+      - name: Keep document outcomes and checkpoints
+        if: always() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@v4
         with:
-          name: kyaneos-exact-archive-proof
-          path: evidence/
-          retention-days: 7
-          if-no-files-found: warn
+          name: bulletin-replay-${{ github.run_id }}-${{ matrix.slot }}
+          path: |
+            test-results/bulletin-replay-${{ matrix.slot }}/run-summary.json
+            test-results/bulletin-replay-${{ matrix.slot }}/preflight.json
+            test-results/bulletin-replay-${{ matrix.slot }}/source-resolution/*.json
+          if-no-files-found: ignore
+      # No readiness override, public release, marketing or Netlify deployment.
