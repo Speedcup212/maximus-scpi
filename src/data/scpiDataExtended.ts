@@ -22,6 +22,8 @@ export interface SCPIExtended {
   managementCompany: string;
   tof: number;
   capitalization: string;
+  /** Numeric source shared by the card, analysis and scoring; euros. */
+  capitalizationEuros?: number | null;
   sectors: Array<{ name: string; value: number }>;
   geography: Array<{ name: string; value: number }>;
   strategy: string;
