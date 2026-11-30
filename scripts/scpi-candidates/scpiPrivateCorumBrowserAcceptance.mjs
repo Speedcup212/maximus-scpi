@@ -243,9 +243,18 @@ try{
     input_present:(await page.evaluate(()=>document.querySelectorAll('input').length))>0};
  });
  await caseRun('shared','simulateur_demembrement',async()=>{
-  const {code,body}=await visit('/simulateur-demembrement-scpi/','démembrement');
-  return {route_200:code===200,calculator_visible:/nue.propri|usufruit/i.test(body),
-    input_present:(await page.$$('input')).length>0};
+  const {code}=await visit('/simulateur-demembrement-scpi/','démembrement');
+  // Le démontage de la coquille prouve l'hydratation, PAS le montage des widgets : mesuré en
+  // local, 0 <input> juste après le démontage, 6 moins d'une seconde plus tard. Sans cette
+  // attente, ce cas échouait alors que le simulateur fonctionnait — un faux négatif qui
+  // rendait la matrice intermittente. On attend donc l'input comme le fait `simulateur_direct`.
+  const inputsPresent=await page.waitForSelector('input',{timeout:12000}).then(()=>true,()=>false);
+  // Le corps lu par `visit()` est celui de l'instant du retour : s'il manquait le calculateur,
+  // il reste périmé même après l'attente. On relit donc le texte APRÈS le montage, sinon le
+  // contrôle `calculator_visible` continuerait d'échouer sur une page désormais complète.
+  const mountedBody=await page.evaluate(()=>document.body?.innerText||'');
+  return {route_200:code===200,calculator_visible:/nue.propri|usufruit/i.test(mountedBody),
+    input_present:inputsPresent&&(await page.$$('input')).length>0};
  });
  await caseRun('shared','espace_client',async()=>{
   const {code,body}=await visit('/app/client','connexion');
