@@ -7,35 +7,32 @@
   },
   "counts": {
     "blockers": 16,
-    "verified": 5,
-    "unverified": 11,
-    "agrees": 5,
+    "verified": 16,
+    "unverified": 0,
+    "agrees": 16,
     "disagrees": 0,
     "declaredSealConfirmed": 4
   },
   "functions": [
     {
       "function": "clever-endpoint",
-      "verified": false,
-      "artifactSha256": null,
-      "artifactBytes": null,
-      "version": null,
-      "verifyJwt": null,
-      "status": null,
-      "providerEzbrSha256": null,
-      "entrypointSha256": null,
+      "verified": true,
+      "artifactSha256": "371c636e356d2c8999d242ce9297e30722c33b78398c7ff142def75541733067",
+      "artifactBytes": 4875,
+      "version": 10,
+      "verifyJwt": true,
+      "status": "ACTIVE",
+      "providerEzbrSha256": "7a9c2861e55edc2c726f07e52510eb938713ebec0f352aa2deeb55fa403d9b69",
+      "entrypointSha256": "1c3620b6667e999a70c72b0c988ea7781c684cd083b8484359bcca573c60399d",
       "dependencies": [],
       "provesRestore": false,
       "capture": {
         "seal": "<evidence-root>/artifacts/clever-endpoint.seal.json",
-        "bytes": "<evidence-root>/artifacts/clever-endpoint.multipart.bin"
+        "bytes": "<evidence-root>/artifacts/clever-endpoint.multipart.bin",
+        "capturedAt": "2026-11-30T07:46:02.883Z",
+        "projectRef": "ygvsddcpohsnaowofuwc"
       },
-      "refusals": [
-        {
-          "code": "ARTIFACT_CAPTURE_MISSING",
-          "detail": "clever-endpoint"
-        }
-      ],
+      "refusals": [],
       "declaredSealConfirmed": false,
       "declaredEzbrConfirmed": false,
       "registry": {
@@ -45,7 +42,7 @@
         "declaredSeal": null,
         "declaredEzbr": null
       },
-      "reconciliation": "UNVERIFIED"
+      "reconciliation": "AGREES"
     },
     {
       "function": "client-surveillance",
@@ -62,7 +59,7 @@
       "capture": {
         "seal": "<evidence-root>/artifacts/client-surveillance.seal.json",
         "bytes": "<evidence-root>/artifacts/client-surveillance.multipart.bin",
-        "capturedAt": "2026-11-30T07:27:45.070Z",
+        "capturedAt": "2026-11-30T07:46:02.308Z",
         "projectRef": "ygvsddcpohsnaowofuwc"
       },
       "refusals": [],
@@ -79,26 +76,23 @@
     },
     {
       "function": "scpi-annual-external-discover",
-      "verified": false,
-      "artifactSha256": null,
-      "artifactBytes": null,
-      "version": null,
-      "verifyJwt": null,
-      "status": null,
-      "providerEzbrSha256": null,
-      "entrypointSha256": null,
+      "verified": true,
+      "artifactSha256": "9d727b81c59f43af0e2525c54f666c5a4020b3eb03dddef4db4830cf27565fd6",
+      "artifactBytes": 6456,
+      "version": 6,
+      "verifyJwt": false,
+      "status": "ACTIVE",
+      "providerEzbrSha256": "54daff328c516abfafca7972f3dc48bb9e1bae343bc46db190562f315d4250b0",
+      "entrypointSha256": "0524588541db35313b004da5f1d39865cbddf006d57ab76eba6681392ec1167d",
       "dependencies": [],
       "provesRestore": false,
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-annual-external-discover.seal.json",
-        "bytes": "<evidence-root>/artifacts/scpi-annual-external-discover.multipart.bin"
+        "bytes": "<evidence-root>/artifacts/scpi-annual-external-discover.multipart.bin",
+        "capturedAt": "2026-11-30T07:46:03.201Z",
+        "projectRef": "ygvsddcpohsnaowofuwc"
       },
-      "refusals": [
-        {
-          "code": "ARTIFACT_CAPTURE_MISSING",
-          "detail": "scpi-annual-external-discover"
-        }
-      ],
+      "refusals": [],
       "declaredSealConfirmed": false,
       "declaredEzbrConfirmed": false,
       "registry": {
@@ -108,30 +102,27 @@
         "declaredSeal": null,
         "declaredEzbr": null
       },
-      "reconciliation": "UNVERIFIED"
+      "reconciliation": "AGREES"
     },
     {
       "function": "scpi-annual-novaxia-lite",
-      "verified": false,
-      "artifactSha256": null,
-      "artifactBytes": null,
-      "version": null,
-      "verifyJwt": null,
-      "status": null,
-      "providerEzbrSha256": null,
-      "entrypointSha256": null,
+      "verified": true,
+      "artifactSha256": "a00f1097a7320d84ac9041318795c188148e468bbdba365c94dc29293c553116",
+      "artifactBytes": 5084,
+      "version": 6,
+      "verifyJwt": false,
+      "status": "ACTIVE",
+      "providerEzbrSha256": "5bedda97f604378c804ca288b3d9d974d8e9c8c0518880ab21d266dae6e2c67e",
+      "entrypointSha256": "891acb4025bd87eb7a4e933e4e9bb1dc604fd1544ffe00695b685e0911a4d923",
       "dependencies": [],
       "provesRestore": false,
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-annual-novaxia-lite.seal.json",
-        "bytes": "<evidence-root>/artifacts/scpi-annual-novaxia-lite.multipart.bin"
+        "bytes": "<evidence-root>/artifacts/scpi-annual-novaxia-lite.multipart.bin",
+        "capturedAt": "2026-11-30T07:46:03.728Z",
+        "projectRef": "ygvsddcpohsnaowofuwc"
       },
-      "refusals": [
-        {
-          "code": "ARTIFACT_CAPTURE_MISSING",
-          "detail": "scpi-annual-novaxia-lite"
-        }
-      ],
+      "refusals": [],
       "declaredSealConfirmed": false,
       "declaredEzbrConfirmed": false,
       "registry": {
@@ -141,7 +132,7 @@
         "declaredSeal": null,
         "declaredEzbr": null
       },
-      "reconciliation": "UNVERIFIED"
+      "reconciliation": "AGREES"
     },
     {
       "function": "scpi-annual-source-discover",
@@ -158,7 +149,7 @@
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-annual-source-discover.seal.json",
         "bytes": "<evidence-root>/artifacts/scpi-annual-source-discover.multipart.bin",
-        "capturedAt": "2026-11-30T07:27:43.454Z",
+        "capturedAt": "2026-11-30T07:46:01.295Z",
         "projectRef": "ygvsddcpohsnaowofuwc"
       },
       "refusals": [],
@@ -175,26 +166,23 @@
     },
     {
       "function": "scpi-annual-source-validate",
-      "verified": false,
-      "artifactSha256": null,
-      "artifactBytes": null,
-      "version": null,
-      "verifyJwt": null,
-      "status": null,
-      "providerEzbrSha256": null,
-      "entrypointSha256": null,
+      "verified": true,
+      "artifactSha256": "f8ac74af6eeb3562f1b5d5a0809b55d612d2c33f23e33931b781daa14d18c079",
+      "artifactBytes": 5951,
+      "version": 10,
+      "verifyJwt": false,
+      "status": "ACTIVE",
+      "providerEzbrSha256": "b2dbaeb4d137166ca40bbbb106c8308a2f76d85a9a819e5deae26f08e1ba4017",
+      "entrypointSha256": "cb9cc7fa890ba749a1e18e290f27177105df0c0540fbdee544e59b662a322306",
       "dependencies": [],
       "provesRestore": false,
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-annual-source-validate.seal.json",
-        "bytes": "<evidence-root>/artifacts/scpi-annual-source-validate.multipart.bin"
+        "bytes": "<evidence-root>/artifacts/scpi-annual-source-validate.multipart.bin",
+        "capturedAt": "2026-11-30T07:46:04.296Z",
+        "projectRef": "ygvsddcpohsnaowofuwc"
       },
-      "refusals": [
-        {
-          "code": "ARTIFACT_CAPTURE_MISSING",
-          "detail": "scpi-annual-source-validate"
-        }
-      ],
+      "refusals": [],
       "declaredSealConfirmed": false,
       "declaredEzbrConfirmed": false,
       "registry": {
@@ -204,30 +192,27 @@
         "declaredSeal": null,
         "declaredEzbr": null
       },
-      "reconciliation": "UNVERIFIED"
+      "reconciliation": "AGREES"
     },
     {
       "function": "scpi-backfill-discover-cron",
-      "verified": false,
-      "artifactSha256": null,
-      "artifactBytes": null,
-      "version": null,
-      "verifyJwt": null,
-      "status": null,
-      "providerEzbrSha256": null,
-      "entrypointSha256": null,
+      "verified": true,
+      "artifactSha256": "4c976b5c8ea139425ea2dbaaae6fdc1ed16104ffd5842463ada31adf8f87bf40",
+      "artifactBytes": 4036,
+      "version": 6,
+      "verifyJwt": false,
+      "status": "ACTIVE",
+      "providerEzbrSha256": "0282cf8230bcde721d736fa595b7482cc84282b6e5d762e714c6fe3912653e9a",
+      "entrypointSha256": "aad165db75dfc8f49939a40a0a53c704053c67eaea1e55e23c8cd2fc884082fd",
       "dependencies": [],
       "provesRestore": false,
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-backfill-discover-cron.seal.json",
-        "bytes": "<evidence-root>/artifacts/scpi-backfill-discover-cron.multipart.bin"
+        "bytes": "<evidence-root>/artifacts/scpi-backfill-discover-cron.multipart.bin",
+        "capturedAt": "2026-11-30T07:46:04.992Z",
+        "projectRef": "ygvsddcpohsnaowofuwc"
       },
-      "refusals": [
-        {
-          "code": "ARTIFACT_CAPTURE_MISSING",
-          "detail": "scpi-backfill-discover-cron"
-        }
-      ],
+      "refusals": [],
       "declaredSealConfirmed": false,
       "declaredEzbrConfirmed": false,
       "registry": {
@@ -237,30 +222,27 @@
         "declaredSeal": null,
         "declaredEzbr": null
       },
-      "reconciliation": "UNVERIFIED"
+      "reconciliation": "AGREES"
     },
     {
       "function": "scpi-backfill-extract",
-      "verified": false,
-      "artifactSha256": null,
-      "artifactBytes": null,
-      "version": null,
-      "verifyJwt": null,
-      "status": null,
-      "providerEzbrSha256": null,
-      "entrypointSha256": null,
+      "verified": true,
+      "artifactSha256": "06cc3a99dbfe2e0452d7d6816521c4de014395330ec51dc005078a0b7427f2bb",
+      "artifactBytes": 11184,
+      "version": 6,
+      "verifyJwt": false,
+      "status": "ACTIVE",
+      "providerEzbrSha256": "dec127311082a9b481b64cd1f13a072ed833f7d0919a395c6efa0077bde2ab00",
+      "entrypointSha256": "30ea3689fb0e103c0888c600e7366524b34cc7210f64424c8f53a9dfa79e7a75",
       "dependencies": [],
       "provesRestore": false,
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-backfill-extract.seal.json",
-        "bytes": "<evidence-root>/artifacts/scpi-backfill-extract.multipart.bin"
+        "bytes": "<evidence-root>/artifacts/scpi-backfill-extract.multipart.bin",
+        "capturedAt": "2026-11-30T07:46:05.343Z",
+        "projectRef": "ygvsddcpohsnaowofuwc"
       },
-      "refusals": [
-        {
-          "code": "ARTIFACT_CAPTURE_MISSING",
-          "detail": "scpi-backfill-extract"
-        }
-      ],
+      "refusals": [],
       "declaredSealConfirmed": false,
       "declaredEzbrConfirmed": false,
       "registry": {
@@ -270,30 +252,27 @@
         "declaredSeal": null,
         "declaredEzbr": null
       },
-      "reconciliation": "UNVERIFIED"
+      "reconciliation": "AGREES"
     },
     {
       "function": "scpi-historical-backfill",
-      "verified": false,
-      "artifactSha256": null,
-      "artifactBytes": null,
-      "version": null,
-      "verifyJwt": null,
-      "status": null,
-      "providerEzbrSha256": null,
-      "entrypointSha256": null,
+      "verified": true,
+      "artifactSha256": "18621c83227524fe09a61dfe37e88763ea37fce18f5e3ef286806c7182a8d1c9",
+      "artifactBytes": 17959,
+      "version": 6,
+      "verifyJwt": false,
+      "status": "ACTIVE",
+      "providerEzbrSha256": "56094d9ed1ba00d61f6fb45ae37803bf4b93dd8888727b8ef20c2bf41f127fc5",
+      "entrypointSha256": "f3e5a7953be0b8ff30f643133aad446eeb2886cbeb4f1b3a9c7aae2ffcc558be",
       "dependencies": [],
       "provesRestore": false,
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-historical-backfill.seal.json",
-        "bytes": "<evidence-root>/artifacts/scpi-historical-backfill.multipart.bin"
+        "bytes": "<evidence-root>/artifacts/scpi-historical-backfill.multipart.bin",
+        "capturedAt": "2026-11-30T07:46:05.843Z",
+        "projectRef": "ygvsddcpohsnaowofuwc"
       },
-      "refusals": [
-        {
-          "code": "ARTIFACT_CAPTURE_MISSING",
-          "detail": "scpi-historical-backfill"
-        }
-      ],
+      "refusals": [],
       "declaredSealConfirmed": false,
       "declaredEzbrConfirmed": false,
       "registry": {
@@ -303,7 +282,7 @@
         "declaredSeal": null,
         "declaredEzbr": null
       },
-      "reconciliation": "UNVERIFIED"
+      "reconciliation": "AGREES"
     },
     {
       "function": "scpi-norma-quarterly-ingest",
@@ -320,7 +299,7 @@
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-norma-quarterly-ingest.seal.json",
         "bytes": "<evidence-root>/artifacts/scpi-norma-quarterly-ingest.multipart.bin",
-        "capturedAt": "2026-11-30T07:27:44.484Z",
+        "capturedAt": "2026-11-30T07:46:01.807Z",
         "projectRef": "ygvsddcpohsnaowofuwc"
       },
       "refusals": [],
@@ -350,7 +329,7 @@
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-parallel-backfill-worker.seal.json",
         "bytes": "<evidence-root>/artifacts/scpi-parallel-backfill-worker.multipart.bin",
-        "capturedAt": "2026-11-30T07:27:42.509Z",
+        "capturedAt": "2026-11-30T07:46:00.293Z",
         "projectRef": "ygvsddcpohsnaowofuwc"
       },
       "refusals": [],
@@ -380,7 +359,7 @@
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-parallel-discover-worker.seal.json",
         "bytes": "<evidence-root>/artifacts/scpi-parallel-discover-worker.multipart.bin",
-        "capturedAt": "2026-11-30T07:27:43.014Z",
+        "capturedAt": "2026-11-30T07:46:00.853Z",
         "projectRef": "ygvsddcpohsnaowofuwc"
       },
       "refusals": [],
@@ -397,26 +376,23 @@
     },
     {
       "function": "scpi-product-page-discover",
-      "verified": false,
-      "artifactSha256": null,
-      "artifactBytes": null,
-      "version": null,
-      "verifyJwt": null,
-      "status": null,
-      "providerEzbrSha256": null,
-      "entrypointSha256": null,
+      "verified": true,
+      "artifactSha256": "38ca20a564e27426eb80813653fa44054d7b68b70fd28f2778b4da91fbdce119",
+      "artifactBytes": 3322,
+      "version": 6,
+      "verifyJwt": false,
+      "status": "ACTIVE",
+      "providerEzbrSha256": "136b4d7f2f636a59dc41516aad20622ae99b4e96ce8f76b9c3edbba5180b7abd",
+      "entrypointSha256": "f5aab8580ecf3bd88fef17d4410dfdd034137e38d4a7fec63068973abd7f4300",
       "dependencies": [],
       "provesRestore": false,
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-product-page-discover.seal.json",
-        "bytes": "<evidence-root>/artifacts/scpi-product-page-discover.multipart.bin"
+        "bytes": "<evidence-root>/artifacts/scpi-product-page-discover.multipart.bin",
+        "capturedAt": "2026-11-30T07:46:06.355Z",
+        "projectRef": "ygvsddcpohsnaowofuwc"
       },
-      "refusals": [
-        {
-          "code": "ARTIFACT_CAPTURE_MISSING",
-          "detail": "scpi-product-page-discover"
-        }
-      ],
+      "refusals": [],
       "declaredSealConfirmed": false,
       "declaredEzbrConfirmed": false,
       "registry": {
@@ -426,30 +402,27 @@
         "declaredSeal": null,
         "declaredEzbr": null
       },
-      "reconciliation": "UNVERIFIED"
+      "reconciliation": "AGREES"
     },
     {
       "function": "scpi-quarterly-certify",
-      "verified": false,
-      "artifactSha256": null,
-      "artifactBytes": null,
-      "version": null,
-      "verifyJwt": null,
-      "status": null,
-      "providerEzbrSha256": null,
-      "entrypointSha256": null,
+      "verified": true,
+      "artifactSha256": "dcf8c245e75529af1b5574cbe7a03ca53d075e5a7a5849a34323d93a6ffff23f",
+      "artifactBytes": 5293,
+      "version": 6,
+      "verifyJwt": false,
+      "status": "ACTIVE",
+      "providerEzbrSha256": "7773ae2f2d900b0a5c90f7f1c53a9b19d915bd5b980e6d7ebe73f10f9861a967",
+      "entrypointSha256": "3eff058f4be616e0996cba9498720b9139d252e24158c12843270b829793833f",
       "dependencies": [],
       "provesRestore": false,
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-quarterly-certify.seal.json",
-        "bytes": "<evidence-root>/artifacts/scpi-quarterly-certify.multipart.bin"
+        "bytes": "<evidence-root>/artifacts/scpi-quarterly-certify.multipart.bin",
+        "capturedAt": "2026-11-30T07:46:06.761Z",
+        "projectRef": "ygvsddcpohsnaowofuwc"
       },
-      "refusals": [
-        {
-          "code": "ARTIFACT_CAPTURE_MISSING",
-          "detail": "scpi-quarterly-certify"
-        }
-      ],
+      "refusals": [],
       "declaredSealConfirmed": false,
       "declaredEzbrConfirmed": false,
       "registry": {
@@ -459,30 +432,27 @@
         "declaredSeal": null,
         "declaredEzbr": null
       },
-      "reconciliation": "UNVERIFIED"
+      "reconciliation": "AGREES"
     },
     {
       "function": "scpi-strict-tof-repair",
-      "verified": false,
-      "artifactSha256": null,
-      "artifactBytes": null,
-      "version": null,
-      "verifyJwt": null,
-      "status": null,
-      "providerEzbrSha256": null,
-      "entrypointSha256": null,
+      "verified": true,
+      "artifactSha256": "c1cea1422ca8412c7e35e40eb0a1fb7cbbe577fba17e80a03811068018317ed3",
+      "artifactBytes": 9378,
+      "version": 8,
+      "verifyJwt": false,
+      "status": "ACTIVE",
+      "providerEzbrSha256": "037cd553ec8cf001f872c3e287c9f66e47266f8271b5c6c75e2228dc35feecec",
+      "entrypointSha256": "6989b804baf82004389de7fb885c662f1fb421f80f923371edac2dfebb3fec5b",
       "dependencies": [],
       "provesRestore": false,
       "capture": {
         "seal": "<evidence-root>/artifacts/scpi-strict-tof-repair.seal.json",
-        "bytes": "<evidence-root>/artifacts/scpi-strict-tof-repair.multipart.bin"
+        "bytes": "<evidence-root>/artifacts/scpi-strict-tof-repair.multipart.bin",
+        "capturedAt": "2026-11-30T07:46:07.277Z",
+        "projectRef": "ygvsddcpohsnaowofuwc"
       },
-      "refusals": [
-        {
-          "code": "ARTIFACT_CAPTURE_MISSING",
-          "detail": "scpi-strict-tof-repair"
-        }
-      ],
+      "refusals": [],
       "declaredSealConfirmed": false,
       "declaredEzbrConfirmed": false,
       "registry": {
@@ -492,30 +462,27 @@
         "declaredSeal": null,
         "declaredEzbr": null
       },
-      "reconciliation": "UNVERIFIED"
+      "reconciliation": "AGREES"
     },
     {
       "function": "send-lead-notificationimport---serve---from--https---deno-land-std-0-224-0-http-server-ts---import---createClient---from--https---esm-sh--supabase-supabase-js-2----const-corsHeaders--------Access-Control-Allow-Origin-----------Access-Control-Allow-Headers--------authorization--x-client-info--apikey--content-type------Access-Control-Allow-Methods----POST--OPTIONS-------serve-async--req---------if--req-method------OPTIONS---------return-new-Response--ok-----headers--corsHeaders------------try-------const-body---await-req-json---catch------------------const-request_id---body--request_id-------if---request_id----------return-new-Response----------JSON-stringify---ok--false--error---request_id-missing--------------------------status--400------------headers-------corsHeaders---Content-Type----application-json------------------------------------const-SUPABASE_URL---Deno-env-get--SUPABASE_URL--------const-SERVICE_ROLE_KEY---Deno-env-get--SUPABASE_SERVICE_ROLE_KEY--------if---SUPABASE_URL-----SERVICE_ROLE_KEY----------throw-new-Error--Missing-SUPABASE_URL-or-SUPABASE_SERVICE_ROLE_KEY---------------const-supabase---createClient-SUPABASE_URL--SERVICE_ROLE_KEY-----------1--Lire-le-lead-en-base-----const---data--lead--error--leadErr-----await-supabase--------from--contact_submissions----------select-----------------------id--------------created_at--------------form_type--------------context_slug--------------page_url--------------email--------------prenom--------------nom--------------telephone--------------utm_source--------------utm_medium--------------utm_campaign--------------gclid--------------answers--------------notified_at-------------join----------------------eq--request_id---request_id---------maybeSingle---------if--leadErr--throw-new-Error-leadErr-message-------if---lead--throw-new-Error--Lead-not-found-for-request_id------------2--Anti-doublon--d-j--notifi-----stop-----if--lead-notified_at----------return-new-Response-JSON-stringify---ok--true--skipped--true---------------headers-------corsHeaders---Content-Type----application-json--------------------------const-ADMIN_EMAIL---Deno-env-get--ADMIN_EMAIL--------const-RESEND_API_KEY---Deno-env-get--RESEND_API_KEY---------if---ADMIN_EMAIL--throw-new-Error--Missing-ADMIN_EMAIL-secret--------if---RESEND_API_KEY--throw-new-Error--Missing-RESEND_API_KEY-secret---------const-fullName------lead-prenom----------lead-nom---------trim---------const-subject----Nouveau-lead-----lead-form_type-----n-a------lead-context_slug-----n-a-----------const-text------------Date----lead-created_at-----------Email----lead-email-----------Nom----fullName-----n-a------------T-l-phone----lead-telephone-----n-a------------Page----lead-page_url-----n-a------------Form----lead-form_type-----n-a------------Context----lead-context_slug-----n-a------------UTM----lead-utm_source------------lead-utm_medium------------lead-utm_campaign-----------------gclid----lead-gclid-----------------Answers----JSON-stringify-lead-answers------------------request_id----request_id----------join---n------------3--Envoi-email-via-Resend-----const-resendResp---await-fetch--https---api-resend-com-emails-----------method---POST---------headers------------Authorization---Bearer---RESEND_API_KEY-------------Content-Type----application-json------------------body--JSON-stringify--------------IMPORTANT--adapte--from--selon-ton-compte-Resend--domaine-v-rifi--recommand-----------from---MaximusSCPI--onboarding-resend-dev------------to---ADMIN_EMAIL-----------subject----------text-------------------------if---resendResp-ok----------const-errText---await-resendResp-text--------------log-d-erreur-en-base-------await-supabase----------from--contact_submissions------------update---notified_error--errText-------------eq--request_id---request_id----------throw-new-Error--Resend-error----errText-------------------4--Marquer-comme-notifi------await-supabase--------from--contact_submissions----------update---notified_at--new-Date---toISOString----notified_error--null-----------eq--request_id---request_id--------return-new-Response-JSON-stringify---ok--true-------------headers-------corsHeaders---Content-Type----application-json-----------------catch--e--------return-new-Response-JSON-stringify---ok--false--error--String-e--------------status--500--------headers-------corsHeaders---Content-Type----application-json--------------------",
-      "verified": false,
-      "artifactSha256": null,
-      "artifactBytes": null,
-      "version": null,
-      "verifyJwt": null,
-      "status": null,
-      "providerEzbrSha256": null,
-      "entrypointSha256": null,
+      "verified": true,
+      "artifactSha256": "4ceb5c7b0ee76c97f0f25283eea9689eae05368f043f243f2c98b921edad5e1b",
+      "artifactBytes": 4874,
+      "version": 9,
+      "verifyJwt": true,
+      "status": "ACTIVE",
+      "providerEzbrSha256": "4b6a61aad0b723faccaa9a95d954319fa8f8c79f2eac629952f2fc355a74aa3c",
+      "entrypointSha256": "1c3620b6667e999a70c72b0c988ea7781c684cd083b8484359bcca573c60399d",
       "dependencies": [],
       "provesRestore": false,
       "capture": {
-        "seal": "<evidence-root>/artifacts/send-lead-notificationimport---serve---from--https---deno-land-std-0-224-0-http-server-ts---import---createClient---from--https---esm-sh--supabase-supabase-js-2----const-corsHeaders--------Access-Control-Allow-Origin-----------Access-Control-Allow-Headers--------authorization--x-client-info--apikey--content-type------Access-Control-Allow-Methods----POST--OPTIONS-------serve-async--req---------if--req-method------OPTIONS---------return-new-Response--ok-----headers--corsHeaders------------try-------const-body---await-req-json---catch------------------const-request_id---body--request_id-------if---request_id----------return-new-Response----------JSON-stringify---ok--false--error---request_id-missing--------------------------status--400------------headers-------corsHeaders---Content-Type----application-json------------------------------------const-SUPABASE_URL---Deno-env-get--SUPABASE_URL--------const-SERVICE_ROLE_KEY---Deno-env-get--SUPABASE_SERVICE_ROLE_KEY--------if---SUPABASE_URL-----SERVICE_ROLE_KEY----------throw-new-Error--Missing-SUPABASE_URL-or-SUPABASE_SERVICE_ROLE_KEY---------------const-supabase---createClient-SUPABASE_URL--SERVICE_ROLE_KEY-----------1--Lire-le-lead-en-base-----const---data--lead--error--leadErr-----await-supabase--------from--contact_submissions----------select-----------------------id--------------created_at--------------form_type--------------context_slug--------------page_url--------------email--------------prenom--------------nom--------------telephone--------------utm_source--------------utm_medium--------------utm_campaign--------------gclid--------------answers--------------notified_at-------------join----------------------eq--request_id---request_id---------maybeSingle---------if--leadErr--throw-new-Error-leadErr-message-------if---lead--throw-new-Error--Lead-not-found-for-request_id------------2--Anti-doublon--d-j--notifi-----stop-----if--lead-notified_at----------return-new-Response-JSON-stringify---ok--true--skipped--true---------------headers-------corsHeaders---Content-Type----application-json--------------------------const-ADMIN_EMAIL---Deno-env-get--ADMIN_EMAIL--------const-RESEND_API_KEY---Deno-env-get--RESEND_API_KEY---------if---ADMIN_EMAIL--throw-new-Error--Missing-ADMIN_EMAIL-secret--------if---RESEND_API_KEY--throw-new-Error--Missing-RESEND_API_KEY-secret---------const-fullName------lead-prenom----------lead-nom---------trim---------const-subject----Nouveau-lead-----lead-form_type-----n-a------lead-context_slug-----n-a-----------const-text------------Date----lead-created_at-----------Email----lead-email-----------Nom----fullName-----n-a------------T-l-phone----lead-telephone-----n-a------------Page----lead-page_url-----n-a------------Form----lead-form_type-----n-a------------Context----lead-context_slug-----n-a------------UTM----lead-utm_source------------lead-utm_medium------------lead-utm_campaign-----------------gclid----lead-gclid-----------------Answers----JSON-stringify-lead-answers------------------request_id----request_id----------join---n------------3--Envoi-email-via-Resend-----const-resendResp---await-fetch--https---api-resend-com-emails-----------method---POST---------headers------------Authorization---Bearer---RESEND_API_KEY-------------Content-Type----application-json------------------body--JSON-stringify--------------IMPORTANT--adapte--from--selon-ton-compte-Resend--domaine-v-rifi--recommand-----------from---MaximusSCPI--onboarding-resend-dev------------to---ADMIN_EMAIL-----------subject----------text-------------------------if---resendResp-ok----------const-errText---await-resendResp-text--------------log-d-erreur-en-base-------await-supabase----------from--contact_submissions------------update---notified_error--errText-------------eq--request_id---request_id----------throw-new-Error--Resend-error----errText-------------------4--Marquer-comme-notifi------await-supabase--------from--contact_submissions----------update---notified_at--new-Date---toISOString----notified_error--null-----------eq--request_id---request_id--------return-new-Response-JSON-stringify---ok--true-------------headers-------corsHeaders---Content-Type----application-json-----------------catch--e--------return-new-Response-JSON-stringify---ok--false--error--String-e--------------status--500--------headers-------corsHeaders---Content-Type----application-json--------------------.seal.json",
-        "bytes": "<evidence-root>/artifacts/send-lead-notificationimport---serve---from--https---deno-land-std-0-224-0-http-server-ts---import---createClient---from--https---esm-sh--supabase-supabase-js-2----const-corsHeaders--------Access-Control-Allow-Origin-----------Access-Control-Allow-Headers--------authorization--x-client-info--apikey--content-type------Access-Control-Allow-Methods----POST--OPTIONS-------serve-async--req---------if--req-method------OPTIONS---------return-new-Response--ok-----headers--corsHeaders------------try-------const-body---await-req-json---catch------------------const-request_id---body--request_id-------if---request_id----------return-new-Response----------JSON-stringify---ok--false--error---request_id-missing--------------------------status--400------------headers-------corsHeaders---Content-Type----application-json------------------------------------const-SUPABASE_URL---Deno-env-get--SUPABASE_URL--------const-SERVICE_ROLE_KEY---Deno-env-get--SUPABASE_SERVICE_ROLE_KEY--------if---SUPABASE_URL-----SERVICE_ROLE_KEY----------throw-new-Error--Missing-SUPABASE_URL-or-SUPABASE_SERVICE_ROLE_KEY---------------const-supabase---createClient-SUPABASE_URL--SERVICE_ROLE_KEY-----------1--Lire-le-lead-en-base-----const---data--lead--error--leadErr-----await-supabase--------from--contact_submissions----------select-----------------------id--------------created_at--------------form_type--------------context_slug--------------page_url--------------email--------------prenom--------------nom--------------telephone--------------utm_source--------------utm_medium--------------utm_campaign--------------gclid--------------answers--------------notified_at-------------join----------------------eq--request_id---request_id---------maybeSingle---------if--leadErr--throw-new-Error-leadErr-message-------if---lead--throw-new-Error--Lead-not-found-for-request_id------------2--Anti-doublon--d-j--notifi-----stop-----if--lead-notified_at----------return-new-Response-JSON-stringify---ok--true--skipped--true---------------headers-------corsHeaders---Content-Type----application-json--------------------------const-ADMIN_EMAIL---Deno-env-get--ADMIN_EMAIL--------const-RESEND_API_KEY---Deno-env-get--RESEND_API_KEY---------if---ADMIN_EMAIL--throw-new-Error--Missing-ADMIN_EMAIL-secret--------if---RESEND_API_KEY--throw-new-Error--Missing-RESEND_API_KEY-secret---------const-fullName------lead-prenom----------lead-nom---------trim---------const-subject----Nouveau-lead-----lead-form_type-----n-a------lead-context_slug-----n-a-----------const-text------------Date----lead-created_at-----------Email----lead-email-----------Nom----fullName-----n-a------------T-l-phone----lead-telephone-----n-a------------Page----lead-page_url-----n-a------------Form----lead-form_type-----n-a------------Context----lead-context_slug-----n-a------------UTM----lead-utm_source------------lead-utm_medium------------lead-utm_campaign-----------------gclid----lead-gclid-----------------Answers----JSON-stringify-lead-answers------------------request_id----request_id----------join---n------------3--Envoi-email-via-Resend-----const-resendResp---await-fetch--https---api-resend-com-emails-----------method---POST---------headers------------Authorization---Bearer---RESEND_API_KEY-------------Content-Type----application-json------------------body--JSON-stringify--------------IMPORTANT--adapte--from--selon-ton-compte-Resend--domaine-v-rifi--recommand-----------from---MaximusSCPI--onboarding-resend-dev------------to---ADMIN_EMAIL-----------subject----------text-------------------------if---resendResp-ok----------const-errText---await-resendResp-text--------------log-d-erreur-en-base-------await-supabase----------from--contact_submissions------------update---notified_error--errText-------------eq--request_id---request_id----------throw-new-Error--Resend-error----errText-------------------4--Marquer-comme-notifi------await-supabase--------from--contact_submissions----------update---notified_at--new-Date---toISOString----notified_error--null-----------eq--request_id---request_id--------return-new-Response-JSON-stringify---ok--true-------------headers-------corsHeaders---Content-Type----application-json-----------------catch--e--------return-new-Response-JSON-stringify---ok--false--error--String-e--------------status--500--------headers-------corsHeaders---Content-Type----application-json--------------------.multipart.bin"
+        "seal": "<evidence-root>/artifacts/send-lead-notificationimport---serve---from--https---deno-land-std-0-224-0-http-server-ts---import--~910aef50d8c7ed76.seal.json",
+        "bytes": "<evidence-root>/artifacts/send-lead-notificationimport---serve---from--https---deno-land-std-0-224-0-http-server-ts---import--~910aef50d8c7ed76.multipart.bin",
+        "capturedAt": "2026-11-30T07:46:39.688Z",
+        "projectRef": "ygvsddcpohsnaowofuwc"
       },
-      "refusals": [
-        {
-          "code": "ARTIFACT_CAPTURE_MISSING",
-          "detail": "send-lead-notificationimport---serve---from--https---deno-land-std-0-224-0-http-server-ts---import---createClient---from--https---esm-sh--supabase-supabase-js-2----const-corsHeaders--------Access-Control-Allow-Origin-----------Access-Control-Allow-Headers--------authorization--x-client-info--apikey--content-type------Access-Control-Allow-Methods----POST--OPTIONS-------serve-async--req---------if--req-method------OPTIONS---------return-new-Response--ok-----headers--corsHeaders------------try-------const-body---await-req-json---catch------------------const-request_id---body--request_id-------if---request_id----------return-new-Response----------JSON-stringify---ok--false--error---request_id-missing--------------------------status--400------------headers-------corsHeaders---Content-Type----application-json------------------------------------const-SUPABASE_URL---Deno-env-get--SUPABASE_URL--------const-SERVICE_ROLE_KEY---Deno-env-get--SUPABASE_SERVICE_ROLE_KEY--------if---SUPABASE_URL-----SERVICE_ROLE_KEY----------throw-new-Error--Missing-SUPABASE_URL-or-SUPABASE_SERVICE_ROLE_KEY---------------const-supabase---createClient-SUPABASE_URL--SERVICE_ROLE_KEY-----------1--Lire-le-lead-en-base-----const---data--lead--error--leadErr-----await-supabase--------from--contact_submissions----------select-----------------------id--------------created_at--------------form_type--------------context_slug--------------page_url--------------email--------------prenom--------------nom--------------telephone--------------utm_source--------------utm_medium--------------utm_campaign--------------gclid--------------answers--------------notified_at-------------join----------------------eq--request_id---request_id---------maybeSingle---------if--leadErr--throw-new-Error-leadErr-message-------if---lead--throw-new-Error--Lead-not-found-for-request_id------------2--Anti-doublon--d-j--notifi-----stop-----if--lead-notified_at----------return-new-Response-JSON-stringify---ok--true--skipped--true---------------headers-------corsHeaders---Content-Type----application-json--------------------------const-ADMIN_EMAIL---Deno-env-get--ADMIN_EMAIL--------const-RESEND_API_KEY---Deno-env-get--RESEND_API_KEY---------if---ADMIN_EMAIL--throw-new-Error--Missing-ADMIN_EMAIL-secret--------if---RESEND_API_KEY--throw-new-Error--Missing-RESEND_API_KEY-secret---------const-fullName------lead-prenom----------lead-nom---------trim---------const-subject----Nouveau-lead-----lead-form_type-----n-a------lead-context_slug-----n-a-----------const-text------------Date----lead-created_at-----------Email----lead-email-----------Nom----fullName-----n-a------------T-l-phone----lead-telephone-----n-a------------Page----lead-page_url-----n-a------------Form----lead-form_type-----n-a------------Context----lead-context_slug-----n-a------------UTM----lead-utm_source------------lead-utm_medium------------lead-utm_campaign-----------------gclid----lead-gclid-----------------Answers----JSON-stringify-lead-answers------------------request_id----request_id----------join---n------------3--Envoi-email-via-Resend-----const-resendResp---await-fetch--https---api-resend-com-emails-----------method---POST---------headers------------Authorization---Bearer---RESEND_API_KEY-------------Content-Type----application-json------------------body--JSON-stringify--------------IMPORTANT--adapte--from--selon-ton-compte-Resend--domaine-v-rifi--recommand-----------from---MaximusSCPI--onboarding-resend-dev------------to---ADMIN_EMAIL-----------subject----------text-------------------------if---resendResp-ok----------const-errText---await-resendResp-text--------------log-d-erreur-en-base-------await-supabase----------from--contact_submissions------------update---notified_error--errText-------------eq--request_id---request_id----------throw-new-Error--Resend-error----errText-------------------4--Marquer-comme-notifi------await-supabase--------from--contact_submissions----------update---notified_at--new-Date---toISOString----notified_error--null-----------eq--request_id---request_id--------return-new-Response-JSON-stringify---ok--true-------------headers-------corsHeaders---Content-Type----application-json-----------------catch--e--------return-new-Response-JSON-stringify---ok--false--error--String-e--------------status--500--------headers-------corsHeaders---Content-Type----application-json--------------------"
-        }
-      ],
+      "refusals": [],
       "declaredSealConfirmed": false,
       "declaredEzbrConfirmed": false,
       "registry": {
@@ -525,7 +492,7 @@
         "declaredSeal": null,
         "declaredEzbr": null
       },
-      "reconciliation": "UNVERIFIED"
+      "reconciliation": "AGREES"
     }
   ]
 }

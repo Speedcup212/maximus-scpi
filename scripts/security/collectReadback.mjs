@@ -681,12 +681,18 @@ async function captureMain(slug) {
     });
     const dir = resolve(evidenceRoot, 'artifacts');
     mkdirSync(dir, { recursive: true });
-    const artifactPath = resolve(dir, `${slug}.multipart.bin`);
-    const sealPath = resolve(dir, `${slug}.seal.json`);
+    const base = artifactBasename(slug);
+    const artifactPath = resolve(dir, `${base}.multipart.bin`);
+    const sealPath = resolve(dir, `${base}.seal.json`);
     writeFileSync(artifactPath, caps.artifact.bytes, { mode: 0o600 });
     writeFileSync(
       sealPath,
-      `${JSON.stringify({ ...caps.sealed, artifactPath: `${slug}.multipart.bin` }, null, 2)}\n`,
+      `${JSON.stringify({
+        ...caps.sealed,
+        // Le sceau garde le nom COMPLET : c'est l'identité qui fait foi, le nom de fichier
+        // n'étant qu'un rangement. Un slug tronqué ferait croire à une autre fonction.
+        artifactPath: `${base}.multipart.bin`,
+      }, null, 2)}\n`,
       { mode: 0o600 },
     );
     // Seul le sceau sort sur stdout : les octets restent hors dépôt.
@@ -722,6 +728,32 @@ export function captureAdmissibleNames(manifest) {
     .filter((x) => x.blocksRevocation === true)
     .map((x) => x.name);
   return [...new Set([...perimeter, ...revocationsBlocked])].sort();
+}
+
+/**
+ * Nom de fichier admissible pour l'artefact d'une fonction.
+ *
+ * Le slug fournisseur est **normalement** court, mais une entrée du registre porte un nom de
+ * 4 386 caractères (une fonction dont le nom est du code source collé). Le dériver tel quel
+ * dépassait `NAME_MAX` et rendait la capture impossible (`ENAMETOOLONG`) : l'artefact de
+ * cette fonction ne pouvait donc être **ni capturé ni scellé**, donc sa révocation restait
+ * bloquée sans issue technique.
+ *
+ * La règle est explicite plutôt que tronquée au hasard : au-delà de la limite on garde un
+ * préfixe lisible, un marqueur de troncature et un condensé du nom complet. Le fichier est
+ * alors unique, retrouvable et **décrit** par la longueur exacte du slug, qu'aucun humain ne
+ * peut lire. Le sceau, lui, porte toujours le nom complet : c'est l'identité qui fait foi.
+ *
+ * @param {string} slug Nom exact (peut être très long).
+ * @returns {string} Base de fichier, sûre pour le système de fichiers.
+ */
+export const ARTIFACT_BASENAME_MAX = 100;
+
+export function artifactBasename(slug) {
+  const name = String(slug);
+  if (name.length <= ARTIFACT_BASENAME_MAX) return name;
+  const digest = createHash('sha256').update(name, 'utf8').digest('hex').slice(0, 16);
+  return `${name.slice(0, ARTIFACT_BASENAME_MAX)}~${digest}`;
 }
 
 async function main(argv) {

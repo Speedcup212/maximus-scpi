@@ -12,6 +12,8 @@ import {
   captureProviderArtifact,
   assertEvidenceRootOutsideRepo,
   identityFromBodyMetadata,
+  artifactBasename,
+  ARTIFACT_BASENAME_MAX,
 } from './collectReadback.mjs';
 import {
   PRODUCTION_PROJECT_REF,
@@ -687,4 +689,20 @@ test('la forme historique à plat reste normalisable : entrypoint racine et dép
   });
   assert.equal(rb.entrypointPath, `${SLUG}/index.ts`);
   assert.deepEqual(rb.dependencies.map((d) => d.path), ['_shared/serviceKey.ts']);
+});
+
+test('un slug normal garde son nom de fichier : rien ne change pour l\'existant', () => {
+  assert.equal(artifactBasename('client-surveillance'), 'client-surveillance');
+  assert.equal(artifactBasename('a'.repeat(ARTIFACT_BASENAME_MAX)), 'a'.repeat(ARTIFACT_BASENAME_MAX));
+});
+
+test('un slug démesuré reste capturable, sans collision et sans ambiguïté', () => {
+  // Une fonction de production porte un nom de 4 386 caractères (du code source collé). Le
+  // dériver tel quel dépassait NAME_MAX et rendait sa capture impossible : l'artefact ne
+  // pouvait donc être ni capturé ni scellé, et sa révocation restait bloquée sans issue.
+  const long = 'x'.repeat(4386);
+  const base = artifactBasename(long);
+  assert.ok(base.length <= ARTIFACT_BASENAME_MAX + 17, 'le nom doit rester sous NAME_MAX');
+  assert.notEqual(base, artifactBasename(`${'x'.repeat(4385)}y`), 'deux slugs distincts ne doivent pas collisionner');
+  assert.equal(artifactBasename(long), base, 'la règle doit être déterministe');
 });

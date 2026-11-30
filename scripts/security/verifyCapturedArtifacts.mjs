@@ -46,7 +46,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { REPO_ROOT, buildManifest, shortName } from './edgeFunctionDeploymentManifest.mjs';
-import { parseMultipartFunctionBody } from './collectReadback.mjs';
+import { artifactBasename, parseMultipartFunctionBody } from './collectReadback.mjs';
 
 /** Schéma du fichier de vérification versionné. */
 export const VERIFICATION_SCHEMA = 'revocation-blockers-artifact-verification-v1';
@@ -84,8 +84,9 @@ const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 export function verifyCapturedArtifact(slug, options) {
   const { root } = options;
   const artifactDir = resolve(root, 'artifacts');
-  const sealPath = join(artifactDir, `${slug}.seal.json`);
-  const artifactPath = join(artifactDir, `${slug}.multipart.bin`);
+  const base = artifactBasename(slug);
+  const sealPath = join(artifactDir, `${base}.seal.json`);
+  const artifactPath = join(artifactDir, `${base}.multipart.bin`);
   const refusals = [];
 
   const result = {
@@ -106,8 +107,10 @@ export function verifyCapturedArtifact(slug, options) {
      */
     provesRestore: false,
     capture: {
-      seal: `<evidence-root>/artifacts/${slug}.seal.json`,
-      bytes: `<evidence-root>/artifacts/${slug}.multipart.bin`,
+      // Le nom de fichier peut être condensé pour un slug démesuré : on publie la base réelle
+      // plutôt qu'un chemin reconstitué qui n'existerait pas sur le disque.
+      seal: `<evidence-root>/artifacts/${base}.seal.json`,
+      bytes: `<evidence-root>/artifacts/${base}.multipart.bin`,
     },
     refusals,
   };

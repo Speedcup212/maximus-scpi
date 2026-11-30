@@ -48,6 +48,7 @@ import {
   parseMultipartFunctionBody,
   readbackFromProviderReads,
   MAXIMUS_EVIDENCE_ROOT_ENV,
+  artifactBasename,
   captureAdmissibleNames,
 } from './collectReadback.mjs';
 import {
@@ -82,8 +83,9 @@ export const RESTORE_PREPARATION_VERSION = 'rollback-restore-preparation-v1';
  * @returns {{seal: object, bytes: Buffer}}
  */
 export function loadCapturedArtifact(evidenceRoot, slug) {
-  const artifactPath = resolve(evidenceRoot, 'artifacts', `${slug}.multipart.bin`);
-  const sealPath = resolve(evidenceRoot, 'artifacts', `${slug}.seal.json`);
+  const base = artifactBasename(slug);
+  const artifactPath = resolve(evidenceRoot, 'artifacts', `${base}.multipart.bin`);
+  const sealPath = resolve(evidenceRoot, 'artifacts', `${base}.seal.json`);
   if (!existsSync(sealPath)) throw new Error(`CAPTURE_SEAL_MISSING:${slug}`);
   if (!existsSync(artifactPath)) throw new Error(`CAPTURE_BYTES_MISSING:${slug}`);
   const seal = JSON.parse(readFileSync(sealPath, 'utf8'));
