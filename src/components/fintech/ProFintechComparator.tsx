@@ -18,7 +18,7 @@ import { enrichScpiExtendedArray } from '../../utils/enrichScpiExtended';
 import { getLatestScoresBatch } from '../../utils/scpiScoreService';
 import { getFavoriteScpiIds, toggleFavoriteScpi } from '../../utils/proFavorites';
 import { createSlugFromName } from '../../utils/scpiSlugMapper';
-import { computeClientScores } from '../../utils/computeClientScores';
+import { computeClientScores, parseCapitalisationToMeur } from '../../utils/computeClientScores';
 import ComparisonWarning from '../ComparisonWarning';
 import ZScoreBar from '../ZScoreBar';
 import SriRiskProfileBlock from '../shared/SriRiskProfileBlock';
@@ -420,10 +420,10 @@ const ProFintechComparatorContent: React.FC<ProFintechComparatorContentProps> = 
       return v != null && v < 0;
     });
     const hasSmallCap = selectedScpis.some(s => {
-      const cap = (s as any).capitalization;
-      if (!cap) return false;
-      const num = parseFloat(String(cap).replace(/[^0-9.]/g, ''));
-      return !isNaN(num) && num < 100;
+      const cap = s.capitalizationEuros === undefined
+        ? parseCapitalisationToMeur(s.capitalization)
+        : s.capitalizationEuros === null ? null : s.capitalizationEuros / 1_000_000;
+      return cap !== null && Number.isFinite(cap) && cap > 0 && cap < 100;
     });
     const hasLowTofBelow85 = selectedScpis.some(s => (s.tof || 0) < 85 && (s.tof || 0) > 0);
 

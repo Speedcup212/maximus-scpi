@@ -558,7 +558,7 @@ const FintechComparatorContent: React.FC<FintechComparatorContentProps> = ({
               });
             }, 50);
           }}
-          scpi={analysisScpi}
+          scpi={enrichedScpiData.find(item => item.id === analysisScpi.id) ?? analysisScpi}
           score={scoresBySlug[createSlugFromName(analysisScpi.name)] ?? clientScoresBySlug[createSlugFromName(analysisScpi.name)] ?? null}
           scoreDetail={clientScoresById[String(analysisScpi.id)]?.detail ?? null}
           onAdd={() => {
