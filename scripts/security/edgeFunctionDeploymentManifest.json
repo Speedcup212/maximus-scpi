@@ -259,6 +259,7 @@
       "name": "scpi-parallel-backfill-worker",
       "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 8,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": null
     },
@@ -266,6 +267,7 @@
       "name": "scpi-parallel-discover-worker",
       "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 11,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": null
     },
@@ -273,6 +275,7 @@
       "name": "scpi-annual-source-discover",
       "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 9,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": null
     },
@@ -280,6 +283,7 @@
       "name": "scpi-norma-quarterly-ingest",
       "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 11,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": null
     },
@@ -287,6 +291,7 @@
       "name": "maximus-watchdog-oidc",
       "reason": "USES_DB_URL_NOT_SERVICE_ROLE",
       "prodVersion": 7,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -294,6 +299,7 @@
       "name": "scpi-scoring",
       "reason": "NOT_DEPLOYED_NOT_CALLED",
       "prodVersion": null,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -301,6 +307,7 @@
       "name": "maximus-search-agent-oidc",
       "reason": "UNCHANGED_BY_MIGRATION",
       "prodVersion": null,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -308,6 +315,7 @@
       "name": "client-access-admin",
       "reason": "VERIFY_JWT_USER_SESSION",
       "prodVersion": null,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -315,6 +323,7 @@
       "name": "client-surveillance",
       "reason": "PROD_DRIFT_PENDING_DEPLOY",
       "prodVersion": 7,
+      "prodVerifyJwt": false,
       "blocksRevocation": true,
       "recoveredSource": null
     },
@@ -322,6 +331,7 @@
       "name": "clever-endpoint",
       "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
       "prodVersion": 10,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
@@ -332,6 +342,7 @@
       "name": "scpi-annual-external-discover",
       "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
@@ -342,6 +353,7 @@
       "name": "scpi-annual-novaxia-lite",
       "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
@@ -352,6 +364,7 @@
       "name": "scpi-annual-source-validate",
       "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
       "prodVersion": 10,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
@@ -362,6 +375,7 @@
       "name": "scpi-backfill-discover-cron",
       "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
@@ -372,6 +386,7 @@
       "name": "scpi-backfill-extract",
       "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
@@ -382,6 +397,7 @@
       "name": "scpi-historical-backfill",
       "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
@@ -392,6 +408,7 @@
       "name": "scpi-product-page-discover",
       "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
@@ -402,6 +419,7 @@
       "name": "scpi-quarterly-certify",
       "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
@@ -412,6 +430,7 @@
       "name": "scpi-strict-tof-repair",
       "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
       "prodVersion": 8,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
@@ -422,6 +441,7 @@
       "name": "send-lead-notificationimport---serve---from--https---deno-land-std-0-224-0-http-server-ts---import---createClient---from--https---esm-sh--supabase-supabase-js-2----const-corsHeaders--------Access-Control-Allow-Origin-----------Access-Control-Allow-Headers--------authorization--x-client-info--apikey--content-type------Access-Control-Allow-Methods----POST--OPTIONS-------serve-async--req---------if--req-method------OPTIONS---------return-new-Response--ok-----headers--corsHeaders------------try-------const-body---await-req-json---catch------------------const-request_id---body--request_id-------if---request_id----------return-new-Response----------JSON-stringify---ok--false--error---request_id-missing--------------------------status--400------------headers-------corsHeaders---Content-Type----application-json------------------------------------const-SUPABASE_URL---Deno-env-get--SUPABASE_URL--------const-SERVICE_ROLE_KEY---Deno-env-get--SUPABASE_SERVICE_ROLE_KEY--------if---SUPABASE_URL-----SERVICE_ROLE_KEY----------throw-new-Error--Missing-SUPABASE_URL-or-SUPABASE_SERVICE_ROLE_KEY---------------const-supabase---createClient-SUPABASE_URL--SERVICE_ROLE_KEY-----------1--Lire-le-lead-en-base-----const---data--lead--error--leadErr-----await-supabase--------from--contact_submissions----------select-----------------------id--------------created_at--------------form_type--------------context_slug--------------page_url--------------email--------------prenom--------------nom--------------telephone--------------utm_source--------------utm_medium--------------utm_campaign--------------gclid--------------answers--------------notified_at-------------join----------------------eq--request_id---request_id---------maybeSingle---------if--leadErr--throw-new-Error-leadErr-message-------if---lead--throw-new-Error--Lead-not-found-for-request_id------------2--Anti-doublon--d-j--notifi-----stop-----if--lead-notified_at----------return-new-Response-JSON-stringify---ok--true--skipped--true---------------headers-------corsHeaders---Content-Type----application-json--------------------------const-ADMIN_EMAIL---Deno-env-get--ADMIN_EMAIL--------const-RESEND_API_KEY---Deno-env-get--RESEND_API_KEY---------if---ADMIN_EMAIL--throw-new-Error--Missing-ADMIN_EMAIL-secret--------if---RESEND_API_KEY--throw-new-Error--Missing-RESEND_API_KEY-secret---------const-fullName------lead-prenom----------lead-nom---------trim---------const-subject----Nouveau-lead-----lead-form_type-----n-a------lead-context_slug-----n-a-----------const-text------------Date----lead-created_at-----------Email----lead-email-----------Nom----fullName-----n-a------------T-l-phone----lead-telephone-----n-a------------Page----lead-page_url-----n-a------------Form----lead-form_type-----n-a------------Context----lead-context_slug-----n-a------------UTM----lead-utm_source------------lead-utm_medium------------lead-utm_campaign-----------------gclid----lead-gclid-----------------Answers----JSON-stringify-lead-answers------------------request_id----request_id----------join---n------------3--Envoi-email-via-Resend-----const-resendResp---await-fetch--https---api-resend-com-emails-----------method---POST---------headers------------Authorization---Bearer---RESEND_API_KEY-------------Content-Type----application-json------------------body--JSON-stringify--------------IMPORTANT--adapte--from--selon-ton-compte-Resend--domaine-v-rifi--recommand-----------from---MaximusSCPI--onboarding-resend-dev------------to---ADMIN_EMAIL-----------subject----------text-------------------------if---resendResp-ok----------const-errText---await-resendResp-text--------------log-d-erreur-en-base-------await-supabase----------from--contact_submissions------------update---notified_error--errText-------------eq--request_id---request_id----------throw-new-Error--Resend-error----errText-------------------4--Marquer-comme-notifi------await-supabase--------from--contact_submissions----------update---notified_at--new-Date---toISOString----notified_error--null-----------eq--request_id---request_id--------return-new-Response-JSON-stringify---ok--true-------------headers-------corsHeaders---Content-Type----application-json-----------------catch--e--------return-new-Response-JSON-stringify---ok--false--error--String-e--------------status--500--------headers-------corsHeaders---Content-Type----application-json--------------------",
       "reason": "PROD_DRIFT_PENDING_DEPLOY",
       "prodVersion": 9,
+      "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": null
     },
@@ -429,6 +449,7 @@
       "name": "brevo-setup-recovery201",
       "reason": "NO_SERVICE_KEY_READ",
       "prodVersion": 14,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -436,6 +457,7 @@
       "name": "client-access-admin",
       "reason": "NO_SERVICE_KEY_READ",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -443,6 +465,7 @@
       "name": "maximus-netlify-one-shot",
       "reason": "NO_SERVICE_KEY_READ",
       "prodVersion": 10,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -450,6 +473,7 @@
       "name": "scpi-backfill-discover",
       "reason": "NO_SERVICE_KEY_READ",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -457,6 +481,7 @@
       "name": "scpi-historical-trigger",
       "reason": "NO_SERVICE_KEY_READ",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -464,6 +489,7 @@
       "name": "scpi-pdf-inspect",
       "reason": "NO_SERVICE_KEY_READ",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -471,6 +497,7 @@
       "name": "scpi-pdf-text-test",
       "reason": "NO_SERVICE_KEY_READ",
       "prodVersion": 22,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -478,6 +505,7 @@
       "name": "scpi-source-audit",
       "reason": "NO_SERVICE_KEY_READ",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -485,6 +513,7 @@
       "name": "scpi-trajectory-qa",
       "reason": "NO_SERVICE_KEY_READ",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     },
@@ -492,6 +521,7 @@
       "name": "scpi-trajectory-read",
       "reason": "NO_SERVICE_KEY_READ",
       "prodVersion": 6,
+      "prodVerifyJwt": null,
       "blocksRevocation": false,
       "recoveredSource": null
     }

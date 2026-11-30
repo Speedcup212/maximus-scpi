@@ -460,6 +460,10 @@ const OUT_OF_PERIMETER = [
     // trajectoires du portefeuille dès le premier appel authentifié.
     reason: 'PROD_DRIFT_PENDING_DEPLOY',
     prodVersion: 7,
+    // Constaté côté fournisseur (ACTIVE v7, verify_jwt=false) et consigné ici : sans cette
+    // valeur, le diagnostic de drift et le registre ne peuvent pas être confrontés, et une
+    // capture fournisseur qui la contredirait passerait inaperçue.
+    prodVerifyJwt: false,
     keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe) + SUPABASE_ANON_KEY',
     blocksRevocation: true,
   },
@@ -2021,6 +2025,10 @@ export function ledgerSnapshot(manifest) {
       // La version d'une orpheline était absente du registre commité : `--check` ne pouvait
       // donc jamais détecter qu'elle avait divergé de la production (v11 annoncé, v8 réel).
       prodVersion: x.prodVersion,
+      // `verify_jwt` constaté en production, quand il l'a été. Sans lui, un diagnostic de
+      // drift ne peut pas être confronté au registre : une capture divergente passerait
+      // silencieusement. `null` veut dire « non consigné », jamais « false ».
+      prodVerifyJwt: x.prodVerifyJwt ?? null,
       blocksRevocation: x.blocksRevocation,
       // Une source récupérée n'est pas une source encore absente. Enregistrer cette
       // distinction dans le registre commité est ce qui empêche le dossier dérivé de

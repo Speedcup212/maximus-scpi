@@ -36,6 +36,54 @@ flag les ferait repasser à `true` et casserait cron/OIDC/Calendly). Les **2 fon
 
 > `verify_jwt=true` reste exigé pour `client-access-admin` et `client-surveillance`
 > (`withSupabase({ auth: "user" })`) — hors périmètre de cette migration.
+>
+> **Correction du 30/11** : l'exigence porte sur ce que le code **devrait** être, pas sur ce
+> que la production sert. Le contrôle indépendant a constaté `client-surveillance` **ACTIVE
+> v7, `verify_jwt=false`** — et la source du dépôt (`withSupabase({ auth: "user" })`) n'a
+> jamais été déployée. Voir §0.5.
+
+---
+
+### 0.5 Drift `client-surveillance` — diagnostic, et pourquoi aucun patch de dépôt ne le corrige
+
+Constat du contrôle indépendant (30/11) : `client-surveillance` **ACTIVE v7**, `verify_jwt=false`.
+Le registre la classe `PROD_DRIFT_PENDING_DEPLOY`, bloque la révocation, et attribue la
+réconciliation à Cursor.
+
+Le diagnostic est produit par un module, pas par une prose :
+
+```bash
+node scripts/security/clientSurveillanceDrift.mjs [--capture <dossier de captures>]
+```
+
+Il établit trois faits et refuse d'en inventer un quatrième :
+
+1. **La source du dépôt n'a qu'un seul contenu dans toute son histoire** (`fb79ca35` →
+   `53791a1f`, 07/10/2026, contenu identique). C'est le fait décisif : l'hypothèse « la
+   source du dépôt est une version antérieure de ce qui tourne » est **réfutable**, puisqu'il
+   n'existe aucune version antérieure. Modifier ce fichier ne modifierait donc pas la
+   production, et déployer ce fichier installerait un code jamais exercé (il dépend de
+   `npm:@supabase/server@1`, dont `ctx.supabaseAdmin` n'est couvert par aucun test ici).
+2. **Sans capture des octets déployés, aucun patch n'est prouvable.** Le diagnostic refuse
+   alors de rendre une commande de patch et déclare explicitement `wouldBeUseless: true` pour
+   le fichier du dépôt.
+3. **`verify_jwt=false` sur une fonction appelée avec la session utilisateur** est un fait de
+   sécurité distinct du patch clé : il ne se corrige pas en remplaçant une résolution de clé,
+   c'est une décision de déploiement.
+
+Le patch isolé demandé reste **possible**, mais par la seule voie déjà outillée pour un bundle
+divergent — le patch des **octets déployés** (`applyKeyOnlyPatch.mjs`, comme
+`scpi-certified-promote`) :
+
+```bash
+# 1. capturer le bundle déployé (session autorisée, hors dépôt)
+node scripts/security/collectReadback.mjs --capture <dossier> --slug client-surveillance
+# 2. le diagnostic devient produisible et donne la commande exacte
+node scripts/security/clientSurveillanceDrift.mjs --capture <dossier>
+```
+
+Le déploiement du résultat reste **ChatGPT**, en session interactive, après sauvegarde du
+bundle v7. Rien n'est déployé, fusionné ni révoqué par ce diagnostic.
 
 ### 0.1 Fonctions déployées SANS source dans le dépôt — **RÉSOLU côté lecture (27/11)**
 
@@ -404,12 +452,12 @@ et sont classés séparément dans le manifeste :
 | `maximus-watchdog-oidc` | `USES_DB_URL_NOT_SERVICE_ROLE` | ❌ non (audit : pas de clé API) |
 | `scpi-scoring` | `NOT_DEPLOYED_NOT_CALLED` | ❌ non |
 | `maximus-search-agent-oidc` | `UNCHANGED_BY_MIGRATION` | ❌ non |
-| `client-access-admin` | `VERIFY_JWT_USER_SESSION` | ❌ non |
-| `client-surveillance` | `VERIFY_JWT_USER_SESSION` | ❌ non |
+| `client-access-admin` | `NO_SERVICE_KEY_READ` (v6 mesurée) / `VERIFY_JWT_USER_SESSION` | ❌ non |
+| `client-surveillance` | `PROD_DRIFT_PENDING_DEPLOY` | ✅ **oui** (voir §0.5) |
 
 Un test échoue si une fonction figure à la fois dans le périmètre et hors périmètre, ou si
-une fonction `SOURCE_REINTEGRATED_PENDING_DEPLOY` / `SOURCE_ABSENT_FROM_REPO` ne bloque pas
-la révocation.
+une fonction `SOURCE_REINTEGRATED_PENDING_DEPLOY` / `SOURCE_ABSENT_FROM_REPO` /
+`SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION` ne bloque pas la révocation.
 
 #### 2.7.3 Preuve par fonction (les logs agrégés ne suffisent pas)
 
@@ -1108,6 +1156,11 @@ Consommateurs frontend (runtime navigateur) :
 > `client-access-admin` / `client-surveillance` (`verify_jwt=true`, session utilisateur)
 > ne sont pas impactées par le swap anon : elles s'authentifient via le JWT utilisateur,
 > la clé anon n'y joue qu'en `apikey`.
+>
+> **Réserve du 30/11** : cette phrase décrit la source du dépôt. La production sert
+> `client-surveillance` **v7 avec `verify_jwt=false`** (§0.5) ; le swap anon ne l'impacte pas
+> non plus, mais la fonction lit `SUPABASE_SERVICE_ROLE_KEY`, donc **elle bloque la
+> révocation** — contrairement à ce qu'affirmait la version antérieure de ce paragraphe.
 
 ---
 
@@ -1239,7 +1292,7 @@ Matrice minimale à rejouer après chaque étape (Edge Functions, Netlify, GitHu
 | Webhook Calendly | événement de test Calendly (ou replay) | `calendly-webhook` accepte la signature HMAC (pas de 401/403) |
 | Simulateurs | ouvrir simulateur direct / crédit / démembrement | rendu + aucune erreur réseau, cohérence des prix |
 | Comparateur | recherche / filtres / multi-sélection | données identiques aux fiches SEO |
-| Connexion / espace client | `client-access-admin` / `client-surveillance` | session utilisateur OK (verify_jwt=true conservé) |
+| Connexion / espace client | `client-access-admin` / `client-surveillance` | session utilisateur OK ; `verify_jwt=true` conservé côté `client-access-admin`, **`verify_jwt=false` constaté en prod sur `client-surveillance` v7** (§0.5) |
 | Agents / ingestion | run cron `scpi-ingest-*`, `scpi-bulletin-watch`, `scpi-news-watch` | pas de `unauthorized` / `invocation rejected` |
 | Release Netlify | build production `main` | plugin `onSuccessRelease` OK, cohorte 69/69 |
 
