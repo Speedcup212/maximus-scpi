@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readServiceKey } from "../_shared/serviceKey.ts";
 
 const UA='Mozilla/5.0 (compatible; MaximusSCPI-StrictTOFRepair/3.0; +https://maximusscpi.com)';
 const VERSION='3.0';
@@ -66,7 +67,7 @@ function parseTof(period:string,text:string){
 
 Deno.serve(async(req:Request)=>{
   if(req.method!=='POST')return Response.json({error:'POST required'},{status:405});
-  const base=Deno.env.get('SUPABASE_URL')||'',key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
+  const base=Deno.env.get('SUPABASE_URL')||'',key=readServiceKey((k)=>Deno.env.get(k),"scpi_agents");
   if(!base||!key)return Response.json({error:'runtime config missing'},{status:500});
   const db=createClient(base,key,{auth:{persistSession:false,autoRefreshToken:false}});
   const token=req.headers.get('x-cron-token')||'',hash=await sha(token);

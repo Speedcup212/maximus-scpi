@@ -34,7 +34,7 @@ lu comme « migration terminée ». La CI le traite comme un constat, pas comme 
 | Bloqueurs de révocation | **16** |
 | `rollbackReady` | **0/16** |
 | Périmètre | 6 déployée(s) + 7 restante(s) + 1 patch clé-seule + 2 lot coordonné = **16** |
-| Opérations restantes attribuées | **40** (13 Cursor, 27 ChatGPT) |
+| Opérations restantes attribuées | **30** (3 Cursor, 27 ChatGPT) |
 
 Motifs : `REVOCATION_BLOCKERS_PRESENT`, `ROLLBACK_NOT_READY`.
 
@@ -149,15 +149,24 @@ Les trois états sont désormais **distincts et jamais additionnés** :
 | État | Nombre | Ce qu'il reste à faire |
 |---|---|---|
 | Sources absentes du dépôt | 0 | plus rien : les dix sources perdues sont revenues au dépôt (`SOURCE_ABSENT_FROM_REPO` n'apparaît plus qu'à titre historique) |
-| Sources présentes, lecture legacy | 10 | écrire le patch clé nommée (Cursor), puis déployer (ChatGPT) |
-| Sources présentes et patchées | 4 | patch déjà écrit, déploiement ChatGPT restant |
+| Sources présentes, lecture legacy | 0 | plus rien : le patch clé nommée est écrit sur les dix sources |
+| Sources présentes et patchées | 14 | déploiement ChatGPT restant (les dix sources orphelines + les quatre workers réintégrés) |
 
-La provenance de chaque source récupérée n'est pas déclarée mais **recalculée** : le SHA-256
-des octets du dépôt est comparé à la fois au manifeste de récupération
-(`recovered-orphan-provenance-20261129.json`) et au manifeste d'empreintes établi **avant** la
-récupération (`orphanSourceRecoveryExpected.json`), projet, version et `verify_jwt` compris.
+La provenance de chaque source récupérée n'est pas déclarée mais **recalculée**. Deux preuves
+distinctes, jamais interchangeables :
+
+- **source non patchée** — le SHA-256 des octets du dépôt est comparé au manifeste de
+  récupération (`recovered-orphan-provenance-20261129.json`) **et** au manifeste d'empreintes
+  établi **avant** la récupération (`orphanSourceRecoveryExpected.json`) ;
+- **source patchée** — les octets ont changé exprès (l'import ajouté, une ligne de résolution),
+  donc la preuve porte sur l'**inverse exact** du patch : retirer l'import et restaurer la
+  résolution legacy doit rendre, à l'octet près, l'empreinte d'avant récupération. L'empreinte
+  d'origine n'est **jamais** réécrite pour convenir aux octets patchés — ce serait supprimer la
+  preuve au lieu de la faire.
+
+Projet, version et `verify_jwt` sont contrôlés dans les deux cas.
 Une récupération revendiquée dont la provenance ne se vérifie pas fait **refuser** le registre
-(`RECOVERED_SOURCE_*`) ; une source versionnée que le registre n'annonce pas est refusée aussi
+(`RECOVERED_SOURCE_*`, `PATCHED_SOURCE_*`) ; une source versionnée que le registre n'annonce pas est refusée aussi
 (`RECOVERED_SOURCE_NOT_REGISTERED`). Les deux sens de l'erreur sont couverts.
 
 | `clever-endpoint` | v10 | `DIRECT_LEGACY` | **oui** |

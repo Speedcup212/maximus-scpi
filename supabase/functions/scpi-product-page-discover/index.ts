@@ -1,12 +1,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readServiceKey } from "../_shared/serviceKey.ts";
 
 const UA='Mozilla/5.0 (compatible; MaximusSCPI-ProductPage/1.0; +https://maximusscpi.com)';
 async function sha(s:string){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function periodFrom(s:string){const x=s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').toLowerCase();let m=/(?:t|q)\s*([1-4])\s*[-–_]?\s*(20\d{2})/.exec(x)||/([1-4])(?:er|e|eme|ème)?\s*trimestre\s*[-–_]?\s*(20\d{2})/.exec(x);if(m)return `${m[2]}-T${m[1]}`;m=/(20\d{2})\s*[-–_]?\s*(?:t|q)\s*([1-4])/.exec(x);if(m)return `${m[1]}-T${m[2]}`;return null}
 Deno.serve(async(req:Request)=>{
  if(req.method!=='POST')return Response.json({error:'POST required'},{status:405});
- const base=Deno.env.get('SUPABASE_URL')||'',key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
+ const base=Deno.env.get('SUPABASE_URL')||'',key=readServiceKey((k)=>Deno.env.get(k),"scpi_agents");
  if(!base||!key)return Response.json({error:'runtime config missing'},{status:500});
  const db=createClient(base,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const token=req.headers.get('x-cron-token')||''; const hash=await sha(token);

@@ -34,6 +34,21 @@ const LEGACY_RESOLUTION = /^(\s*(?:const|let|var)\s+)([A-Za-z_$][\w$]*)\s*=\s*De
  */
 const INLINE_LEGACY_RESOLUTION = /([A-Za-z_$][\w$]*)\s*=\s*Deno\.env\.get\(\s*["']SUPABASE_SERVICE_ROLE_KEY["']\s*\)\s*(\|\||\?\?)\s*["']{2}/;
 
+/**
+ * Forme « env seule », lue sur le corps déployé de `clever-endpoint` :
+ * `const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");`
+ *
+ * Aucun repli `|| ""` n'y figure, et c'est justement l'appelant qui décide : la ligne
+ * suivante teste `if (!SUPABASE_URL || !SERVICE_ROLE_KEY) throw …`. Écrire `|| ""` ici
+ * aurait changé le contrat de la variable (une chaîne vide est falsy, donc le comportement
+ * reste identique — mais la substitution doit rester **la même ligne, à un seul membre
+ * près**, pas « à peu près équivalente »).
+ *
+ * `readServiceKey` rend déjà `''` quand aucune clé n'est configurée : le `throw` de
+ * l'appelant conserve donc exactement sa sémantique fail-closed, sans repli silencieux.
+ */
+const ENV_ONLY_LEGACY_RESOLUTION = /^(\s*(?:const|let|var)\s+)([A-Za-z_$][\w$]*)\s*=\s*Deno\.env\.get\(\s*["']SUPABASE_SERVICE_ROLE_KEY["']\s*\)\s*;?\s*$/;
+
 export class PatchError extends Error {
   constructor(code, detail) {
     super(`${code}: ${detail}`);
@@ -64,6 +79,16 @@ export function findLegacyResolution(line) {
           INLINE_LEGACY_RESOLUTION,
           `${inline[1]}=readServiceKey((k)=>Deno.env.get(k),"${name}")`,
         );
+      },
+    };
+  }
+  const envOnly = line.match(ENV_ONLY_LEGACY_RESOLUTION);
+  if (envOnly) {
+    return {
+      kind: 'env_only',
+      varName: envOnly[2],
+      replace(lineText, name) {
+        return `${envOnly[1]}${envOnly[2]} = readServiceKey((k) => Deno.env.get(k), "${name}");`;
       },
     };
   }

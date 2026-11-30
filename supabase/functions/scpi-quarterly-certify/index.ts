@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readServiceKey } from "../_shared/serviceKey.ts";
 
 const UA='Mozilla/5.0 (compatible; MaximusSCPI-QuarterlyCertify/1.0; +https://maximusscpi.com)';
 async function sha(s:string){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
@@ -8,7 +9,7 @@ function expectedPeriodText(period:string,text:string){const m=/^(20\d{2})-T([1-
 function parseTof(period:string,text:string){const m=/^(20\d{2})-T([1-4])$/.exec(period);if(!m)return null;const y=m[1],q=m[2],yy=y.slice(2);const t=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘]/g,"'").replace(/\s+/g,' ');const patterns=[new RegExp(`TOF\\s*${q}T${yy}\\s*[:=-]?\\s*(\\d{2,3}(?:[.,]\\d+)?)\\s*%`,'i'),new RegExp(`(?:taux\\s+d[' ]occupation\\s+financier)(?:\\s+moyen)?[^%]{0,160}?(?:${q}(?:er|e|eme)?\\s+trimestre|${q}T${yy})[^%]{0,120}?(\\d{2,3}(?:[.,]\\d+)?)\\s*%`,'i'),new RegExp(`(?:${q}(?:er|e|eme)?\\s+trimestre[^%]{0,120}?taux\\s+d[' ]occupation\\s+financier)[^%]{0,120}?(\\d{2,3}(?:[.,]\\d+)?)\\s*%`,'i')];for(const r of patterns){const z=r.exec(t);if(z?.[1]){const v=num(z[1]);if(v>=50&&v<=100)return v}}return null}
 Deno.serve(async(req:Request)=>{
  if(req.method!=='POST')return Response.json({error:'POST required'},{status:405});
- const base=Deno.env.get('SUPABASE_URL')||'',key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';if(!base||!key)return Response.json({error:'runtime config missing'},{status:500});
+ const base=Deno.env.get('SUPABASE_URL')||'',key=readServiceKey((k)=>Deno.env.get(k),"scpi_agents");if(!base||!key)return Response.json({error:'runtime config missing'},{status:500});
  const db=createClient(base,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const token=req.headers.get('x-cron-token')||'',hash=await sha(token);const {data:cfg}=await db.from('scpi_bulletin_runtime_config').select('value').eq('key','cron_token_sha256').maybeSingle();if(!token||!cfg||cfg.value!==hash)return Response.json({error:'unauthorized'},{status:401});
  let body:any={};try{body=await req.json()}catch{};const slug=String(body.slug||'');if(!slug)return Response.json({error:'slug required'},{status:400});

@@ -72,10 +72,18 @@ test('le décompte publié dans le ticket est reproductible et explicite', () =>
 test('les quatre workers réintégrés restent hors périmètre et bloquent la révocation jusqu au déploiement', () => {
   const m = manifest();
   const pending = m.outOfPerimeter.filter((x) => x.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY');
-  assert.equal(pending.length, 4);
+  // Quatre workers réintégrés dès la préparation, plus les dix sources orphelines dont le
+  // patch clé est désormais écrit : quatorze sources prêtes, aucune encore déployée.
+  assert.equal(pending.length, 14);
   for (const o of pending) {
     assert.equal(o.blocksRevocation, true, `${o.name} doit bloquer la révocation`);
     assert.equal(m.functions.some((f) => f.name === o.name), false);
+  }
+  // Le seul contrôle de rollback conservé : une source orpheline réintégrée sans patch clé
+  // n'existe plus (toutes sont patchées), donc le sceau d'artefact ne s'applique plus.
+  const unpatched = pending.filter((o) => !o.recoveredSource);
+  assert.equal(unpatched.length, 4, 'les quatre workers historiques restent hors périmètre');
+  for (const o of unpatched) {
     assert.match(o.rollbackArtifactSha256, /^[0-9a-f]{64}$/, `${o.name} : sceau rollback absent`);
   }
   const watchdog = m.outOfPerimeter.find((x) => x.name === 'maximus-watchdog-oidc');
@@ -85,7 +93,7 @@ test('les quatre workers réintégrés restent hors périmètre et bloquent la r
   // mesurés sur les octets déployés, dont ceux qui étaient absents du registre.
   assert.ok(
     m.counts.revocationBlockers > pending.length,
-    `le compteur (${m.counts.revocationBlockers}) ne peut pas se limiter aux ${pending.length} workers réintégrés`,
+    `le compteur (${m.counts.revocationBlockers}) ne peut pas se limiter aux ${pending.length} sources réintégrées`,
   );
   assert.equal(m.revocationAllowed, false);
 });
@@ -777,7 +785,8 @@ test('la version réelle de chaque orpheline est enregistrée dans le registre c
   const committed = JSON.parse(readFileSync(LEDGER_PATH, 'utf8'));
   const tracked = committed.outOfPerimeter.filter((x) =>
     x.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY' || x.reason === 'USES_DB_URL_NOT_SERVICE_ROLE');
-  assert.equal(tracked.length, 5);
+  // Quatre workers réintégrés + les dix sources dont le patch clé est écrit + le watchdog.
+  assert.equal(tracked.length, 15);
   for (const o of tracked) {
     assert.equal(
       Number.isInteger(o.prodVersion),
@@ -787,6 +796,17 @@ test('la version réelle de chaque orpheline est enregistrée dans le registre c
   }
   const backfill = tracked.find((o) => o.name === 'scpi-parallel-backfill-worker');
   assert.equal(backfill.prodVersion, 8, 'la production sert v8, pas v11');
+  // Les dix sources récupérées portent leur version de production constatée à la récupération.
+  for (const name of [
+    'clever-endpoint', 'scpi-annual-external-discover', 'scpi-annual-novaxia-lite',
+    'scpi-annual-source-validate', 'scpi-backfill-discover-cron', 'scpi-backfill-extract',
+    'scpi-historical-backfill', 'scpi-product-page-discover', 'scpi-quarterly-certify',
+    'scpi-strict-tof-repair',
+  ]) {
+    const row = tracked.find((o) => o.name === name);
+    assert.ok(row, `${name} absent du registre commité`);
+    assert.equal(Number.isInteger(row.prodVersion), true, `${name} : version absente`);
+  }
 });
 
 test('une version d orpheline qui dérive fait échouer la comparaison du registre', () => {
@@ -1389,17 +1409,23 @@ test('le calcul d empreintes est stable et indépendant de l ordre du registre',
 // dérivé propageait donc un état obsolète. Ces tests mordent sur les deux sens de l'erreur.
 // ---------------------------------------------------------------------------
 
-test('les dix sources récupérées ne sont plus déclarées absentes du dépôt', () => {
+test('les sources récupérées sont toutes réintégrées, aucune ne reste en lecture legacy', () => {
   const m = manifest();
   const absent = m.outOfPerimeter.filter((x) => x.reason === 'SOURCE_ABSENT_FROM_REPO');
   assert.equal(absent.length, 0, `aucune source ne doit rester « absente » : ${absent.map((x) => x.name).join(', ')}`);
 
-  const present = m.outOfPerimeter.filter((x) => x.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION');
+  const legacy = m.outOfPerimeter.filter((x) => x.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION');
+  assert.equal(legacy.length, 0, `aucune source récupérée ne doit rester en lecture directe : ${legacy.map((x) => x.name).join(', ')}`);
+
+  const present = m.outOfPerimeter.filter((x) => x.recoveredSource);
   assert.equal(present.length, 10);
   for (const x of present) {
-    assert.equal(x.blocksRevocation, true, `${x.name} : une source récupérée qui lit encore la clé legacy bloque`);
+    assert.equal(x.blocksRevocation, true, `${x.name} : une source réintégrée non déployée bloque`);
+    assert.equal(x.reason, 'SOURCE_REINTEGRATED_PENDING_DEPLOY', x.name);
     assert.ok(existsSync(join(FUNCTIONS_DIR, x.name, 'index.ts')), `${x.name} : la source doit exister`);
     assert.ok(x.recoveredSource, `${x.name} : la récupération doit être déclarée`);
+    assert.equal(x.recoveredSource.keyReadInSource, 'NAMES_KEY_VIA_SHARED', x.name);
+    assert.match(x.recoveredSource.patched.patchedSha256, /^[0-9a-f]{64}$/, x.name);
   }
 });
 
@@ -1420,20 +1446,43 @@ test('la provenance de chaque source récupérée est recalculée, pas recopiée
   assert.equal(recovered.length, 10);
   for (const x of recovered) {
     assert.equal(x.recoveredSource.provenance, 'recovered-orphan-provenance-20261129.json', x.name);
-    assert.equal(x.recoveredSource.keyReadInSource, 'DIRECT_LEGACY', x.name);
+    // Le patch a changé la lecture : la source réintégrée résout désormais la clé nommée.
+    assert.equal(x.recoveredSource.keyReadInSource, 'NAMES_KEY_VIA_SHARED', x.name);
+    // Et l'empreinte d'origine reste celle établie **avant** la récupération : elle n'est
+    // jamais réécrite pour convenir aux octets patchés.
+    const rec = readRecoveredProvenance().entries.get(x.name);
+    assert.equal(x.recoveredSource.patched.originalSha256, rec.expectedSha256, x.name);
+    assert.equal(x.recoveredSource.patched.originalBytes, rec.declaredBytes, x.name);
   }
 });
 
 test('une provenance falsifiée est refusée : le registre ne croit pas sa propre déclaration', () => {
   // Le fichier du disque est intact ; on falsifie la provenance lue (ce que ferait un commit
   // qui « réconcilie » en changeant le manifeste sans changer les octets).
+  // La source est désormais patchée : les octets du dépôt ne sont plus ceux du corps déployé,
+  // donc la falsification porte sur l'empreinte **déclarée**, que les deux manifestes doivent
+  // partager. C'est ce désaccord que le registre refuse.
   const tampered = readRecoveredProvenance();
   const target = 'scpi-quarterly-certify';
   const entry = tampered.entries.get(target);
-  entry.measuredSha256 = 'f'.repeat(64);
+  entry.declaredSha256 = 'f'.repeat(64);
   const m = buildManifest();
   const codes = validateManifest(m, tampered).map((v) => v.code);
+  assert.ok(codes.includes('RECOVERED_SOURCE_DECLARATION_DISAGREES_WITH_EXPECTED'), codes.join(','));
+});
+
+test('une source non patchée dont les octets ont bougé est refusée', () => {
+  // La branche directe reste armée : sur une source non patchée, un octet différent de
+  // l'empreinte attendue est un refus, pas une tolérance.
+  const tampered = readRecoveredProvenance();
+  const row = tampered.entries.get('scpi-quarterly-certify');
+  row.measuredSha256 = 'f'.repeat(64);
+  const m = buildManifest();
+  const entry = m.outOfPerimeter.find((x) => x.name === 'scpi-quarterly-certify');
+  delete entry.recoveredSource.patched;
+  const codes = validateManifest(m, tampered).map((v) => v.code);
   assert.ok(codes.includes('RECOVERED_SOURCE_FILE_SHA_MISMATCH'), codes.join(','));
+  assert.ok(codes.includes('RECOVERED_SOURCE_UNEXPECTED_SHA'), codes.join(','));
 });
 
 test('une provenance d un autre projet est refusée', () => {
@@ -1464,7 +1513,7 @@ test('une récupération non revendiquée alors que la source est versionnée es
   // exactement l'état obsolète d'origine.
   const m = buildManifest();
   for (const x of m.outOfPerimeter) {
-    if (x.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION') {
+    if (x.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY' && x.recoveredSource) {
       delete x.recoveredSource;
       x.reason = 'SOURCE_ABSENT_FROM_REPO';
     }
@@ -1474,19 +1523,68 @@ test('une récupération non revendiquée alors que la source est versionnée es
 });
 
 test('un motif « source présente » sans mesure de lecture legacy est refusé', () => {
+  // La branche non patchée n'a plus d'entrée réelle : on construit l'état fautif à la main,
+  // car la règle doit rester vraie pour toute source qui reviendrait en lecture directe.
   const m = buildManifest();
-  const row = m.outOfPerimeter.find((x) => x.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION');
-  row.recoveredSource = { ...row.recoveredSource, keyReadInSource: 'SUPPOSED_MIGRATED' };
+  const row = m.outOfPerimeter.find((x) => x.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY'
+    && x.recoveredSource);
+  row.reason = 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION';
+  delete row.recoveredSource.patched;
+  row.recoveredSource.keyReadInSource = 'SUPPOSED_MIGRATED';
   const codes = validateManifest(m).map((v) => v.code);
   assert.ok(codes.includes('RECOVERED_SOURCE_LEGACY_READ_NOT_MEASURED'), codes.join(','));
 });
 
+test('une source déclarée patchée alors que son état est encore legacy est refusée', () => {
+  const m = buildManifest();
+  const row = m.outOfPerimeter.find((x) => x.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY'
+    && x.recoveredSource);
+  row.reason = 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION';
+  row.recoveredSource.keyReadInSource = 'DIRECT_LEGACY'; // patched reste déclaré : contradiction
+  const codes = validateManifest(m).map((v) => v.code);
+  assert.ok(codes.includes('RECOVERED_SOURCE_PATCH_CLAIMED_BUT_LEGACY_STATE'), codes.join(','));
+});
+
+test('une source réintégrée sans preuve de patch est refusée', () => {
+  const m = buildManifest();
+  const row = m.outOfPerimeter.find((x) => x.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY'
+    && x.recoveredSource);
+  delete row.recoveredSource.patched;
+  const codes = validateManifest(m).map((v) => v.code);
+  assert.ok(codes.includes('RECOVERED_SOURCE_PATCHED_PROVENANCE_MISSING'), codes.join(','));
+});
+
+test('un patch revendiqué sans inverse exact est refusé', () => {
+  // Une empreinte d'origine inventée : l'inverse du patch ne peut pas la reproduire.
+  const m = buildManifest();
+  const row = m.outOfPerimeter.find((x) => x.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY'
+    && x.recoveredSource);
+  row.recoveredSource.patched.originalSha256 = 'a'.repeat(64);
+  row.recoveredSource.patched.originalBytes = 1;
+  const codes = validateManifest(m).map((v) => v.code);
+  assert.ok(codes.includes('PATCHED_SOURCE_ORIGINAL_SHA_MISMATCH'), codes.join(','));
+  assert.ok(codes.includes('PATCHED_SOURCE_ORIGINAL_BYTES_MISMATCH'), codes.join(','));
+});
+
 test('un registre réconcilié ne peut pas rendre la source « présente » non bloquante', () => {
   const m = buildManifest();
-  const row = m.outOfPerimeter.find((x) => x.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION');
+  const row = m.outOfPerimeter.find((x) => x.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY'
+    && x.recoveredSource);
+  row.reason = 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION';
+  delete row.recoveredSource.patched;
+  row.recoveredSource.keyReadInSource = 'DIRECT_LEGACY';
   row.blocksRevocation = false;
   const codes = validateManifest(m).map((v) => v.code);
   assert.ok(codes.includes('PRESENT_LEGACY_READ_WITHOUT_REVOCATION_BLOCK'), codes.join(','));
+});
+
+test('une source réintégrée non déployée ne peut pas cesser de bloquer la révocation', () => {
+  const m = buildManifest();
+  const row = m.outOfPerimeter.find((x) => x.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY'
+    && x.recoveredSource);
+  row.blocksRevocation = false;
+  const codes = validateManifest(m).map((v) => v.code);
+  assert.ok(codes.includes('REINTEGRATED_PENDING_WITHOUT_REVOCATION_BLOCK'), codes.join(','));
 });
 
 test('le registre commité enregistre l état de source de chaque orpheline', () => {
@@ -1494,8 +1592,12 @@ test('le registre commité enregistre l état de source de chaque orpheline', ()
   const recovered = snapshot.outOfPerimeter.filter((x) => x.recoveredSource);
   assert.equal(recovered.length, 10, 'le snapshot doit porter les dix récupérations');
   for (const x of recovered) {
-    assert.equal(x.recoveredSource.keyReadInSource, 'DIRECT_LEGACY', x.name);
+    assert.equal(x.recoveredSource.keyReadInSource, 'NAMES_KEY_VIA_SHARED', x.name);
+    // L'empreinte patchée est enregistrée : sans elle, `--check` ne verrait pas une source
+    // réintégrée modifiée hors patch clé.
+    assert.match(x.recoveredSource.patchedSha256, /^[0-9a-f]{64}$/, x.name);
   }
   // Et le motif, lui, a bien changé dans le registre commité.
   assert.equal(snapshot.outOfPerimeter.filter((x) => x.reason === 'SOURCE_ABSENT_FROM_REPO').length, 0);
+  assert.equal(snapshot.outOfPerimeter.filter((x) => x.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION').length, 0);
 });

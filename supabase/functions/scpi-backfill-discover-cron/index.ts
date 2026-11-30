@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { readServiceKey } from "../_shared/serviceKey.ts";
 const UA='Mozilla/5.0 (compatible; MaximusSCPI-BackfillCron/1.0; +https://maximusscpi.com)';
 const flat=(s:string)=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
 const sha=async(s:string)=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
@@ -6,7 +7,7 @@ function periodFrom(s:string){const x=flat(s).toLowerCase();let m=/(?:t|q)\s*([1
 async function rest(base:string,key:string,path:string,init:RequestInit={}){const h=new Headers(init.headers||{});h.set('apikey',key);h.set('Authorization',`Bearer ${key}`);if(init.body)h.set('Content-Type','application/json');const r=await fetch(`${base}/rest/v1/${path}`,{...init,headers:h});const t=await r.text();if(!r.ok)throw new Error(`${r.status} ${path}: ${t.slice(0,240)}`);return t?JSON.parse(t):null;}
 Deno.serve(async(req:Request)=>{
  if(req.method!=='POST')return Response.json({error:'POST required'},{status:405});
- const base=Deno.env.get('SUPABASE_URL')||'',key=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';if(!base||!key)return Response.json({error:'runtime config missing'},{status:500});
+ const base=Deno.env.get('SUPABASE_URL')||'',key=readServiceKey((k)=>Deno.env.get(k),"scpi_agents");if(!base||!key)return Response.json({error:'runtime config missing'},{status:500});
  let body:any={};try{body=await req.json()}catch{};const token=String(body.token||'');
  const cfg=await rest(base,key,'scpi_bulletin_runtime_config?key=eq.trajectory_discover_token_sha256&select=value');if(!token||!cfg?.[0]?.value||await sha(token)!==cfg[0].value)return Response.json({error:'unauthorized'},{status:401});
  const connectors=await rest(base,key,'scpi_source_connectors?enabled=eq.true&select=scpi_slug,discovery_url,allowed_hosts&order=scpi_slug.asc');const summary:any[]=[];

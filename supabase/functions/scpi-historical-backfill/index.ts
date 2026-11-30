@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { readServiceKey } from "../_shared/serviceKey.ts";
 
 const UA = "Mozilla/5.0 (compatible; MaximusSCPI-HistoricalBot/1.0; +https://maximusscpi.com)";
 const PARSER_VERSION = "historical-pilot-2026-09-30-v1";
@@ -255,7 +256,7 @@ async function rest(base: string, key: string, path: string, init: RequestInit =
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "POST required" }, { status: 405 });
   const base = Deno.env.get("SUPABASE_URL") || "";
-  let key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  let key = readServiceKey((k) => Deno.env.get(k), "scpi_agents");
   if (!base || !key) return Response.json({ error: "admin credentials unavailable" }, { status: 500 });
 
   let body: any = {}; try { body = await req.json(); } catch {}

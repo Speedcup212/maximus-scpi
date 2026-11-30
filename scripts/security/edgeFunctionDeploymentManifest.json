@@ -10,8 +10,8 @@
     "revocationBlockers": 16,
     "outOfPerimeterBySourceState": {
       "absent": 0,
-      "presentLegacy": 10,
-      "reintegrated": 4
+      "presentLegacy": 0,
+      "reintegrated": 14
     },
     "recoveredButUnproven": 0,
     "preDeployReady": 0,
@@ -329,112 +329,122 @@
     },
     {
       "name": "clever-endpoint",
-      "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
+      "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 10,
       "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
-        "keyReadInSource": "DIRECT_LEGACY"
+        "keyReadInSource": "NAMES_KEY_VIA_SHARED",
+        "patchedSha256": "961ade9e3098cd216550c81c5295532214879d409463cc87b92e6d4c99dfd989"
       }
     },
     {
       "name": "scpi-annual-external-discover",
-      "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
+      "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 6,
       "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
-        "keyReadInSource": "DIRECT_LEGACY"
+        "keyReadInSource": "NAMES_KEY_VIA_SHARED",
+        "patchedSha256": "73cd90ca55bef0d8a5fbc10352b1a79c303bd5e47f7a684c79756da7c5df7bf2"
       }
     },
     {
       "name": "scpi-annual-novaxia-lite",
-      "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
+      "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 6,
       "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
-        "keyReadInSource": "DIRECT_LEGACY"
+        "keyReadInSource": "NAMES_KEY_VIA_SHARED",
+        "patchedSha256": "89dc1111d758870ff6f06d145d62432dd5624ad0317643442236e129915d66fb"
       }
     },
     {
       "name": "scpi-annual-source-validate",
-      "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
+      "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 10,
       "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
-        "keyReadInSource": "DIRECT_LEGACY"
+        "keyReadInSource": "NAMES_KEY_VIA_SHARED",
+        "patchedSha256": "607abc5732068c180d423961f751f34d1c0e108d4b34b175db30a4b03f454d12"
       }
     },
     {
       "name": "scpi-backfill-discover-cron",
-      "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
+      "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 6,
       "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
-        "keyReadInSource": "DIRECT_LEGACY"
+        "keyReadInSource": "NAMES_KEY_VIA_SHARED",
+        "patchedSha256": "3d2295d9c860d19c2931ed86a378693712e74eaa1f1d0a7d72725b57fd195d77"
       }
     },
     {
       "name": "scpi-backfill-extract",
-      "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
+      "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 6,
       "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
-        "keyReadInSource": "DIRECT_LEGACY"
+        "keyReadInSource": "NAMES_KEY_VIA_SHARED",
+        "patchedSha256": "12cf4430cb4a95217ce3c6c10f1cbb4ec3bce71418b82db9e4c839c74981b0a3"
       }
     },
     {
       "name": "scpi-historical-backfill",
-      "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
+      "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 6,
       "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
-        "keyReadInSource": "DIRECT_LEGACY"
+        "keyReadInSource": "NAMES_KEY_VIA_SHARED",
+        "patchedSha256": "1a7cb00718de53229cc1dfe8948eaced996eb2cde189a22c225765098e2ef5d8"
       }
     },
     {
       "name": "scpi-product-page-discover",
-      "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
+      "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 6,
       "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
-        "keyReadInSource": "DIRECT_LEGACY"
+        "keyReadInSource": "NAMES_KEY_VIA_SHARED",
+        "patchedSha256": "eff98f49455c1bbd9ccc8bbc6cbe26708400aba7691b7fd5c6daeb6da9b2ec63"
       }
     },
     {
       "name": "scpi-quarterly-certify",
-      "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
+      "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 6,
       "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
-        "keyReadInSource": "DIRECT_LEGACY"
+        "keyReadInSource": "NAMES_KEY_VIA_SHARED",
+        "patchedSha256": "28cd90dfc982d97aa56245e9c2f6d0b2b14b143e8c51e3d3b5ecf18b72119520"
       }
     },
     {
       "name": "scpi-strict-tof-repair",
-      "reason": "SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION",
+      "reason": "SOURCE_REINTEGRATED_PENDING_DEPLOY",
       "prodVersion": 8,
       "prodVerifyJwt": null,
       "blocksRevocation": true,
       "recoveredSource": {
         "provenance": "recovered-orphan-provenance-20261129.json",
-        "keyReadInSource": "DIRECT_LEGACY"
+        "keyReadInSource": "NAMES_KEY_VIA_SHARED",
+        "patchedSha256": "5c6ee3c7fd8dbb474292d61bee4044d8aecacc62e4f448ec60623a363f153789"
       }
     },
     {

@@ -34,6 +34,7 @@ import {
   diffRegistryAgainstEvidence,
   verdictBlocksRevocation,
 } from './legacyKeyConsumerEvidence.mjs';
+import { verifyPatchedSourceProvenance } from './recoveredSourcePatchProvenance.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = resolve(HERE, '..', '..');
@@ -490,82 +491,192 @@ const OUT_OF_PERIMETER = [
    */
   {
     name: 'clever-endpoint',
-    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
-    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
+    reason: 'SOURCE_REINTEGRATED_PENDING_DEPLOY',
+    recoveredSource: {
+      provenance: 'recovered-orphan-provenance-20261129.json',
+      keyReadInSource: 'NAMES_KEY_VIA_SHARED',
+      patched: {
+        keyName: 'scpi_agents',
+        keyForm: 'env_only',
+        originalSha256: '1c3620b6667e999a70c72b0c988ea7781c684cd083b8484359bcca573c60399d',
+        originalBytes: 4376,
+        patchedSha256: '961ade9e3098cd216550c81c5295532214879d409463cc87b92e6d4c99dfd989',
+        patchedBytes: 4447,
+      },
+    },
     prodVersion: 10,
-    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    keyConsumer: 'readServiceKey (repo) ; prod encore en lecture directe legacy',
     blocksRevocation: true,
   },
   {
     name: 'scpi-annual-external-discover',
-    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
-    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
+    reason: 'SOURCE_REINTEGRATED_PENDING_DEPLOY',
+    recoveredSource: {
+      provenance: 'recovered-orphan-provenance-20261129.json',
+      keyReadInSource: 'NAMES_KEY_VIA_SHARED',
+      patched: {
+        keyName: 'scpi_agents',
+        keyForm: 'inline',
+        originalSha256: '0524588541db35313b004da5f1d39865cbddf006d57ab76eba6681392ec1167d',
+        originalBytes: 5954,
+        patchedSha256: '73cd90ca55bef0d8a5fbc10352b1a79c303bd5e47f7a684c79756da7c5df7bf2',
+        patchedBytes: 6018,
+      },
+    },
     prodVersion: 6,
-    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    keyConsumer: 'readServiceKey (repo) ; prod encore en lecture directe legacy',
     blocksRevocation: true,
   },
   {
     name: 'scpi-annual-novaxia-lite',
-    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
-    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
+    reason: 'SOURCE_REINTEGRATED_PENDING_DEPLOY',
+    recoveredSource: {
+      provenance: 'recovered-orphan-provenance-20261129.json',
+      keyReadInSource: 'NAMES_KEY_VIA_SHARED',
+      patched: {
+        keyName: 'scpi_agents',
+        keyForm: 'inline',
+        originalSha256: '891acb4025bd87eb7a4e933e4e9bb1dc604fd1544ffe00695b685e0911a4d923',
+        originalBytes: 4582,
+        patchedSha256: '89dc1111d758870ff6f06d145d62432dd5624ad0317643442236e129915d66fb',
+        patchedBytes: 4646,
+      },
+    },
     prodVersion: 6,
-    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    keyConsumer: 'readServiceKey (repo) ; prod encore en lecture directe legacy',
     blocksRevocation: true,
   },
   {
     name: 'scpi-annual-source-validate',
-    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
-    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
+    reason: 'SOURCE_REINTEGRATED_PENDING_DEPLOY',
+    recoveredSource: {
+      provenance: 'recovered-orphan-provenance-20261129.json',
+      keyReadInSource: 'NAMES_KEY_VIA_SHARED',
+      patched: {
+        keyName: 'scpi_agents',
+        keyForm: 'inline',
+        originalSha256: 'cb9cc7fa890ba749a1e18e290f27177105df0c0540fbdee544e59b662a322306',
+        originalBytes: 5448,
+        patchedSha256: '607abc5732068c180d423961f751f34d1c0e108d4b34b175db30a4b03f454d12',
+        patchedBytes: 5512,
+      },
+    },
     prodVersion: 10,
-    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    keyConsumer: 'readServiceKey (repo) ; prod encore en lecture directe legacy',
     blocksRevocation: true,
   },
   {
     name: 'scpi-backfill-discover-cron',
-    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
-    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
+    reason: 'SOURCE_REINTEGRATED_PENDING_DEPLOY',
+    recoveredSource: {
+      provenance: 'recovered-orphan-provenance-20261129.json',
+      keyReadInSource: 'NAMES_KEY_VIA_SHARED',
+      patched: {
+        keyName: 'scpi_agents',
+        keyForm: 'inline',
+        originalSha256: 'aad165db75dfc8f49939a40a0a53c704053c67eaea1e55e23c8cd2fc884082fd',
+        originalBytes: 3540,
+        patchedSha256: '3d2295d9c860d19c2931ed86a378693712e74eaa1f1d0a7d72725b57fd195d77',
+        patchedBytes: 3604,
+      },
+    },
     prodVersion: 6,
-    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    keyConsumer: 'readServiceKey (repo) ; prod encore en lecture directe legacy',
     blocksRevocation: true,
   },
   {
     name: 'scpi-backfill-extract',
-    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
-    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
+    reason: 'SOURCE_REINTEGRATED_PENDING_DEPLOY',
+    recoveredSource: {
+      provenance: 'recovered-orphan-provenance-20261129.json',
+      keyReadInSource: 'NAMES_KEY_VIA_SHARED',
+      patched: {
+        keyName: 'scpi_agents',
+        keyForm: 'inline',
+        originalSha256: '30ea3689fb0e103c0888c600e7366524b34cc7210f64424c8f53a9dfa79e7a75',
+        originalBytes: 10682,
+        patchedSha256: '12cf4430cb4a95217ce3c6c10f1cbb4ec3bce71418b82db9e4c839c74981b0a3',
+        patchedBytes: 10746,
+      },
+    },
     prodVersion: 6,
-    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    keyConsumer: 'readServiceKey (repo) ; prod encore en lecture directe legacy',
     blocksRevocation: true,
   },
   {
     name: 'scpi-historical-backfill',
-    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
-    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
+    reason: 'SOURCE_REINTEGRATED_PENDING_DEPLOY',
+    recoveredSource: {
+      provenance: 'recovered-orphan-provenance-20261129.json',
+      keyReadInSource: 'NAMES_KEY_VIA_SHARED',
+      patched: {
+        keyName: 'scpi_agents',
+        keyForm: 'dedicated',
+        originalSha256: 'f3e5a7953be0b8ff30f643133aad446eeb2886cbeb4f1b3a9c7aae2ffcc558be',
+        originalBytes: 17458,
+        patchedSha256: '1a7cb00718de53229cc1dfe8948eaced996eb2cde189a22c225765098e2ef5d8',
+        patchedBytes: 17523,
+      },
+    },
     prodVersion: 6,
-    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    keyConsumer: 'readServiceKey (repo) ; prod encore en lecture directe legacy',
     blocksRevocation: true,
   },
   {
     name: 'scpi-product-page-discover',
-    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
-    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
+    reason: 'SOURCE_REINTEGRATED_PENDING_DEPLOY',
+    recoveredSource: {
+      provenance: 'recovered-orphan-provenance-20261129.json',
+      keyReadInSource: 'NAMES_KEY_VIA_SHARED',
+      patched: {
+        keyName: 'scpi_agents',
+        keyForm: 'inline',
+        originalSha256: 'f5aab8580ecf3bd88fef17d4410dfdd034137e38d4a7fec63068973abd7f4300',
+        originalBytes: 2821,
+        patchedSha256: 'eff98f49455c1bbd9ccc8bbc6cbe26708400aba7691b7fd5c6daeb6da9b2ec63',
+        patchedBytes: 2885,
+      },
+    },
     prodVersion: 6,
-    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    keyConsumer: 'readServiceKey (repo) ; prod encore en lecture directe legacy',
     blocksRevocation: true,
   },
   {
     name: 'scpi-quarterly-certify',
-    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
-    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
+    reason: 'SOURCE_REINTEGRATED_PENDING_DEPLOY',
+    recoveredSource: {
+      provenance: 'recovered-orphan-provenance-20261129.json',
+      keyReadInSource: 'NAMES_KEY_VIA_SHARED',
+      patched: {
+        keyName: 'scpi_agents',
+        keyForm: 'inline',
+        originalSha256: '3eff058f4be616e0996cba9498720b9139d252e24158c12843270b829793833f',
+        originalBytes: 4791,
+        patchedSha256: '28cd90dfc982d97aa56245e9c2f6d0b2b14b143e8c51e3d3b5ecf18b72119520',
+        patchedBytes: 4855,
+      },
+    },
     prodVersion: 6,
-    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    keyConsumer: 'readServiceKey (repo) ; prod encore en lecture directe legacy',
     blocksRevocation: true,
   },
   {
     name: 'scpi-strict-tof-repair',
-    reason: 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION',
-    recoveredSource: { provenance: 'recovered-orphan-provenance-20261129.json', keyReadInSource: 'DIRECT_LEGACY' },
+    reason: 'SOURCE_REINTEGRATED_PENDING_DEPLOY',
+    recoveredSource: {
+      provenance: 'recovered-orphan-provenance-20261129.json',
+      keyReadInSource: 'NAMES_KEY_VIA_SHARED',
+      patched: {
+        keyName: 'scpi_agents',
+        keyForm: 'inline',
+        originalSha256: '6989b804baf82004389de7fb885c662f1fb421f80f923371edac2dfebb3fec5b',
+        originalBytes: 8876,
+        patchedSha256: '5c6ee3c7fd8dbb474292d61bee4044d8aecacc62e4f448ec60623a363f153789',
+        patchedBytes: 8940,
+      },
+    },
     prodVersion: 8,
-    keyConsumer: 'SUPABASE_SERVICE_ROLE_KEY (lecture directe)',
+    keyConsumer: 'readServiceKey (repo) ; prod encore en lecture directe legacy',
     blocksRevocation: true,
   },
   {
@@ -994,11 +1105,42 @@ export function verifyRecoveredProvenance(entry, recovery) {
   if (!rec) return ['RECOVERED_SOURCE_NOT_IN_PROVENANCE'];
   if (rec.projectRef !== PRODUCTION_PROJECT_REF) errors.push('RECOVERED_SOURCE_WRONG_PROJECT');
   if (!rec.sourcePresent) errors.push('RECOVERED_SOURCE_FILE_ABSENT');
-  if (HEX64.test(rec.measuredSha256 ?? '') && rec.measuredSha256 !== rec.declaredSha256) {
-    errors.push('RECOVERED_SOURCE_FILE_SHA_MISMATCH');
-  }
+
+  /**
+   * Deux preuves distinctes, jamais interchangeables.
+   *
+   * - **Source non patchée** : les octets du dépôt doivent être le corps déployé, à l'octet
+   *   près. On compare directement `measuredSha256` à l'empreinte attendue.
+   * - **Source patchée** : les octets ont changé **exprès**, et le nombre de lignes avec eux
+   *   (l'import ajouté). Comparer les octets bruts à l'empreinte d'avant récupération est
+   *   alors la mauvaise question : elle échouerait toujours, et la seule façon de la faire
+   *   passer serait de réécrire l'empreinte attendue — c'est-à-dire de supprimer la preuve.
+   *   La question juste est portée par `verifyPatchedSourceProvenance` : retirer le patch
+   *   doit rendre exactement ces octets-là.
+   *
+   * Le trou qu'une exemption naïve ouvrirait est fermé en aval : une entrée qui déclare
+   * `patched` sans que l'inverse reproduise l'empreinte est refusée, et une entrée
+   * réintégrée sans `patched` est refusée aussi. Aucune des deux branches ne se tait.
+   */
+  const isPatched = entry.recoveredSource.patched !== undefined;
+  // Le manifeste de provenance ne peut pas se contredire : l'empreinte qu'il déclare est
+  // celle qu'il attendait, et celle-ci est celle établie **avant** la récupération. Ce
+  // contrôle porte sur les deux manifestes entre eux ; il ne dépend donc ni du disque ni du
+  // patch, et reste vrai dans les deux états.
   if (!HEX64.test(rec.expectedSha256 ?? '')) errors.push('RECOVERED_SOURCE_EXPECTED_SHA_MISSING');
-  else if (rec.measuredSha256 !== rec.expectedSha256) errors.push('RECOVERED_SOURCE_UNEXPECTED_SHA');
+  else if (HEX64.test(rec.declaredSha256 ?? '') && rec.declaredSha256 !== rec.expectedSha256) {
+    errors.push('RECOVERED_SOURCE_DECLARATION_DISAGREES_WITH_EXPECTED');
+  }
+  if (!isPatched) {
+    // Source non patchée : les octets du dépôt **sont** le corps déployé, la comparaison
+    // directe est légitime.
+    if (HEX64.test(rec.measuredSha256 ?? '') && rec.measuredSha256 !== rec.declaredSha256) {
+      errors.push('RECOVERED_SOURCE_FILE_SHA_MISMATCH');
+    }
+    if (HEX64.test(rec.expectedSha256 ?? '') && rec.measuredSha256 !== rec.expectedSha256) {
+      errors.push('RECOVERED_SOURCE_UNEXPECTED_SHA');
+    }
+  }
   if (rec.prodVersion !== entry.prodVersion) errors.push('RECOVERED_SOURCE_PROD_VERSION_MISMATCH');
   if (typeof entry.recoveredSource.keyReadInSource !== 'string') {
     errors.push('RECOVERED_SOURCE_KEY_READ_UNDECLARED');
@@ -1009,6 +1151,19 @@ export function verifyRecoveredProvenance(entry, recovery) {
   if (entry.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION'
     && entry.recoveredSource.keyReadInSource !== 'DIRECT_LEGACY') {
     errors.push('RECOVERED_SOURCE_LEGACY_READ_NOT_MEASURED');
+  }
+  // Et son inverse : un patch clé déclaré sans avoir été écrit laisserait le registre
+  // annoncer une migration que les octets du dépôt contredisent.
+  if (entry.reason === 'SOURCE_PRESENT_LEGACY_READ_PENDING_MIGRATION'
+    && entry.recoveredSource.patched) {
+    errors.push('RECOVERED_SOURCE_PATCH_CLAIMED_BUT_LEGACY_STATE');
+  }
+  if (entry.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY'
+    && entry.recoveredSource.keyReadInSource !== 'NAMES_KEY_VIA_SHARED') {
+    errors.push('RECOVERED_SOURCE_PATCH_READ_NOT_DECLARED');
+  }
+  if (entry.reason === 'SOURCE_REINTEGRATED_PENDING_DEPLOY' && !entry.recoveredSource.patched) {
+    errors.push('RECOVERED_SOURCE_PATCHED_PROVENANCE_MISSING');
   }
   return errors;
 }
@@ -1987,6 +2142,12 @@ export function validateManifest(manifest, recovery = readRecoveredProvenance())
     for (const code of verifyRecoveredProvenance(x, recoveredProvenance) ?? []) {
       v(code, displayForViolation(x.name));
     }
+    // Après écriture du patch clé, les octets ne sont plus ceux du corps déployé : la preuve
+    // porte alors sur l'**inverse exact** du patch, qui doit rendre l'empreinte établie avant
+    // la récupération. Une déclaration sans cet inverse est refusée.
+    for (const code of verifyPatchedSourceProvenance(x, recoveredProvenance)) {
+      v(code, displayForViolation(x.name));
+    }
     // Le sens inverse compte autant : une ligne qui n'annonce aucune récupération alors que
     // ses octets sont versionnés laisserait exactement l'état obsolète que le contrôle du
     // 30/11 a relevé (registre « source absente » + fichier présent).
@@ -2037,6 +2198,10 @@ export function ledgerSnapshot(manifest) {
         ? {
           provenance: x.recoveredSource.provenance,
           keyReadInSource: x.recoveredSource.keyReadInSource,
+          // L'empreinte du fichier **patché** est enregistrée : sans elle, `--check` ne
+          // verrait pas qu'une source réintégrée a été modifiée hors patch clé, alors que
+          // `blocksRevocation` reste true et que la migration repose sur ces octets.
+          patchedSha256: x.recoveredSource.patched?.patchedSha256 ?? null,
         }
         : null,
     })),

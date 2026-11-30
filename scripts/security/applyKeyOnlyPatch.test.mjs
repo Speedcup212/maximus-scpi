@@ -222,3 +222,48 @@ test('le patch refuse une dérive métier sur une ligne inline', () => {
     (e) => e.code === 'UNAUTHORIZED_EDIT',
   );
 });
+
+/**
+ * Forme réelle du corps déployé de `clever-endpoint` : `Deno.env.get(...)` sans repli
+ * `|| ""`, et un `throw` applicatif juste après. Le patch ne doit ni inventer un repli,
+ * ni toucher le `throw` — `readServiceKey` rend déjà `''`, donc la garde garde son sens.
+ */
+const ORPHAN_ENV_ONLY_SHAPE = [
+  'import { serve } from "https://deno.land/std@0.224.0/http/server.ts";',
+  'import { createClient } from "https://esm.sh/@supabase/supabase-js@2";',
+  '',
+  'serve(async (req) => {',
+  '  try {',
+  '    const SUPABASE_URL = Deno.env.get("SUPABASE_URL");',
+  '    const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");',
+  '    if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {',
+  '      throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");',
+  '    }',
+  '    const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);',
+  '    return new Response(JSON.stringify({ ok: true }));',
+  '  } catch (e) {',
+  '    return new Response(String(e), { status: 500 });',
+  '  }',
+  '});',
+  '',
+].join('\n');
+
+test('le patch reconnaît la forme env seule et préserve le throw applicatif', () => {
+  const { patched, changes } = applyKeyOnlyPatch(ORPHAN_ENV_ONLY_SHAPE);
+  assert.equal(changes[0].form, 'env_only');
+  assert.match(patched, /const SERVICE_ROLE_KEY = readServiceKey\(\(k\) => Deno\.env\.get\(k\), "scpi_agents"\);/);
+  // Le repli `|| ""` n'est pas inventé : il ne figurait pas dans le bundle d'origine.
+  assert.doesNotMatch(patched, /readServiceKey\([^\n]*\)\s*\|\|/);
+  assert.match(patched, /throw new Error\("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY"\);/);
+  assert.match(patched, /import \{ readServiceKey \} from "\.\.\/_shared\/serviceKey\.ts";/);
+  assertOnlyKeyChanges(ORPHAN_ENV_ONLY_SHAPE, patched);
+});
+
+test('la forme env seule refuse une dérive métier hors ligne de clé', () => {
+  const { patched } = applyKeyOnlyPatch(ORPHAN_ENV_ONLY_SHAPE);
+  const tampered = patched.replace('  } catch (e) {', '  } catch (err) {');
+  assert.throws(
+    () => assertOnlyKeyChanges(ORPHAN_ENV_ONLY_SHAPE, tampered),
+    (e) => e.code === 'UNAUTHORIZED_EDIT',
+  );
+});
