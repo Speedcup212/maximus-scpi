@@ -38,6 +38,7 @@ import {
   REPO_FUNCTIONS_SUBDIR,
 } from './orphanSourceRecoveryPacket.mjs';
 import { REPO_ROOT } from './edgeFunctionDeploymentManifest.mjs';
+import { inverseKeyOnlyPatch } from './recoveredSourcePatchProvenance.mjs';
 
 /** Schéma du manifeste d'empreintes attendues, établi avant la récupération. */
 export const EXPECTED_SCHEMA = 'orphan-source-recovery-expected-v2';
@@ -68,6 +69,9 @@ export const RECOVERED_SOURCE_CODES = Object.freeze({
   FILE_ABSENT: 'RECOVERED_SOURCE_FILE_ABSENT',
   FILE_SHA_MISMATCH: 'RECOVERED_SOURCE_FILE_SHA_MISMATCH',
   FILE_SHA_UNEXPECTED: 'RECOVERED_SOURCE_FILE_SHA_UNEXPECTED',
+  PATCH_ORIGINAL_SHA_DISAGREES: 'RECOVERED_SOURCE_PATCH_ORIGINAL_SHA_DISAGREES',
+  PATCH_ORIGINAL_BYTES_DISAGREE: 'RECOVERED_SOURCE_PATCH_ORIGINAL_BYTES_DISAGREE',
+  PATCH_INVERSE_NOT_EXACT: 'RECOVERED_SOURCE_PATCH_INVERSE_NOT_EXACT',
 });
 
 /** États d'une ligne. `VERIFIED` est le seul qui compte comme récupéré. */
@@ -239,17 +243,63 @@ export function verifyRecoveredRow(row, expectedByName, io = {}) {
   const bytes = Buffer.byteLength(text, 'utf8');
   const sha256 = createHash('sha256').update(text, 'utf8').digest('hex');
 
-  // La ligne se compare d'abord à sa propre déclaration : un manifeste qui ne se décrit pas
-  // lui-même exactement ne peut pas servir de preuve de quoi que ce soit.
+  /**
+   * Deux états de source, deux preuves, un seul refus possible.
+   *
+   * `row.patch` déclare qu'un patch clé a été écrit : le fichier du dépôt n'est alors plus,
+   * et ne doit plus être, le corps déployé. Exiger l'égalité d'octets ici reviendrait à
+   * interdire la migration ; l'accepter sans preuve reviendrait à réputer « récupéré » un
+   * fichier que personne n'a rapproché de son corps d'origine. La preuve retenue est
+   * l'inverse exact du patch, qui doit rendre l'empreinte établie avant la récupération.
+   *
+   * `row.patch` ne dispense donc de rien : c'est un second contrôle, et un manifeste qui se
+   * contredit reste refusé, patché ou non.
+   */
+  const patched = row.patch;
   if (bytes !== row.entryBytes) {
-    return refuse(RECOVERED_SOURCE_CODES.DECLARED_BYTES_MISMATCH, {
-      name,
-      declared: row.entryBytes,
-      measured: bytes,
-    });
+    if (!patched) {
+      return refuse(RECOVERED_SOURCE_CODES.DECLARED_BYTES_MISMATCH, {
+        name,
+        declared: row.entryBytes,
+        measured: bytes,
+      });
+    }
   }
   if (sha256 !== row.entrySha256) {
-    return refuse(RECOVERED_SOURCE_CODES.DECLARED_SHA_MISMATCH, { name, measured: sha256 });
+    if (!patched) {
+      return refuse(RECOVERED_SOURCE_CODES.DECLARED_SHA_MISMATCH, { name, measured: sha256 });
+    }
+  }
+
+  if (patched) {
+    const errors = [];
+    if (patched.originalSha256 !== row.entrySha256) {
+      errors.push(RECOVERED_SOURCE_CODES.PATCH_ORIGINAL_SHA_DISAGREES);
+    }
+    if (patched.originalBytes !== row.entryBytes) {
+      errors.push(RECOVERED_SOURCE_CODES.PATCH_ORIGINAL_BYTES_DISAGREE);
+    }
+    const restored = inverseKeyOnlyPatch(text, patched.keyName ?? 'scpi_agents')
+      .filter((candidate) => createHash('sha256').update(candidate.text, 'utf8').digest('hex')
+        === row.entrySha256);
+    if (restored.length !== 1) {
+      errors.push(RECOVERED_SOURCE_CODES.PATCH_INVERSE_NOT_EXACT);
+    }
+    if (errors.length > 0) return refuse(errors[0], { name });
+    return {
+      ok: true,
+      name,
+      state: 'VERIFIED_PATCHED',
+      destination: row.destination,
+      prodVersion: row.prodVersion,
+      verifyJwt: row.verifyJwt,
+      entrySha256: row.entrySha256,
+      entryBytes: row.entryBytes,
+      patchedSha256: sha256,
+      patchedBytes: bytes,
+      expectedEntrySha256: expected.entrySha256,
+      blocksRevocation: expected.blocksRevocation === true,
+    };
   }
 
   // Puis au manifeste établi avant la récupération : c'est ce second contrôle qui rend la
@@ -315,6 +365,9 @@ export function verifyRecoveredSources(provenance, expected, io = {}) {
       entryBytes: r.entryBytes,
       prodVersion: r.prodVersion,
       verifyJwt: r.verifyJwt,
+      ...(r.state === 'VERIFIED_PATCHED'
+        ? { patched: true, patchedSha256: r.patchedSha256, patchedBytes: r.patchedBytes }
+        : {}),
     })),
     failed: failed.map((r) => ({ name: r.name, code: r.code, state: r.state ?? 'REFUSED' })),
     counts: {
@@ -361,9 +414,12 @@ export function formatRecoveredSourcesReport(report) {
     const label = displayName(row.name);
     if (row.ok) {
       lines.push(`${label}`);
-      lines.push(`  état          : VERIFIED`);
+      lines.push(`  état          : ${row.state ?? 'VERIFIED'}`);
       lines.push(`  destination   : ${row.destination}`);
       lines.push(`  empreinte     : ${row.entrySha256} (${row.entryBytes} octets)`);
+      if (row.state === 'VERIFIED_PATCHED') {
+        lines.push(`  patch clé     : inversé exactement, ${row.patchedSha256} (${row.patchedBytes} octets)`);
+      }
       lines.push(`  production    : v${row.prodVersion} verify_jwt=${row.verifyJwt}`);
     } else {
       lines.push(`${label}`);

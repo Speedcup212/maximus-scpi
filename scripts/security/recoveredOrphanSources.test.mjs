@@ -21,6 +21,7 @@ import {
   verifyRecoveredRow,
   verifyRecoveredSources,
 } from './recoveredOrphanSources.mjs';
+import { applyKeyOnlyPatch } from './applyKeyOnlyPatch.mjs';
 
 const ATYPICAL = `import { serve } from 'https://deno.land/std/http/server.ts';\n${
   "const handler = async () => new Response(JSON.stringify({ ok: true }));\n".repeat(4)
@@ -86,6 +87,82 @@ test('témoin positif : un fichier conforme au manifeste attendu est VERIFIED', 
   assert.equal(result.state, 'VERIFIED');
   assert.equal(result.entrySha256, sha256(BODY));
   assert.equal(result.entryBytes, Buffer.byteLength(BODY, 'utf8'));
+});
+
+/**
+ * État patché : le fichier du dépôt n'est plus le corps déployé, et ne doit plus l'être.
+ * Exiger l'égalité d'octets interdirait la migration ; l'accepter sans preuve réputerait
+ * « récupéré » un fichier que personne n'a rapproché de son origine. La preuve est l'inverse
+ * exact du patch.
+ *
+ * La fixture est **dérivée** par le vrai patcheur, jamais écrite à la main : une fixture qui
+ * recopie la forme attendue testerait la fixture.
+ */
+const PRE_PATCH_BODY = [
+  'export const handler = () => new Response("ok");',
+  'const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";',
+  '',
+].join('\n');
+const PATCHED_BODY = applyKeyOnlyPatch(PRE_PATCH_BODY, { name: 'scpi_agents' }).patched;
+
+function patchedProvenanceRow(name, originalBody, patchedBody) {
+  return {
+    ...provenanceRow(name, originalBody),
+    patch: {
+      keyName: 'scpi_agents',
+      keyForm: 'dedicated',
+      originalSha256: sha256(originalBody),
+      originalBytes: Buffer.byteLength(originalBody, 'utf8'),
+      patchedSha256: sha256(patchedBody),
+      patchedBytes: Buffer.byteLength(patchedBody, 'utf8'),
+    },
+  };
+}
+
+test('un fichier patché est VERIFIED_PATCHED seulement si l inverse est exact', (t) => {
+  const root = tempRepo(t);
+  writeSource(root, 'supabase/functions/scpi-demo/index.ts', PATCHED_BODY);
+  const expected = expectedOf([expectedRow('scpi-demo', PRE_PATCH_BODY)]);
+
+  const result = verifyRecoveredRow(
+    patchedProvenanceRow('scpi-demo', PRE_PATCH_BODY, PATCHED_BODY),
+    expected,
+    { repoRoot: root },
+  );
+
+  assert.equal(result.ok, true);
+  assert.equal(result.state, 'VERIFIED_PATCHED');
+  assert.equal(result.patchedSha256, sha256(PATCHED_BODY));
+});
+
+test('un fichier patché dont l inverse ne rend pas l empreinte d origine est refusé', (t) => {
+  const root = tempRepo(t);
+  // Le fichier a bougé hors patch clé : une garde métier a sauté.
+  const drifted = PATCHED_BODY.replace('new Response("ok")', 'new Response("ko")');
+  writeSource(root, 'supabase/functions/scpi-demo/index.ts', drifted);
+  const expected = expectedOf([expectedRow('scpi-demo', PRE_PATCH_BODY)]);
+
+  const result = verifyRecoveredRow(
+    patchedProvenanceRow('scpi-demo', PRE_PATCH_BODY, PATCHED_BODY),
+    expected,
+    { repoRoot: root },
+  );
+
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'RECOVERED_SOURCE_PATCH_INVERSE_NOT_EXACT');
+});
+
+test('un manifeste qui se contredit sur l empreinte d origine est refusé', (t) => {
+  const root = tempRepo(t);
+  writeSource(root, 'supabase/functions/scpi-demo/index.ts', PATCHED_BODY);
+  const expected = expectedOf([expectedRow('scpi-demo', PRE_PATCH_BODY)]);
+  const row = patchedProvenanceRow('scpi-demo', PRE_PATCH_BODY, PATCHED_BODY);
+  row.patch.originalSha256 = 'b'.repeat(64);
+
+  const result = verifyRecoveredRow(row, expected, { repoRoot: root });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'RECOVERED_SOURCE_PATCH_ORIGINAL_SHA_DISAGREES');
 });
 
 test('empreinte déclarée absente : refus, jamais un succès silencieux', (t) => {
@@ -555,7 +632,8 @@ test('les fichiers réels du manifeste de provenance sont vérifiables hors lign
   const report = verifyRecoveredSources(provenance, expected);
 
   for (const row of report.rows) {
-    assert.ok(['VERIFIED', 'SOURCE_ABSENT'].includes(row.state ?? 'REFUSED') || row.ok === false);
+    assert.ok(['VERIFIED', 'VERIFIED_PATCHED', 'SOURCE_ABSENT'].includes(row.state ?? 'REFUSED')
+      || row.ok === false);
   }
   assert.equal(report.counts.blockingInManifest, 11);
   assert.ok(report.counts.identityAnomaliesInManifest === 1);

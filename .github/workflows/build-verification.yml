@@ -70,6 +70,7 @@ jobs:
           node --test scripts/security/legacyKeyConsumerEvidence.test.mjs
           node --test scripts/security/orphanSourceRecovery.test.mjs
           node --test scripts/security/recoveredOrphanSources.test.mjs
+          node --test scripts/security/recoveredSourcePatchProvenance.test.mjs
           node --test scripts/security/clientSurveillanceDrift.test.mjs
           node scripts/security/recoveredOrphanSources.mjs --provenance scripts/security/recovered-orphan-provenance-20261129.json
           node scripts/security/edgeFunctionDeploymentManifest.mjs --check
