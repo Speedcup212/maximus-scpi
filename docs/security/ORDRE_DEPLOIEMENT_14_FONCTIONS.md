@@ -12,14 +12,14 @@ ChatGPT, en session interactive.
 | Mesure | Valeur |
 |---|---|
 | Fonctions du lot | 14 |
-| Rollback prouvé (identité pré-migration scellée) | 10 |
-| **Rollback non prouvé** | **4** |
+| Rollback prouvé (identité pré-migration scellée) | 14 |
+| **Rollback non prouvé** | **0** |
 | Garde fail-closed démontrable | 9 |
 | Sans aucune expression de garde | 4 |
 | Garde présente mais **sans chemin de rejet** | 1 |
 | Écrit dans les compteurs de non-régression | 5 |
 
-**Le lot n'est pas déployable en l'état.** 4 fonction(s) n'ont aucune identité pré-migration scellée : les déployer détruirait le seul bundle auquel revenir, puisque le fournisseur n'offre aucun rollback par version `rollbackReady = 0/16`.
+Toutes les fonctions du lot ont une identité pré-migration scellée.
 
 ## Ordre
 
@@ -28,16 +28,16 @@ ChatGPT, en session interactive.
 | 1 | `scpi-backfill-discover-cron` | 6 → 7 | false | fail-closed | lecture seule | identité scellée |
 | 2 | `scpi-product-page-discover` | 6 → 7 | false | fail-closed | lecture seule | identité scellée |
 | 3 | `clever-endpoint` | 10 → 11 | true | fail-closed | contact_submissions | identité scellée |
-| 4 | `scpi-parallel-discover-worker` | 11 → 12 | null | fail-closed | scpi_ingestion_events | **non prouvé** |
+| 4 | `scpi-parallel-discover-worker` | 11 → 12 | false | fail-closed | scpi_ingestion_events | identité scellée |
 | 5 | `scpi-backfill-extract` | 6 → 7 | false | fail-closed | scpi_backfill_queue, scpi_bulletins, scpi_indicator_history **(compteurs)** | identité scellée |
-| 6 | `scpi-norma-quarterly-ingest` | 11 → 12 | null | fail-closed | scpi_indicators, scpi_source_registry **(compteurs)** | **non prouvé** |
-| 7 | `scpi-parallel-backfill-worker` | 8 → 9 | null | fail-closed | scpi_backfill_queue, scpi_bulletins, scpi_indicator_history **(compteurs)** | **non prouvé** |
+| 6 | `scpi-norma-quarterly-ingest` | 11 → 12 | false | fail-closed | scpi_indicators, scpi_source_registry **(compteurs)** | identité scellée |
+| 7 | `scpi-parallel-backfill-worker` | 8 → 9 | false | fail-closed | scpi_backfill_queue, scpi_bulletins, scpi_indicator_history **(compteurs)** | identité scellée |
 | 8 | `scpi-quarterly-certify` | 6 → 7 | false | fail-closed | scpi_backfill_queue, scpi_indicator_history **(compteurs)** | identité scellée |
 | 9 | `scpi-strict-tof-repair` | 8 → 9 | false | fail-closed | scpi_backfill_queue, scpi_indicator_history **(compteurs)** | identité scellée |
 | 10 | `scpi-historical-backfill` | 6 → 7 | false | test sans rejet | lecture seule | identité scellée |
 | 11 | `scpi-annual-external-discover` | 6 → 7 | false | sans garde | scpi_annual_reports, scpi_source_registry | identité scellée |
 | 12 | `scpi-annual-novaxia-lite` | 6 → 7 | false | sans garde | scpi_annual_fundamentals | identité scellée |
-| 13 | `scpi-annual-source-discover` | 9 → 10 | null | sans garde | scpi_annual_reports, scpi_source_registry | **non prouvé** |
+| 13 | `scpi-annual-source-discover` | 9 → 10 | false | sans garde | scpi_annual_reports, scpi_source_registry | identité scellée |
 | 14 | `scpi-annual-source-validate` | 10 → 11 | false | sans garde | scpi_annual_reports, scpi_source_registry | identité scellée |
 
 ### Règle d'ordre
@@ -120,12 +120,12 @@ avertissement : c'est un refus.
 
 - Origine : `OUT_OF_PERIMETER_REINTEGRATED`
 - Version prod constatée : **11** ; attendue après : **12**
-- `verify_jwt` : **inconnu — refus** (champ de configuration : l'omettre retombe sur le défaut fournisseur `true`)
+- `verify_jwt` : **false** (champ de configuration : l'omettre retombe sur le défaut fournisseur `true`)
 - Lecture de la clé : `shared_helper_only`, nom demandé `scpi_agents`
 - Garde fail-closed : fail-closed
 - Écritures : `scpi_ingestion_events` ; RPC `record_scpi_backfill_candidate`
-- Rollback : **non prouvé**. AUCUNE identité scellée : capturer les octets déployés AVANT le déploiement, sinon ils sont perdus
-  - Sceau **déclaré** au registre : `30e83201faa1e17dbc32106c03a76ff9441e56398a203153e07ea204f063456f` — non recalculé par le dépôt, donc non compté comme preuve.
+- Rollback : octets déployés **capturés et vérifiés** — `30e83201faa1e17dbc32106c03a76ff9441e56398a203153e07ea204f063456f`, 6943 octets, v11
+  - Restauration **non exercée** : `provesRestore = false` ; le reconditionnement et l'exercice hors production restent à faire.
 
 ### `scpi-backfill-extract`
 
@@ -141,23 +141,23 @@ avertissement : c'est un refus.
 
 - Origine : `OUT_OF_PERIMETER_REINTEGRATED`
 - Version prod constatée : **11** ; attendue après : **12**
-- `verify_jwt` : **inconnu — refus** (champ de configuration : l'omettre retombe sur le défaut fournisseur `true`)
+- `verify_jwt` : **false** (champ de configuration : l'omettre retombe sur le défaut fournisseur `true`)
 - Lecture de la clé : `shared_helper_only`, nom demandé `scpi_agents`
 - Garde fail-closed : fail-closed
 - Écritures : `scpi_indicators`, `scpi_source_registry`
-- Rollback : **non prouvé**. AUCUNE identité scellée : capturer les octets déployés AVANT le déploiement, sinon ils sont perdus
-  - Sceau **déclaré** au registre : `583cbadc4e021e5a646762b8b541b21485a72add6d21f7f40aeecc90ffb46038` — non recalculé par le dépôt, donc non compté comme preuve.
+- Rollback : octets déployés **capturés et vérifiés** — `583cbadc4e021e5a646762b8b541b21485a72add6d21f7f40aeecc90ffb46038`, 6785 octets, v11
+  - Restauration **non exercée** : `provesRestore = false` ; le reconditionnement et l'exercice hors production restent à faire.
 
 ### `scpi-parallel-backfill-worker`
 
 - Origine : `OUT_OF_PERIMETER_REINTEGRATED`
 - Version prod constatée : **8** ; attendue après : **9**
-- `verify_jwt` : **inconnu — refus** (champ de configuration : l'omettre retombe sur le défaut fournisseur `true`)
+- `verify_jwt` : **false** (champ de configuration : l'omettre retombe sur le défaut fournisseur `true`)
 - Lecture de la clé : `shared_helper_only`, nom demandé `scpi_agents`
 - Garde fail-closed : fail-closed
 - Écritures : `scpi_backfill_queue`, `scpi_bulletins`, `scpi_indicator_history` ; RPC `claim_scpi_backfill_job`, `mark_scpi_changed`, `release_stale_scpi_backfill_jobs`
-- Rollback : **non prouvé**. AUCUNE identité scellée : capturer les octets déployés AVANT le déploiement, sinon ils sont perdus
-  - Sceau **déclaré** au registre : `cc5649910b6cfe475e8e97f02c12a9ec30d542ee5909c6565d520b4a27a6627d` — non recalculé par le dépôt, donc non compté comme preuve.
+- Rollback : octets déployés **capturés et vérifiés** — `cc5649910b6cfe475e8e97f02c12a9ec30d542ee5909c6565d520b4a27a6627d`, 13868 octets, v8
+  - Restauration **non exercée** : `provesRestore = false` ; le reconditionnement et l'exercice hors production restent à faire.
 
 ### `scpi-quarterly-certify`
 
@@ -213,12 +213,12 @@ avertissement : c'est un refus.
 
 - Origine : `OUT_OF_PERIMETER_REINTEGRATED`
 - Version prod constatée : **9** ; attendue après : **10**
-- `verify_jwt` : **inconnu — refus** (champ de configuration : l'omettre retombe sur le défaut fournisseur `true`)
+- `verify_jwt` : **false** (champ de configuration : l'omettre retombe sur le défaut fournisseur `true`)
 - Lecture de la clé : `shared_helper_only`, nom demandé `scpi_agents`
 - Garde fail-closed : sans garde — `readServiceKey` rend `''`, donc la fonction échoue à l'appel, pas au démarrage
 - Écritures : `scpi_annual_reports`, `scpi_source_registry`
-- Rollback : **non prouvé**. AUCUNE identité scellée : capturer les octets déployés AVANT le déploiement, sinon ils sont perdus
-  - Sceau **déclaré** au registre : `e889bc7e4238f94615d9fe64094f1c3472c51029758ee82b4378c470a12c20c9` — non recalculé par le dépôt, donc non compté comme preuve.
+- Rollback : octets déployés **capturés et vérifiés** — `e889bc7e4238f94615d9fe64094f1c3472c51029758ee82b4378c470a12c20c9`, 10666 octets, v9
+  - Restauration **non exercée** : `provesRestore = false` ; le reconditionnement et l'exercice hors production restent à faire.
 
 ### `scpi-annual-source-validate`
 
@@ -232,16 +232,7 @@ avertissement : c'est un refus.
 
 ## Refus bloquants
 
-| Code | Fonction |
-|---|---|
-| `ORDER_VERIFY_JWT_UNKNOWN` | `scpi-annual-source-discover` |
-| `ORDER_VERIFY_JWT_UNKNOWN` | `scpi-norma-quarterly-ingest` |
-| `ORDER_VERIFY_JWT_UNKNOWN` | `scpi-parallel-backfill-worker` |
-| `ORDER_VERIFY_JWT_UNKNOWN` | `scpi-parallel-discover-worker` |
-| `ORDER_ROLLBACK_TARGET_UNPROVEN` | `scpi-annual-source-discover` |
-| `ORDER_ROLLBACK_TARGET_UNPROVEN` | `scpi-norma-quarterly-ingest` |
-| `ORDER_ROLLBACK_TARGET_UNPROVEN` | `scpi-parallel-backfill-worker` |
-| `ORDER_ROLLBACK_TARGET_UNPROVEN` | `scpi-parallel-discover-worker` |
+Aucun.
 
 ## Ce que ce plan ne fait pas
 

@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 
 import {
@@ -20,6 +21,7 @@ import {
   buildDeployOrder,
   buildStages,
   guardLabel,
+  loadArtifactVerification,
   measureKeyGuard,
   measureWriteSurface,
   rankSteps,
@@ -384,7 +386,16 @@ test('le document dérivé est identique à ce que produirait une régénératio
     new URL('../../docs/security/ORDRE_DEPLOIEMENT_14_FONCTIONS.md', import.meta.url),
     'utf8',
   );
-  const regenerated = renderDeployOrderMarkdown(buildDeployOrder({ manifest: buildManifest() }));
+  // Le rendu doit partir des mêmes entrées que le CLI : sans la vérification des octets
+  // capturés, un plan différent serait comparé à un document qui, lui, l'a consommée.
+  const { verification, error } = loadArtifactVerification(
+    fileURLToPath(new URL('../../', import.meta.url)),
+  );
+  assert.equal(error, null, 'vérification des octets capturés illisible');
+  const regenerated = renderDeployOrderMarkdown(buildDeployOrder({
+    manifest: buildManifest(),
+    artifactVerification: verification,
+  }));
   assert.equal(
     onDisk.trimEnd(),
     regenerated.trimEnd(),

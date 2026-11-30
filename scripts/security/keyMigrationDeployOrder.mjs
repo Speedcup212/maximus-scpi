@@ -44,7 +44,7 @@
  *   node scripts/security/keyMigrationDeployOrder.mjs --json     # plan machine + paliers
  *   node scripts/security/keyMigrationDeployOrder.mjs --check    # cohérence, code 1 si bloqué
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { REPO_ROOT, FUNCTIONS_DIR, buildManifest } from './edgeFunctionDeploymentManifest.mjs';
@@ -61,6 +61,7 @@ export const ORDER_REFUSALS = Object.freeze({
   SHARED_HELPER_NOT_IMPORTED: 'ORDER_SHARED_HELPER_NOT_IMPORTED',
   PROD_VERSION_UNKNOWN: 'ORDER_PROD_VERSION_UNKNOWN',
   VERIFY_JWT_UNKNOWN: 'ORDER_VERIFY_JWT_UNKNOWN',
+  CAPTURED_ARTIFACT_DISAGREES: 'ORDER_CAPTURED_ARTIFACT_DISAGREES_WITH_LEDGER',
   ROLLBACK_TARGET_UNPROVEN: 'ORDER_ROLLBACK_TARGET_UNPROVEN',
   SEALED_IDENTITY_DISAGREES: 'ORDER_SEALED_IDENTITY_DISAGREES_WITH_LEDGER',
   ORDER_NOT_TOTAL: 'ORDER_ORDER_NOT_TOTAL',
@@ -167,6 +168,12 @@ export function buildDeployOrder(options = {}) {
     functionsDir = FUNCTIONS_DIR,
     repoRoot = REPO_ROOT,
     sealedIdentityPath = join(repoRoot, 'scripts', 'security', 'orphanSourceRecoveryExpected.json'),
+    /**
+     * Vérification des octets capturés (`verifyCapturedArtifacts.mjs --write`). Optionnelle :
+     * sans elle, l'ordre retombe sur les deux sources historiques — et refuse les quatre
+     * workers, ce qui est l'état correct tant qu'aucune capture n'a été vérifiée.
+     */
+    artifactVerification = null,
   } = options;
 
   if (!manifest) {
@@ -182,6 +189,13 @@ export function buildDeployOrder(options = {}) {
   const sealedByName = new Map();
   for (const fn of readSealedIdentities(sealedIdentityPath).functions ?? []) {
     sealedByName.set(fn.name, fn);
+  }
+
+  // La vérification est indexée par nom, et seule une entrée `verified` est exploitable. Une
+  // entrée non vérifiée reste présente pour que l'étape nomme ses refus au lieu de disparaître.
+  const capturedByName = new Map();
+  for (const v of artifactVerification?.functions ?? []) {
+    if (v && typeof v.function === 'string') capturedByName.set(v.function, v);
   }
 
   // L'origine est CONSERVÉE, jamais recalculée après coup : c'est elle qui détermine si une
@@ -224,12 +238,34 @@ export function buildDeployOrder(options = {}) {
 
     const patch = entry.recoveredSource?.patched ?? null;
     const sealed = sealedByName.get(name) ?? null;
-    const verifyJwt = sealed?.verifyJwt ?? patch?.verifyJwt ?? null;
+    /**
+     * Troisième source d'identité : les **octets déployés capturés**.
+     *
+     * Les quatre workers réintégrés n'ont ni identité scellée ni `verifyJwt` au registre. Sans
+     * cette source, l'ordre refuse (`ORDER_VERIFY_JWT_UNKNOWN`, `ORDER_ROLLBACK_TARGET_UNPROVEN`)
+     * et aucun déploiement ne peut être planifié, alors que la capture fournisseur, elle, existe.
+     *
+     * L'ordre ne recopie pas la vérification : il exige `verified: true`, c'est-à-dire une
+     * empreinte **recalculée** depuis les octets et un `verify_jwt` **lu** en production. Un
+     * sceau déclaré au registre ne suffit pas — c'était précisément le défaut corrigé.
+     */
+    const captured = capturedByName.get(name) ?? null;
+    const capturedVerified = captured?.verified === true;
+    const verifyJwt = capturedVerified && typeof captured.verifyJwt === 'boolean'
+      ? captured.verifyJwt
+      : sealed?.verifyJwt ?? patch?.verifyJwt ?? null;
 
-    // `verify_jwt` absent du registre et de l'identité scellée : un déploiement retomberait
-    // sur le défaut du fournisseur. On refuse au lieu de supposer.
+    // `verify_jwt` inconnu de toutes les sources : un déploiement retomberait sur le défaut du
+    // fournisseur. On refuse au lieu de supposer.
     if (typeof verifyJwt !== 'boolean') {
       refusals.push({ code: ORDER_REFUSALS.VERIFY_JWT_UNKNOWN, function: name });
+    }
+
+    // Une capture qui décrit une autre version que le registre ne prouve pas l'état d'avant :
+    // elle désignerait un bundle qui n'est pas celui que le déploiement remplacera.
+    if (capturedVerified && Number.isInteger(entry.prodVersion)
+      && captured.version !== entry.prodVersion) {
+      refusals.push({ code: ORDER_REFUSALS.CAPTURED_ARTIFACT_DISAGREES, function: name });
     }
 
     // Une identité scellée qui décrit une autre version que le registre ne prouve rien :
@@ -255,7 +291,24 @@ export function buildDeployOrder(options = {}) {
       guard: measureKeyGuard(source),
       writeSurface: measureWriteSurface(source),
       rollback: {
-        targetProven: Boolean(sealed),
+        /**
+         * Une cible de rollback est prouvée par une identité scellée **ou** par un artefact
+         * dont les octets ont été capturés et vérifiés. Le sceau déclaré au registre ne
+         * compte toujours pas : il a été promu en preuve uniquement par la vérification.
+         */
+        targetProven: Boolean(sealed) || capturedVerified,
+        captured: captured
+          ? {
+              verified: capturedVerified,
+              artifactSha256: captured.artifactSha256 ?? null,
+              artifactBytes: captured.artifactBytes ?? null,
+              version: captured.version ?? null,
+              verifyJwt: captured.verifyJwt ?? null,
+              entrypointSha256: captured.entrypointSha256 ?? null,
+              provesRestore: captured.provesRestore === true,
+              refusals: captured.refusals ?? [],
+            }
+          : null,
         identity: sealed
           ? {
               source: 'orphanSourceRecoveryExpected.json',
@@ -266,22 +319,25 @@ export function buildDeployOrder(options = {}) {
             }
           : null,
         /**
-         * Sceaux DÉCLARÉS au registre pour les 4 workers réintégrés. Ils sont enregistrés ici
-         * pour l'opérateur, jamais comptés comme preuve : aucune commande du dépôt ne les
-         * recalcule, et un test ne vérifie que leur forme. « Déclaré » et « mesuré » ne
-         * s'additionnent pas — c'est précisément ce que le registre refuse de confondre.
+         * Sceau DÉCLARÉ au registre. Il n'est **jamais** compté comme preuve : il ne devient
+         * une preuve que si la vérification des octets capturés le confirme, feuille par
+         * feuille. `verified` reflète donc la mesure, pas la déclaration.
          */
         declaredSeal: entry.rollbackArtifactSha256
           ? {
               rollbackArtifactSha256: entry.rollbackArtifactSha256,
               rollbackEzbrSha256: entry.rollbackEzbrSha256 ?? null,
-              verified: false,
-              note: 'sceau déclaré au registre, non recalculé par le dépôt : à confirmer par readback avant le déploiement',
+              verified: captured?.declaredSealConfirmed === true,
+              note: captured?.declaredSealConfirmed === true
+                ? 'sceau déclaré confirmé par recalcul sur les octets capturés'
+                : 'sceau déclaré au registre, non confirmé par recalcul : aucune preuve de rollback',
             }
           : null,
         reason: sealed
           ? 'identité pré-migration scellée : le rollback redéploie ces octets exacts'
-          : 'AUCUNE identité scellée : capturer les octets déployés AVANT le déploiement, sinon ils sont perdus',
+          : capturedVerified
+            ? 'octets déployés capturés et vérifiés : le rollback redéploie ces octets (restauration non exercée)'
+            : 'AUCUNE identité prouvée : capturer les octets déployés AVANT le déploiement, sinon ils sont perdus',
       },
       actor: DEPLOY_ACTOR,
     });
@@ -557,17 +613,29 @@ export function renderDeployOrderMarkdown(order) {
       `- Écritures : ${s.writeSurface.tablesWritten.length === 0 ? 'aucune' : s.writeSurface.tablesWritten.map((t) => `\`${t}\``).join(', ')}` +
         (s.writeSurface.rpcs.length ? ` ; RPC ${s.writeSurface.rpcs.map((r) => `\`${r}\``).join(', ')}` : ''),
     );
-    if (s.rollback.targetProven) {
+    if (s.rollback.identity) {
       lines.push(
         `- Rollback : identité pré-migration scellée — \`${s.rollback.identity.entrySha256}\`, ` +
           `${s.rollback.identity.entryBytes} octets, v${s.rollback.identity.prodVersion}`,
       );
+    } else if (s.rollback.targetProven && s.rollback.captured?.verified) {
+      // Les octets déployés ont été capturés et **recalculés** : l'identité est prouvée, mais
+      // elle vient du fournisseur et non d'un sceau antérieur. Le dire évite de faire croire à
+      // une restauration exercée, qui n'a pas eu lieu.
+      lines.push(
+        `- Rollback : octets déployés **capturés et vérifiés** — \`${s.rollback.captured.artifactSha256}\`, ` +
+          `${s.rollback.captured.artifactBytes} octets, v${s.rollback.captured.version}`,
+      );
+      lines.push('  - Restauration **non exercée** : `provesRestore = false` ; '
+        + 'le reconditionnement et l\'exercice hors production restent à faire.');
     } else {
       lines.push(`- Rollback : **non prouvé**. ${s.rollback.reason}`);
       if (s.rollback.declaredSeal) {
         lines.push(
           `  - Sceau **déclaré** au registre : \`${s.rollback.declaredSeal.rollbackArtifactSha256}\` — ` +
-            'non recalculé par le dépôt, donc non compté comme preuve.',
+            (s.rollback.declaredSeal.verified
+              ? 'confirmé par recalcul sur les octets capturés.'
+              : 'non recalculé par le dépôt, donc non compté comme preuve.'),
         );
       }
     }
@@ -600,6 +668,30 @@ export function renderDeployOrderMarkdown(order) {
 
 /* ------------------------------------------------------------------ CLI */
 
+/**
+ * Charge la vérification des octets capturés si elle existe.
+ *
+ * Absente → `null`, et l'ordre refuse les fonctions sans identité scellée : c'est l'état
+ * correct quand aucune capture n'a été vérifiée. Présente mais illisible → une erreur, jamais
+ * un repli silencieux sur les déclarations : un fichier corrompu doit être visible, sinon une
+ * falsification redeviendrait indétectable.
+ *
+ * Exporté pour que le rendu du document et le CLI partent des **mêmes** entrées : un test qui
+ * régénère sans la vérification comparerait deux plans différents.
+ *
+ * @param {string} repoRoot Racine du dépôt.
+ * @returns {{verification: object|null, error: string|null}}
+ */
+export function loadArtifactVerification(repoRoot) {
+  const path = join(repoRoot, 'scripts', 'security', 'revocationBlockersVerification.json');
+  if (!existsSync(path)) return { verification: null, error: null };
+  try {
+    return { verification: JSON.parse(readFileSync(path, 'utf8')), error: null };
+  } catch (err) {
+    return { verification: null, error: err.message };
+  }
+}
+
 function main(argv) {
   let manifest;
   try {
@@ -609,7 +701,13 @@ function main(argv) {
     return 1;
   }
 
-  const order = buildDeployOrder({ manifest });
+  const { verification, error } = loadArtifactVerification(REPO_ROOT);
+  if (error) {
+    console.error(`Vérification des octets capturés illisible : ${error}`);
+    return 1;
+  }
+
+  const order = buildDeployOrder({ manifest, artifactVerification: verification });
   const stages = buildStages(order);
 
   if (argv.includes('--write')) {
