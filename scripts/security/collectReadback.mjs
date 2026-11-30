@@ -699,6 +699,31 @@ async function captureMain(slug) {
   }
 }
 
+/**
+ * Fonctions dont la capture est admise : le périmètre de migration **et** les consommateurs
+ * hors périmètre qui bloquent la révocation.
+ *
+ * Les quatre workers réintégrés et `client-surveillance` n'appartiennent pas au périmètre de
+ * migration, mais ils bloquent légalement la révocation de la clé legacy. Les exclure du seul
+ * outil qui sache lire leurs octets déployés rendait le déblocage **impossible en pratique** :
+ * un rollback prouvé exige l'artefact, et l'artefact ne pouvait être ni capturé ni attesté.
+ *
+ * Les noms sont dérivés du registre — jamais recopiés — et l'admission est restreinte aux
+ * entrées qui portent effectivement `blocksRevocation`. Une fonction hors périmètre qui ne
+ * bloque rien n'a pas besoin d'artefact et n'est **pas** admise : élargir la capture à tout le
+ * registre publierait la surface de production sans nécessité.
+ *
+ * @param {object} manifest Registre construit.
+ * @returns {string[]} Noms capturables, triés.
+ */
+export function captureAdmissibleNames(manifest) {
+  const perimeter = (manifest.functions ?? []).map((f) => f.name);
+  const revocationsBlocked = (manifest.outOfPerimeter ?? [])
+    .filter((x) => x.blocksRevocation === true)
+    .map((x) => x.name);
+  return [...new Set([...perimeter, ...revocationsBlocked])].sort();
+}
+
 async function main(argv) {
   const captureIndex = argv.indexOf('--capture');
   if (captureIndex !== -1) {
@@ -707,8 +732,8 @@ async function main(argv) {
       usage();
       return 2;
     }
-    const knownNames = buildManifest(() => undefined).functions.map((f) => f.name);
-    if (!knownNames.includes(captureSlug)) {
+    const admissible = captureAdmissibleNames(buildManifest(() => undefined));
+    if (!admissible.includes(captureSlug)) {
       console.error(`Fonction hors périmètre : ${captureSlug}`);
       return 2;
     }

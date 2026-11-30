@@ -48,6 +48,7 @@ import {
   parseMultipartFunctionBody,
   readbackFromProviderReads,
   MAXIMUS_EVIDENCE_ROOT_ENV,
+  captureAdmissibleNames,
 } from './collectReadback.mjs';
 import {
   buildDeployRequest,
@@ -354,7 +355,9 @@ async function main(argv) {
   const slug = option(argv, '--function');
   if (!slug) { usage(); return 2; }
 
-  const known = buildManifest(() => undefined).functions.map((f) => f.name);
+  // Le reconditionnement doit couvrir les mêmes fonctions que la capture : une capture qu'on
+  // ne sait pas reconditionner ne débloque aucune révocation. La liste vient du registre.
+  const known = captureAdmissibleNames(buildManifest(() => undefined));
   if (!known.includes(slug)) {
     console.error(`Fonction hors périmètre : ${slug}`);
     return 2;
