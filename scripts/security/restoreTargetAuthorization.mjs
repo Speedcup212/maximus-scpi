@@ -202,6 +202,56 @@ export const RESTORE_DRILL_COST_PATHS = Object.freeze([
       'consommation réelle du crédit de calcul de l organisation sur le cycle en cours',
     ],
   }),
+  /**
+   * Restaurer le bundle capturé **dans le projet de production, sous un slug temporaire**.
+   *
+   * C'est le seul chemin qui ne crée aucun projet, ne change aucun abonnement et ne coûte
+   * rien : on utilise un emplacement de calcul déjà facturé. Il traverse réellement la
+   * plateforme — résolution des dépendances par le fournisseur, pose de `verify_jwt`,
+   * démarrage de la fonction — donc contrairement à un rejeu local, il **prouve** un exercice.
+   *
+   * ## Pourquoi ce n'est pas la production, malgré le même projet
+   *
+   * Le refus existant (`RESTORE_TARGET_IS_PRODUCTION_PROJECT`) protège une chose : qu'une
+   * relecture de la production se fasse passer pour une restauration. Ici le slug déployé est
+   * **différent** de celui de la fonction réelle : la fonction de production n'est ni
+   * remplacée, ni redéployée, ni supprimée. Les deux gardes qui rendent cela vrai sont
+   * `assertTemporarySlug` (le slug ne peut pas être un nom de fonction du registre) et
+   * l'obligation de démonter l'emplacement à la fin.
+   *
+   * ## Pourquoi ce chemin reste refusé par défaut
+   *
+   * Il écrit **dans le projet de production**, fût-ce sous un autre nom. Le mandat interdit
+   * toute mutation de production sans décision explicite : ce chemin est donc décrit,
+   * chiffré et testé, mais **non autorisé** tant que `AUTHORIZED_RESTORE_PROJECT_REFS` reste
+   * vide. Il donne au propriétaire une alternative à coût nul à arbitrer — il ne contourne
+   * pas son arbitrage.
+   */
+  Object.freeze({
+    id: 'TEMP_SLUG_IN_PRODUCTION_PROJECT',
+    label: 'Bundle restauré sous un slug temporaire, dans le projet de production existant',
+    proofOfExercise: true,
+    // Aucun projet, donc aucun calcul supplémentaire : le déploiement s'installe dans
+    // l'infrastructure déjà facturée. Rien à multiplier par une durée.
+    marginalCostUsd: () => 0,
+    worstCaseMonthlyUsd: 0,
+    billingEvidence: [
+      'PRO_PLAN_SUBSCRIPTION',
+      'NO_MIXING_FREE_AND_PAID',
+    ],
+    conditions: [
+      'aucun projet créé, aucun abonnement modifié, aucune dépense : le calcul est déjà facturé',
+      'le slug temporaire ne peut pas être un nom de fonction du registre (assertTemporarySlug)',
+      'la fonction réelle n est ni redéployée, ni remplacée, ni supprimée',
+      'emplacement démonté immédiatement après l exercice ; un slug oublié resterait appelable',
+      'mutation DANS le projet de production : exige une décision nominative explicite, comme tout le reste',
+      'le bundle capturé contient du code de production : l emplacement temporaire doit rester privé',
+    ],
+    unverifiableByAgent: [
+      'acceptation par le propriétaire d une écriture dans le projet de production',
+      'politique de rétention des logs du fournisseur pour l emplacement temporaire',
+    ],
+  }),
 ]);
 
 /**
@@ -225,9 +275,39 @@ function hourlyMicro(hours) {
 }
 
 /**
- * Périmètre que le propriétaire a **explicitement** borné le 26/11.
+ * Refuse un slug temporaire qui pourrait écraser, remplacer ou usurper une fonction réelle.
  *
- * L'arbitrage « CHEMIN B AUTORISÉ » ne dit pas seulement *quel* projet : il fixe aussi une
+ * Le chemin `TEMP_SLUG_IN_PRODUCTION_PROJECT` déploie dans le projet de production. La seule
+ * chose qui l'empêche d'être une mutation de la fonction existante est le **nom** sous lequel
+ * il déploie. Ce prédicat est donc la garde de sécurité de ce chemin, pas une commodité de
+ * nommage : il doit refuser tout nom déjà présent au registre.
+ *
+ * Sont refusés : un nom du registre (même casse, même slug — un déploiement écrase par slug),
+ * la production elle-même, un nom vide, et un nom qui ne porte pas le préfixe temporaire
+ * conventionnel (`tmp-restore-`) — sans quoi rien ne distinguerait l'emplacement d'une
+ * fonction légitime dans une liste de fonctions.
+ *
+ * @param {string} slug Slug envisagé pour l'emplacement temporaire.
+ * @param {{reservedNames?: Iterable<string>}} [options] Noms de fonctions déjà déployées.
+ * @returns {{ok: boolean, reasons: string[]}}
+ */
+export function assertTemporarySlug(slug, options = {}) {
+  const reasons = [];
+  if (typeof slug !== 'string' || slug.trim() === '') {
+    return { ok: false, reasons: ['TEMP_SLUG_MISSING'] };
+  }
+  const s = slug.trim();
+  if (!/^tmp-[a-z0-9][a-z0-9-]*$/.test(s)) reasons.push('TEMP_SLUG_NOT_PREFIXED');
+  if (s === 'production' || s === 'prod') reasons.push('TEMP_SLUG_IS_PRODUCTION');
+  const reserved = new Set([...(options.reservedNames ?? [])].map((n) => String(n).toLowerCase()));
+  // Comparaison insensible à la casse : la plateforme résout un slug de façon normalisée,
+  // donc `Client-Surveillance` écraserait `client-surveillance`.
+  if (reserved.has(s.toLowerCase())) reasons.push('TEMP_SLUG_COLLIDES_WITH_REAL_FUNCTION');
+  return { ok: reasons.length === 0, reasons: [...new Set(reasons)] };
+}
+
+/**
+ * Périmètre que le propriétaire a **explicitement** borné le 26/11.
  * durée et un coût (« cible 2 h, ~0,03 USD ») et impose d'**arrêter** au-delà. Un coût établi
  * sans plafond ne borne donc rien : une autorisation de 1000 heures (13,44 $, soit 500 fois
  * l'enveloppe, et au-delà du pire cas mensuel) était acceptée par le gate alors que le

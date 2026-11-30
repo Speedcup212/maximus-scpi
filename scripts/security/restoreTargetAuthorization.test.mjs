@@ -19,8 +19,10 @@ import {
   TARGET_AUTHORIZATION_REFUSALS,
   OWNER_AUTHORIZED_RESTORE_DRILL_ENVELOPE,
   validateAuthorizedEnvelope,
+  assertTemporarySlug,
 } from './restoreTargetAuthorization.mjs';
 import { AUTHORIZED_RESTORE_PROJECT_REFS } from './restoreProtocol.mjs';
+import { buildManifest } from './edgeFunctionDeploymentManifest.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..', '..');
@@ -87,11 +89,56 @@ test('le projet oublié est chiffré : un exercice non supprimé coûte un Micro
   assert.ok(q.conditions.some((c) => /suppression immédiate/i.test(c)));
 });
 
-test('les deux chemins prouvent un exercice ; aucun ne vaut un rejeu local', () => {
-  assert.equal(RESTORE_DRILL_COST_PATHS.length, 2);
+test('les trois chemins prouvent un exercice ; aucun ne vaut un rejeu local', () => {
+  assert.equal(RESTORE_DRILL_COST_PATHS.length, 3);
   for (const p of RESTORE_DRILL_COST_PATHS) {
     assert.equal(p.proofOfExercise, true, `${p.id} ne prouverait pas un exercice`);
     assert.ok(!/local-replay/i.test(p.id));
+  }
+});
+
+test('le chemin à coût nul dans le projet de production ne crée rien et ne coûte rien', () => {
+  const q = quoteRestoreDrillCost({ pathId: 'TEMP_SLUG_IN_PRODUCTION_PROJECT', hours: 2 });
+  assert.equal(q.ok, true);
+  assert.equal(q.quote.marginalCostUsd, 0);
+  assert.equal(q.quote.worstCaseMonthlyUsd, 0);
+  // Il traverse réellement la plateforme : sans quoi il ne serait qu'un rejeu local déguisé.
+  assert.equal(q.quote.proofOfExercise, true);
+  // Et il reste une mutation de production : le devis doit le dire, pas l'enjoliver.
+  assert.ok(q.quote.conditions.some((c) => /mutation DANS le projet de production/i.test(c)));
+  assert.ok(q.quote.conditions.some((c) => /démonté immédiatement/i.test(c)));
+});
+
+test('un slug temporaire ne peut jamais viser une fonction réelle', () => {
+  const reserved = ['client-surveillance', 'scpi-certified-promote'];
+  // Témoin positif : un préfixe temporaire libre passe.
+  assert.equal(assertTemporarySlug('tmp-restore-scpi-certified-promote', { reservedNames: reserved }).ok, true);
+  // Un nom réel, sans préfixe, est refusé : c'est le cas qui écraserait une fonction.
+  assert.ok(assertTemporarySlug('client-surveillance', { reservedNames: reserved }).reasons.includes('TEMP_SLUG_NOT_PREFIXED'));
+  // Un slug absent ou un nom réservé à la production sont refusés nommément.
+  assert.ok(assertTemporarySlug('', { reservedNames: reserved }).reasons.includes('TEMP_SLUG_MISSING'));
+  assert.ok(assertTemporarySlug('prod', { reservedNames: reserved }).reasons.includes('TEMP_SLUG_IS_PRODUCTION'));
+  // Majuscules refusées : la plateforme normalise, donc un slug non normalisé est ambigu.
+  assert.ok(assertTemporarySlug('tmp-Restore-X', { reservedNames: reserved }).reasons.includes('TEMP_SLUG_NOT_PREFIXED'));
+});
+
+test('un slug temporaire qui collisionne avec une fonction déjà nommée tmp- est refusé', () => {
+  // Le seul cas où un slug préfixé peut écraser une fonction réelle : une fonction porte
+  // déjà ce nom. La comparaison est insensible à la casse, comme la résolution fournisseur.
+  const reserved = ['tmp-restore-orphan'];
+  assert.ok(
+    assertTemporarySlug('tmp-RESTORE-ORPHAN', { reservedNames: reserved }).reasons
+      .includes('TEMP_SLUG_COLLIDES_WITH_REAL_FUNCTION'),
+  );
+  assert.equal(assertTemporarySlug('tmp-restore-orphan-2', { reservedNames: reserved }).ok, true);
+});
+
+test('le slug temporaire refuse une collision avec le registre réel du dépôt', () => {
+  const names = buildManifest(() => undefined).functions.map((f) => f.name);
+  // Un slug construit en préfixant un vrai nom reste libre ; sans préfixe, il collisionne.
+  for (const n of names.slice(0, 5)) {
+    assert.equal(assertTemporarySlug(`tmp-restore-${n}`, { reservedNames: names }).ok, true, n);
+    assert.ok(assertTemporarySlug(n, { reservedNames: names }).reasons.includes('TEMP_SLUG_NOT_PREFIXED'), n);
   }
 });
 

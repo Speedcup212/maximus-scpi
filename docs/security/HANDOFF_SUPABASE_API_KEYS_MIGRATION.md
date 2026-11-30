@@ -1743,6 +1743,28 @@ est donc **facturé**, quel que soit son usage. Les chiffres ci-dessous sont rel
 | Organisation **Free séparée**, aucune donnée client | **0 €** | 0 € | quota de **2 projets actifs** par organisation, décompté sur **tous** les membres Owner/Admin — **non inventoriable par l'agent** ; existence d'une organisation Free séparée |
 | Projet vide dans l'organisation **Pro** | **0,01344 $/h** (Micro, heure entamée facturée en entier) | **~10 $/mois** si non supprimé | consommation réelle du crédit de calcul sur le cycle en cours |
 
+**Troisième chemin, à coût nul : un slug temporaire dans le projet de production** (ajouté le
+30/11, `TEMP_SLUG_IN_PRODUCTION_PROJECT`). Aucun projet créé, aucun abonnement changé, aucune
+dépense — le calcul utilisé est déjà facturé — et pourtant un exercice **réel** : le bundle
+capturé est déployé par la plateforme, ses dépendances sont résolues par elle, `verify_jwt`
+est posé et la fonction démarre. Un `local-replay` ne fait rien de tout cela.
+
+| Chemin | Coût exact | Ce qui le rend sûr |
+|---|---|---|
+| `TEMP_SLUG_IN_PRODUCTION_PROJECT` | **0 $** (2 h comme 0,5 h : rien n'est facturé à l'heure, aucun calcul supplémentaire) | `assertTemporarySlug` refuse tout nom de fonction du registre, la production, un nom vide et un slug non préfixé `tmp-` |
+
+Ce chemin est **décrit, chiffré et testé, mais non autorisé** : il écrit dans le projet de
+production, fût-ce sous un autre nom, et le mandat interdit toute mutation de production sans
+décision explicite. Il donne au propriétaire une alternative à coût nul — il ne contourne pas
+son arbitrage. `AUTHORIZED_RESTORE_PROJECT_REFS` reste `Object.freeze([])`.
+
+**Pourquoi le crédit de 10 $ ne rend pas le projet jetable gratuit** : il couvre **un seul**
+Micro, et les quatre projets existants le consomment déjà. Un projet supplémentaire est
+facturé en entier. Le coût d'un exercice de deux heures est donc de l'ordre de **0,03 $** —
+négligeable, mais **réel**, et c'est cette différence qui exige une décision explicite plutôt
+qu'un raisonnement « c'est gratuit ». À l'inverse, le risque n'est pas l'exercice : c'est le
+**projet laissé actif**, qui coûte ~10 $/mois. D'où la condition de suppression immédiate.
+
 Les tarifs qui fondent le second chemin, cités avec leur phrase source :
 
 | Tarif | Valeur | Phrase officielle |
