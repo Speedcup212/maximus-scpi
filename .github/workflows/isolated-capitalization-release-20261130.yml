@@ -1,4 +1,4 @@
-name: Production capitalization smoke (read only)
+name: PGA comparator preview smoke (read only)
 on:
   push:
     branches: ['recovery/t3-dual-pdf-20261130']
@@ -16,45 +16,63 @@ jobs:
       - run: |
           python -m pip install --disable-pip-version-check playwright==1.56.0
           python -m playwright install chromium
-      - name: Read public comparator in browser
+      - name: Verify annual PGA value, year, link and missing data in the isolated preview
         run: |
           mkdir -p evidence
           python - <<'PY'
-          import json,re
+          import json,re,time
           from playwright.sync_api import sync_playwright
-          def smoke(base,label):
-              with sync_playwright() as pw:
-                  browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
-                  page=browser.new_page(viewport={'width':1920,'height':1080})
+          base='https://deploy-preview-488--maximusscpi.netlify.app/comparateur-scpi/'
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
+              page=browser.new_page(viewport={'width':1920,'height':1080})
+              def open_analysis(name):
+                  h=page.get_by_role('heading',name=name,exact=True).first
+                  h.wait_for(timeout=20000)
+                  card=h.locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
+                  pga=card.get_by_text(re.compile(r'^PGA(?: 20\d{2})?\s*:')).first
+                  pga.wait_for(timeout=15000)
+                  info=pga.inner_text()
+                  links=pga.locator('xpath=self::a').all()
+                  href=links[0].get_attribute('href') if links else pga.locator('a').first.get_attribute('href') if pga.locator('a').count() else None
+                  card.get_by_text('Analyser',exact=True).click(force=True)
+                  modal=page.locator('div.fixed.inset-0').filter(has=page.get_by_test_id('scpi-pga-metric')).last
+                  metric=modal.get_by_test_id('scpi-pga-metric')
+                  metric.wait_for(timeout=5000)
+                  return modal,metric,info,href
+              for attempt in range(12):
                   try:
-                      page.goto(base+'/comparateur-scpi/',wait_until='domcontentloaded',timeout=45000)
-                      h=page.get_by_role('heading',name='Iroko Zen',exact=True).first
-                      h.wait_for(timeout=45000)
-                      card=h.locator('xpath=ancestor::div[contains(@class,"rounded-2xl")][1]')
-                      details=card.get_by_text('Voir plus de détails',exact=True)
-                      if details.count():details.click(force=True)
-                      cap=card.get_by_text('Capitalisation',exact=True).first.locator('xpath=..')
-                      cap.wait_for(timeout=15000)
-                      value=cap.inner_text()
-                      if not re.search(r'1[,.]7\s*Md€|1[\s\u202f\u00a0]*700\s*M€',value):raise RuntimeError('Wrong card capitalization: '+value[:100])
-                      card.get_by_text('Analyser',exact=True).click(force=True)
-                      page.wait_for_timeout(1200)
-                      modal=page.locator('div.fixed.inset-0').filter(has=page.locator('div.text-xs.text-slate-400').get_by_text('Capitalisation',exact=True)).last
-                      amount=modal.locator('div.text-xs.text-slate-400').filter(has_text=re.compile(r'^Capitalisation$')).locator('xpath=../following-sibling::div[1]')
-                      amount.wait_for(timeout=15000)
-                      modal_value=amount.inner_text()
-                      values=[value,modal_value]
-                      print('PRODUCTION_CARD_AND_MODAL '+json.dumps(values,ensure_ascii=False),flush=True)
-                      if not re.search(r'1[,.]7\s*Md€|1[\s\u202f\u00a0]*700\s*M€',modal_value):raise RuntimeError('Wrong modal capitalization: '+modal_value)
-                      page.screenshot(path='evidence/'+label+'.png',full_page=False)
-                      print('SMOKE_'+label.upper()+' '+json.dumps(values,ensure_ascii=False),flush=True)
-                  finally:browser.close()
-          smoke('https://maximusscpi.com','production')
+                      page.goto(base,wait_until='domcontentloaded',timeout=20000)
+                      modal,metric,info,href=open_analysis('NCap Continent')
+                      break
+                  except Exception:
+                      if attempt==11:raise
+                      time.sleep(8)
+              value=metric.inner_text()
+              assert re.search(r'PGA 2025\s*:\s*7,10\s*%',info),info
+              assert re.search(r'PGA 2025\s+7,10\s*%',value),value
+              link=metric.get_by_role('link',name='Publication officielle')
+              assert href and link.get_attribute('href')==href,'source URL mismatch'
+              assert modal.get_by_text(re.compile(r'^Taux de distribution brut 2025$')).count()>0,'annual TD label missing'
+              grid=metric.locator('xpath=..')
+              assert grid.evaluate('(e) => e.children.length')==6,'six KPIs required'
+              page.screenshot(path='evidence/ncap-pga.png')
+              print('NCA_PGA_PARITY '+json.dumps({'card':info,'modal':value,'same_source':True,'kpis':6},ensure_ascii=False),flush=True)
+              page.goto(base,wait_until='domcontentloaded',timeout=20000)
+              modal,metric,info,href=open_analysis('Iroko Zen')
+              value=metric.inner_text()
+              assert 'non disponible' in info.lower() and 'Non disponible' in value,(info,value)
+              assert not metric.get_by_role('link').count(),'unverified PGA has a source link'
+              cap=modal.locator('div.text-xs.text-slate-400').filter(has_text=re.compile(r'^Capitalisation$')).locator('xpath=../following-sibling::div[1]').inner_text()
+              assert cap=='1,7 Md€',cap
+              page.screenshot(path='evidence/iroko-pga.png')
+              print('IROKO_PGA_MISSING_CAP_PARITY '+json.dumps({'card':info,'modal':value,'capitalisation':cap},ensure_ascii=False),flush=True)
+              browser.close()
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: production-capitalization-check
+          name: pga-preview-proof
           path: evidence/
           retention-days: 7
           if-no-files-found: warn
