@@ -16,6 +16,7 @@ import { getScpiDatedDiscount } from '../../utils/scpiDatedDiscount';
 import { aggregateCountryGeographyRows } from '../../utils/scpiGeography';
 import { annualReferenceYear, metricDateLabel } from '../../utils/scpiFinancialProvenance';
 import SriRiskProfileBlock from '../shared/SriRiskProfileBlock';
+import PgaMetricCard from '../PgaMetricCard';
 import type { ScpiScores } from '../../utils/scpiScoring';
 
 interface AnalysisDetailModalProps {
@@ -128,7 +129,7 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
 
   // Annual distribution and debt belong to the source-year, not the current bulletin.
   const countryGeography = aggregateCountryGeographyRows(scpi.geography);
-  const distributionYear=annualReferenceYear(scpiForAnalysis?.distributionReferencePeriod);
+  const distributionYear=annualReferenceYear(scpi.distributionReferencePeriod);
   const debtYear=annualReferenceYear(scpiForAnalysis?.debtReferencePeriod);
 
   // Récupérer les avantages et inconvénients
@@ -218,7 +219,7 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
               <BarChart3 className="w-6 h-6 text-cyan-400" />
               Chiffres clés
             </h3>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
               {/* Taux de distribution */}
               <div className="bg-slate-800/50 rounded-lg p-5 border border-slate-600 hover:bg-slate-800/70 transition-colors">
                 <div className="flex items-center gap-2 mb-2">
@@ -228,7 +229,7 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
                   </div>
                 </div>
                 <div className="text-2xl font-bold text-emerald-400">
-                  {(scpiForAnalysis?.yield ?? scpi.yield).toFixed(2)}%
+                  {scpi.yield.toFixed(2)}%
                 </div>
                 <div className="mt-2 pt-2 border-t border-slate-600">
                   <div className="text-[10px] text-slate-500 leading-tight">
@@ -236,6 +237,9 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
                   </div>
                 </div>
               </div>
+
+              {/* PGA — même snapshot et mêmes contrôles QA que la carte du comparateur */}
+              <PgaMetricCard scpi={scpi} variant="analysis" />
 
               {/* TOF */}
               <div className="bg-slate-800/50 rounded-lg p-5 border border-slate-600 hover:bg-slate-800/70 transition-colors">
