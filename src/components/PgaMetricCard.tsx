@@ -1,9 +1,10 @@
 import React from 'react';
+import { TrendingUp } from 'lucide-react';
 import { formatPga, getPgaDisplayInfo, type PgaData } from '../utils/scpiPga';
 
 type Props = {
   scpi: PgaData;
-  variant?: 'hero' | 'surface';
+  variant?: 'hero' | 'surface' | 'analysis';
   className?: string;
 };
 
@@ -14,6 +15,29 @@ type Props = {
 export default function PgaMetricCard({ scpi, variant = 'hero', className = '' }: Props) {
   const info = getPgaDisplayInfo(scpi);
   const hero = variant === 'hero';
+  if (variant === 'analysis') {
+    return (
+      <section data-testid="scpi-pga-metric" aria-label="Performance globale annuelle de la SCPI"
+        className={`min-w-0 bg-slate-800/50 rounded-lg p-5 border border-slate-600 hover:bg-slate-800/70 transition-colors ${className}`}>
+        <div className="flex items-center gap-2 mb-2">
+          <TrendingUp className="w-4 h-4 shrink-0 text-emerald-400" />
+          <div className="text-xs text-slate-400">PGA{info.year ? ` ${info.year}` : ''}</div>
+        </div>
+        <div className={`font-bold tabular-nums ${info.available ? 'text-2xl text-emerald-400' : 'text-sm text-slate-300'}`}>
+          {info.available ? formatPga(info.value!) : 'Non disponible'}
+        </div>
+        <p className="mt-2 text-[10px] text-slate-400 leading-tight">
+          Performance globale annuelle : distribution + variation du prix de part.
+        </p>
+        {info.available && info.sourceUrl && (
+          <a href={info.sourceUrl} target="_blank" rel="noopener noreferrer"
+            className="mt-1 inline-block text-[10px] text-slate-300 underline underline-offset-2">
+            Publication officielle
+          </a>
+        )}
+      </section>
+    );
+  }
   return (
     <section data-testid="scpi-pga-metric" aria-label="Performance globale annuelle de la SCPI"
       className={`${hero
