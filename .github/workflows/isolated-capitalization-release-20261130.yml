@@ -39,9 +39,13 @@ jobs:
                       if not re.search(r'1[,.]7\s*Md€|1[\s\u202f\u00a0]*700\s*M€',value):raise RuntimeError('Wrong card capitalization: '+value[:100])
                       card.get_by_text('Analyser',exact=True).click(force=True)
                       page.wait_for_timeout(1200)
-                      caps=page.get_by_text('Capitalisation',exact=True).all()
-                      values=[c.locator('xpath=..').inner_text() for c in caps if c.is_visible()]
-                      if len(values)<2 or not all(re.search(r'1[,.]7\s*Md€|1[\s\u202f\u00a0]*700\s*M€',v) for v in values):raise RuntimeError('Card/modal parity failure: '+str(values)[:250])
+                      modal=page.locator('div.fixed.inset-0').filter(has=page.locator('div.text-xs.text-slate-400').get_by_text('Capitalisation',exact=True)).last
+                      amount=modal.locator('div.text-xs.text-slate-400').filter(has_text=re.compile(r'^Capitalisation$')).locator('xpath=../following-sibling::div[1]')
+                      amount.wait_for(timeout=15000)
+                      modal_value=amount.inner_text()
+                      values=[value,modal_value]
+                      print('PRODUCTION_CARD_AND_MODAL '+json.dumps(values,ensure_ascii=False),flush=True)
+                      if not re.search(r'1[,.]7\s*Md€|1[\s\u202f\u00a0]*700\s*M€',modal_value):raise RuntimeError('Wrong modal capitalization: '+modal_value)
                       page.screenshot(path='evidence/'+label+'.png',full_page=False)
                       print('SMOKE_'+label.upper()+' '+json.dumps(values,ensure_ascii=False),flush=True)
                   finally:browser.close()
