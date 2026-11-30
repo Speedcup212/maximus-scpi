@@ -28,6 +28,10 @@ jobs:
           # Recovery doit certifier le contenu exact de la branche candidate,
           # sans embarquer les commits parallèles présents sur main.
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          # Le dossier de clôture sécurité mesure son diff isolé contre `origin/main` :
+          # un clone en profondeur 1 ne peut pas, et le dossier refuse alors de se produire
+          # (DOSSIER_DIFF_UNAVAILABLE) plutôt que de déclarer un périmètre qu'il n'a pas vu.
+          fetch-depth: 0
 
       - name: Verify checked SHA
         shell: bash
@@ -69,6 +73,22 @@ jobs:
           node scripts/security/recoveredOrphanSources.mjs --provenance scripts/security/recovered-orphan-provenance-20261129.json
           node scripts/security/edgeFunctionDeploymentManifest.mjs --check
           node scripts/security/restoreTargetAuthorization.mjs --check
+
+      - name: Security closure dossier — isolated diff, key consumers, attributed remaining work
+        # Deux contrôles distincts, et le second est celui qui porte la preuve :
+        #  - `--check` valide les propriétés sur le registre (attribution complète, lectures
+        #    legacy prouvées repli, aucun bloqueur perdu, aucune valeur secrète) ;
+        #  - `--base` mesure le diff isolé et refuse toute surface protégée. Sans référence
+        #    de base, le dossier REFUSE de se produire : un lot non mesurable ne peut pas
+        #    déclarer son isolation.
+        run: |
+          node --test scripts/security/securityClosureDossier.test.mjs
+          node scripts/security/securityClosureDossier.mjs --check
+          git fetch --no-tags origin main
+          node scripts/security/securityClosureDossier.mjs --base origin/main --out "$RUNNER_TEMP/security-closure-dossier.md" \
+            && echo "::notice::Dossier de clôture: verdict clos (aucun bloqueur)." \
+            || echo "::notice::Dossier de clôture produit : verdict OPEN_BLOCKERS (attendu tant que la migration n'est pas terminée). La CI ne prétend PAS que la migration est close."
+          cat "$RUNNER_TEMP/security-closure-dossier.md"
 
       - name: Historical agents queue inventory and diagnosis
         run: node --test scripts/agents/agentsQueueDiagnostic.test.mjs
