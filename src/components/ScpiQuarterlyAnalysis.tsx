@@ -11,6 +11,7 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import certifiedCohort from '../data/certified_scpi_cohort.json';
 import { classifyTofOccupation } from '../utils/surveillanceSignals';
 import {
   freshnessLabel,
@@ -39,6 +40,18 @@ type BulletinAnalysisRow = {
   watch_points: AnalysisSignal[] | null;
   generated_at: string | null;
 };
+
+export const ANALYSIS_NOT_PUBLISHED_TITLE = 'Analyse trimestrielle non publiée';
+export const ANALYSIS_NOT_PUBLISHED_TEXT =
+  'Les données de cette SCPI font l’objet d’un contrôle indépendant complémentaire. ' +
+  'L’analyse sera affichée une fois ce contrôle terminé.';
+
+const publishedSlugs = new Set<string>(
+  Array.isArray((certifiedCohort as { slugs?: unknown }).slugs)
+    ? ((certifiedCohort as { slugs: unknown[] }).slugs).map(String)
+    : []
+);
+export const isPublishedScpi = (slug: string): boolean => publishedSlugs.has(slug);
 
 interface ScpiQuarterlyAnalysisProps {
   scpiKey: string;
@@ -128,6 +141,7 @@ const SignalList: React.FC<{
 
 const ScpiQuarterlyAnalysis: React.FC<ScpiQuarterlyAnalysisProps> = ({ scpiKey, inline = false }) => {
   const [analysis, setAnalysis] = useState<BulletinAnalysisRow | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [portalTarget, setPortalTarget] = useState<Element | null>(null);
 
   const slug = useMemo(
@@ -153,9 +167,11 @@ const ScpiQuarterlyAnalysis: React.FC<ScpiQuarterlyAnalysisProps> = ({ scpiKey, 
         return;
       }
       if (data) setAnalysis(data as BulletinAnalysisRow);
+      setLoaded(true);
     };
 
     setAnalysis(null);
+    setLoaded(false);
     void load();
     return () => {
       cancelled = true;
@@ -189,7 +205,22 @@ const ScpiQuarterlyAnalysis: React.FC<ScpiQuarterlyAnalysisProps> = ({ scpiKey, 
     return () => observer.disconnect();
   }, [inline, slug]);
 
-  if (!analysis || (!inline && !portalTarget)) return null;
+  if (!inline && !portalTarget) return null;
+  if (!analysis) {
+    // Analyse non exposée par la base (verrou de certification #311) pour une SCPI publiée :
+    // explication neutre et exacte, sans aucune affirmation de certification.
+    if (!loaded || !isPublishedScpi(slug)) return null;
+    const pending = (
+      <div className="mt-6 rounded-3xl border border-slate-700 bg-slate-900/60 p-5 sm:p-6" data-testid="analysis-not-published">
+        <div className="inline-flex items-center gap-2 text-lg font-bold text-white">
+          <FileSearch className="h-5 w-5 text-slate-300" />
+          {ANALYSIS_NOT_PUBLISHED_TITLE}
+        </div>
+        <p className="mt-2 text-sm leading-6 text-slate-300">{ANALYSIS_NOT_PUBLISHED_TEXT}</p>
+      </div>
+    );
+    return inline ? pending : createPortal(pending, portalTarget as Element);
+  }
 
   const improvements = (Array.isArray(analysis.improvements) ? analysis.improvements : []).map(sanitizeAnalysisSignal);
   const deteriorations = (Array.isArray(analysis.deteriorations) ? analysis.deteriorations : []).map(sanitizeAnalysisSignal);
