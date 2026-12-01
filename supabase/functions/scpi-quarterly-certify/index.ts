@@ -1,0 +1,25 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { readServiceKey } from "../_shared/serviceKey.ts";
+
+const UA='Mozilla/5.0 (compatible; MaximusSCPI-QuarterlyCertify/1.0; +https://maximusscpi.com)';
+async function sha(s:string){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const num=(s:string)=>Number(String(s).replace(',','.'));
+function expectedPeriodText(period:string,text:string){const m=/^(20\d{2})-T([1-4])$/.exec(period);if(!m)return false;const y=m[1],q=m[2],yy=y.slice(2);const t=text.normalize('NFD').replace(/[\u0300-\u036f]/g,' ').replace(/\s+/g,' ');const ordinal:any={'1':'1(?:er|e|eme)?','2':'2(?:e|eme)?','3':'3(?:e|eme)?','4':'4(?:e|eme)?'};return new RegExp(`(?:T|Q)\\s*${q}\\s*[-_/ ]?\\s*(?:${y}|${yy})`,'i').test(t)||new RegExp(`${ordinal[q]}\\s*trimestre[^0-9]{0,25}${y}`,'i').test(t)||new RegExp(`${y}[^0-9]{0,25}${ordinal[q]}\\s*trimestre`,'i').test(t)}
+function parseTof(period:string,text:string){const m=/^(20\d{2})-T([1-4])$/.exec(period);if(!m)return null;const y=m[1],q=m[2],yy=y.slice(2);const t=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘]/g,"'").replace(/\s+/g,' ');const patterns=[new RegExp(`TOF\\s*${q}T${yy}\\s*[:=-]?\\s*(\\d{2,3}(?:[.,]\\d+)?)\\s*%`,'i'),new RegExp(`(?:taux\\s+d[' ]occupation\\s+financier)(?:\\s+moyen)?[^%]{0,160}?(?:${q}(?:er|e|eme)?\\s+trimestre|${q}T${yy})[^%]{0,120}?(\\d{2,3}(?:[.,]\\d+)?)\\s*%`,'i'),new RegExp(`(?:${q}(?:er|e|eme)?\\s+trimestre[^%]{0,120}?taux\\s+d[' ]occupation\\s+financier)[^%]{0,120}?(\\d{2,3}(?:[.,]\\d+)?)\\s*%`,'i')];for(const r of patterns){const z=r.exec(t);if(z?.[1]){const v=num(z[1]);if(v>=50&&v<=100)return v}}return null}
+Deno.serve(async(req:Request)=>{
+ if(req.method!=='POST')return Response.json({error:'POST required'},{status:405});
+ const base=Deno.env.get('SUPABASE_URL')||'',key=readServiceKey((k)=>Deno.env.get(k),"scpi_agents");if(!base||!key)return Response.json({error:'runtime config missing'},{status:500});
+ const db=createClient(base,key,{auth:{persistSession:false,autoRefreshToken:false}});
+ const token=req.headers.get('x-cron-token')||'',hash=await sha(token);const {data:cfg}=await db.from('scpi_bulletin_runtime_config').select('value').eq('key','cron_token_sha256').maybeSingle();if(!token||!cfg||cfg.value!==hash)return Response.json({error:'unauthorized'},{status:401});
+ let body:any={};try{body=await req.json()}catch{};const slug=String(body.slug||'');if(!slug)return Response.json({error:'slug required'},{status:400});
+ const {data:jobs,error}=await db.rpc('claim_scpi_review_job',{p_slug:slug});if(error)return Response.json({error:error.message},{status:500});const job=jobs?.[0];if(!job)return Response.json({ok:true,status:'idle',slug});
+ try{
+  const r=await fetch(job.source_url,{redirect:'follow',headers:{'User-Agent':UA,'Accept':'application/pdf,*/*;q=0.8'}});if(!r.ok)throw new Error(`HTTP ${r.status}`);const b=new Uint8Array(await r.arrayBuffer());if(new TextDecoder().decode(b.slice(0,4))!=='%PDF')throw new Error('not_pdf');const unpdf:any=await import('npm:unpdf@0.12.1');const pdf=await unpdf.getDocumentProxy(b);const out=await unpdf.extractText(pdf,{mergePages:true});const text=String(out?.text||'');
+  const identity=slug==='efimmo-1'?/\bEFIMMO\s*1\b/i.test(text):slug==='immorente'?/\bIMMORENTE\b/i.test(text):true;if(!identity)throw new Error('product_identity_mismatch');if(!expectedPeriodText(job.source_period,text))throw new Error('period_identity_mismatch');const tof=parseTof(job.source_period,text);if(tof==null)throw new Error('tof_not_found');
+  await db.from('scpi_indicator_history').update({qa_status:'invalid_superseded',source_confidence:0}).eq('scpi_slug',slug).eq('source_period',job.source_period).neq('qa_status','manual_verified_official');
+  await db.from('scpi_indicator_history').insert({scpi_slug:slug,snapshot_at:new Date().toISOString(),source_period:job.source_period,source_type:'official_bulletin_historical',source_document:job.source_document,source_url:job.source_url,tof,qa_status:'auto_verified_product_period_tof',source_confidence:1});
+  await db.from('scpi_backfill_queue').update({status:'already_loaded',verification_status:'product_period_tof_verified',last_error:null,updated_at:new Date().toISOString()}).eq('id',job.id);
+  await db.rpc('mark_scpi_changed',{p_slug:slug});return Response.json({ok:true,slug,period:job.source_period,tof});
+ }catch(e){const msg=e instanceof Error?e.message:String(e);await db.from('scpi_backfill_queue').update({status:'qa_review',verification_status:'needs_review',last_error:msg.slice(0,400),updated_at:new Date().toISOString()}).eq('id',job.id);return Response.json({ok:false,slug,period:job.source_period,error:msg});}
+});

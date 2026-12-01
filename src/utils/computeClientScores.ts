@@ -48,7 +48,9 @@ export function mapScpiExtendedToInput(scpi: SCPIExtended): ScpiInput {
     tof: Number.isFinite(scpi.tof) ? scpi.tof : null,
     endettement: scpi.ltv ?? null,
     sfdr: scpi.sfdr ?? null,
-    capitalisation: parseCapitalisationToMeur(scpi.capitalization),
+    capitalisation: scpi.capitalizationEuros === undefined
+      ? parseCapitalisationToMeur(scpi.capitalization)
+      : scpi.capitalizationEuros === null ? null : scpi.capitalizationEuros / 1_000_000,
     delai_jouissance: scpi.delaiJouissance ?? null,
     prix_souscription: Number.isFinite(scpi.price) ? scpi.price : null,
     // The *value* may be disclosed from its own official source even if

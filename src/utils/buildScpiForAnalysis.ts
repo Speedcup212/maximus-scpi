@@ -20,6 +20,7 @@ import { Scpi } from '../types/scpi';
 export interface AnalysisDisplaySource {
   name: string;
   price?: number | null;
+  capitalizationEuros?: number | null;
   reconstitutionValue?: number | null;
   valeurReconstitution?: number | null;
   discountQaStatus?: 'publishable' | 'manual_review' | 'excluded_non_scpi';
@@ -45,6 +46,8 @@ export function buildScpiForAnalysis(
 
   return {
     ...base,
+    capitalization: displayScpi.capitalizationEuros === undefined
+      ? base.capitalization : (displayScpi.capitalizationEuros ?? 0),
     price: displayScpi.price ?? base.price,
     valeurReconstitution: displayedVr ?? undefined,
     discountQaStatus: displayScpi.discountQaStatus ?? base.discountQaStatus,
