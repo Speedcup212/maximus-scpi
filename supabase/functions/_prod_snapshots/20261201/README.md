@@ -28,3 +28,19 @@ Donc : version déployée = octets de production + patch de clé, rien d'autre.
 
 Redéployer le fichier de ce dossier sous le même nom, `verify_jwt=false`, point d'entrée
 unique `index.ts`. Ces fichiers n'ont aucune dépendance locale.
+
+## Lot 2 (même jour)
+
+| Fonction | Source déployée | Preuve |
+|---|---|---|
+| `scpi-bulletin-replay-oidc` | `supabase/functions/scpi-bulletin-replay-oidc/index.ts` (main) | diff main ↔ production : import + ligne de clé uniquement |
+| `scpi-release-certification-oidc` | `supabase/functions/scpi-release-certification-oidc/index.ts` (main) | idem |
+| `scpi-corum-document-oidc` | `supabase/functions/scpi-corum-document-oidc/index.ts` (main) | idem |
+| `scpi-certified-promote` | `supabase/functions/_deploy/20261201/scpi-certified-promote/index.ts` | production + import + ligne de clé |
+
+Les sources de production de ce lot ont été relevées le 01/12 et contrôlées par différence
+avec les versions du dépôt : seules les lignes attendues diffèrent, ce qui valide le relevé.
+
+`scpi-certified-promote` : la version du dépôt contient un contrôle supplémentaire
+(`WITHDRAWAL_MISLABELLED_AS_SUBSCRIPTION`) qui n'a jamais été déployé. Il n'est pas
+déployé ici (changement de clé uniquement) ; son déploiement reste une décision à part.
