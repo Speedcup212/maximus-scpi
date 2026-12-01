@@ -33,6 +33,26 @@ Registre des preuves. Ticket de suivi : #459.
 4. Suppression dans le dashboard des Edge Functions retirées (stubs 410) et de `scpi-pdf-text-test`.
 5. WARN advisor non bloquants : `function_search_path_mutable` (17), `extension_in_public` (2), exposition pg_graphql des tables (lignes protégées par la RLS), protection des mots de passe compromis (Auth).
 
+## Rotation de la clé `secretkey` (`sb_secret_PArih…`, exposée dans Netlify jusqu'au 01/12)
+
+Constat : la variable réservée `SUPABASE_SERVICE_ROLE_KEY` des Edge Functions fournit `secretkey`
+et n'est pas modifiable. Les fonctions qui la lisent doivent passer sur une clé nommée avant la
+suppression de `secretkey`. Clés créées le 01/12 : `default` (Edge Functions, lecture par défaut),
+`rotation_20261201` (Netlify).
+
+| Lot | Fonctions | État |
+|---|---|---|
+| #495 | 13 fonctions (workers, annual-*, backfill-*, historical, product-page, quarterly, strict-tof, norma) | Déployées 01/12, clé `scpi_agents`, démarrage vérifié |
+| #496 | `scpi-certified-promote`, `scpi-bulletin-replay-oidc`, `scpi-release-certification-oidc`, `scpi-corum-document-oidc` | Déployées 01/12, démarrage vérifié |
+| Reste | `maximus-scpi-ocr-oidc`, `calendly-webhook`, `send-simulation-email`, `send-lead-notification`, `client-surveillance` | À migrer avant suppression (sources de production à relever : le dépôt diverge) |
+| Netlify | `SUPABASE_SERVICE_ROLE_KEY` → `rotation_20261201` | Action propriétaire, puis déploiement production |
+
+Méthode de déploiement : point d'entrée d'une ligne important la source épinglée sur un commit de
+`main` (contenu immuable). Preuve « clé uniquement » par empreinte SHA-256 ou par différence avec
+le dépôt. Restauration : `supabase/functions/_prod_snapshots/20261201/`.
+
+Suppression de `secretkey` : uniquement après 24 h sans trafic `sb_secret_PArih` (journaux edge).
+
 ## Incident lié : « Plugin Error » des deploys `1c9eb71` et `cd2108e` (01/12, 09:44-09:49)
 
 Deux pushes sur `main` à une minute d'intervalle. La CI « Build verification » de `1c9eb71` a été annulée par celle de `cd2108e` ; l'étape post-déploiement du plugin exige une CI verte pour le SHA exact et la correspondance du manifeste en ligne. Le deploy suivant (`226d8a9`) a exécuté le plugin sans erreur. Règle : un seul chemin vers `main`, par PR.
