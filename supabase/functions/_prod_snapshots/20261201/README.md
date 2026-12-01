@@ -44,3 +44,15 @@ avec les versions du dépôt : seules les lignes attendues diffèrent, ce qui va
 `scpi-certified-promote` : la version du dépôt contient un contrôle supplémentaire
 (`WITHDRAWAL_MISLABELLED_AS_SUBSCRIPTION`) qui n'a jamais été déployé. Il n'est pas
 déployé ici (changement de clé uniquement) ; son déploiement reste une décision à part.
+
+## Lot 3 (même jour) — fonctions rarement appelées
+
+| Fonction | Référence de contrôle du relevé de production | Résultat |
+|---|---|---|
+| `calendly-webhook` | commit `0242ad8e` | identique |
+| `send-simulation-email` | commit `d0024a16` | `logic.ts` identique ; `index.ts` : une seule ligne diffère (`json(200, { ok: true })` sans `origin`, version de production conservée) |
+| `send-lead-notification` | PR #429 (`c3173f77`) | `index.ts` identique ; `logic.ts` repris de ce commit (version unique de l'historique, déployée avec cet `index.ts`) |
+| `maximus-scpi-ocr-oidc` | commit `0a35bc99` | `index.ts` et `historicalIdentity.mjs` identiques |
+| `client-surveillance` | aucune version identique dans l'historique | relevé simple, non contrôlé par différence |
+
+Sources déployées : `supabase/functions/_deploy/20261201/<nom>/` = production + import + ligne de clé.
