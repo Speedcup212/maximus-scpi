@@ -14,6 +14,10 @@ Registre des preuves. Ticket de suivi : #459.
 | `sender-add-contact` v8 | Redéployée en `verify_jwt=false` + `requireApiKey` (v7 de février : code invalide, ne démarrait pas) | 401 sans clé ; 401 clé fausse ; 400 « Email is required » avec la clé publishable |
 | Netlify | `SUPABASE_SERVICE_ROLE_KEY`, `BREVO_API_KEY`, `ORIAS_API_KEY` marquées secrètes, valeur Local development vidée | API Netlify : `is_secret=true` pour les 3 |
 | Données clients | RLS active, anon en insertion seule, aucune lecture anon | Requête publishable sur `contact_submissions` : `[]` |
+| SEC-20261201-03 | 4 vues de trajectoire en `security_invoker` ; 7 Edge Functions orphelines remplacées par un stub HTTP 410 (#493) | Lignes publiques identiques avant/après ; sources archivées dans `supabase/functions/_retired/` |
+| Clés legacy | JWT `anon` et `service_role` désactivés le 01/12 à 10:21:02 UTC (dashboard, réversible) | Clé legacy : HTTP 401 « Legacy API keys are disabled » ; sb_publishable : 200 ; Edge Functions sb_secret : 200/204 ; cron : 0 échec ; crash test PASS_100 69/69 ; 0 incident watchdog ; Netlify 200/301 |
+| SEC-20261201-04 | Écritures anon/authenticated retirées sur 2 vues `SECURITY DEFINER` auto-modifiables ; `scpi_annual_fundamentals_certified` passée en `security_invoker` | Avant : `UPDATE`/`DELETE` anon acceptés (RLS contournée, 324 exercices certifiés exposés en écriture). Après : `permission denied` ; service_role 324 lignes, crash test 69/69 identiques ; advisor : 0 ERROR |
+| Fonctions `SECURITY DEFINER` exécutables par anon | 8 restantes, toutes `STABLE` (helpers RLS et lecture de preuves) | Aucune ne peut écrire (une fonction `STABLE` ne peut pas exécuter d'écriture) |
 
 ## Inventaire des clés legacy (journaux Supabase, 27/11 → 01/12)
 
@@ -23,10 +27,11 @@ Registre des preuves. Ticket de suivi : #459.
 
 ## Reste à faire
 
-1. Observer 24 h sans requête legacy, puis désactiver les clés legacy (dashboard Supabase, réversible).
-2. Secrets GitHub `VITE_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` : à remplacer par les nouvelles clés (workflows retirés ou manuels).
-3. Cinq vues `SECURITY DEFINER` de trajectoire (lecture publique volontaire, sans données clients) : conversion avec politiques RLS dédiées.
-4. Rotation de la clé `sb_secret` stockée en clair dans Netlify jusqu'au 01/12.
+1. Contrôle J+1 après désactivation des clés legacy (02/12).
+2. Secrets GitHub `VITE_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` : à remplacer par les nouvelles clés (workflows manuels ; les anciennes valeurs sont désormais refusées).
+3. Rotation de la clé `sb_secret` stockée en clair dans Netlify jusqu'au 01/12 (utilisée aussi par les Edge Functions : rotation planifiée).
+4. Suppression dans le dashboard des Edge Functions retirées (stubs 410) et de `scpi-pdf-text-test`.
+5. WARN advisor non bloquants : `function_search_path_mutable` (17), `extension_in_public` (2), exposition pg_graphql des tables (lignes protégées par la RLS), protection des mots de passe compromis (Auth).
 
 ## Incident lié : « Plugin Error » des deploys `1c9eb71` et `cd2108e` (01/12, 09:44-09:49)
 
