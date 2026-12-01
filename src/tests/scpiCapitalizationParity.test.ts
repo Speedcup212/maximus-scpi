@@ -32,10 +32,16 @@ describe('capitalisation canonique commune aux cartes et à la modale', () => {
     expect(enrichScpiExtended(extended, []).capitalization).toBe('n.d.');
   });
 
-  it('conserve les unités et la précision', () => {
+  it('limite la précision visuelle à deux décimales sans modifier les euros canoniques', () => {
     expect(formatScpiCapitalization(98_530_000)).toBe('98,53 M€');
-    expect(formatScpiCapitalization(1_499_010_000)).toBe('1,49901 Md€');
+    expect(formatScpiCapitalization(152_923_494)).toBe('152,92 M€');
+    expect(formatScpiCapitalization(1_499_010_000)).toBe('1,5 Md€');
     expect(formatScpiCapitalization(1_000_000_000)).toBe('1 Md€');
+    const card = enrichScpiExtended(extended, [{ ...base, capitalization: 152_923_494 }]);
+    expect(card.capitalization).toBe('152,92 M€');
+    expect(card.capitalizationEuros).toBe(152_923_494);
+    expect(buildScpiForAnalysis(card, [base])!.capitalization).toBe(152_923_494);
+    expect(mapScpiExtendedToInput(card).capitalisation).toBe(152.923494);
   });
 
   it('aligne les cartes et analyses de toute la cohorte disponible', () => {

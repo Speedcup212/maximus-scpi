@@ -8,6 +8,7 @@ export function formatScpiCapitalization(value: unknown): string {
   if (euros === null) return 'n.d.';
   const billions = euros >= 1_000_000_000;
   return (euros / (billions ? 1_000_000_000 : 1_000_000)).toLocaleString('fr-FR', {
-    maximumFractionDigits: billions ? 9 : 6,
+    // Round for display only; capitalization in euros remains canonical for scoring.
+    maximumFractionDigits: 2,
   }) + (billions ? ' Md€' : ' M€');
 }
