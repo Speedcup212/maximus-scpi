@@ -45,7 +45,7 @@ suppression de `secretkey`. Clés créées le 01/12 : `default` (Edge Functions,
 | #495 | 13 fonctions (workers, annual-*, backfill-*, historical, product-page, quarterly, strict-tof, norma) | Déployées 01/12, clé `scpi_agents`, démarrage vérifié |
 | #496 | `scpi-certified-promote`, `scpi-bulletin-replay-oidc`, `scpi-release-certification-oidc`, `scpi-corum-document-oidc` | Déployées 01/12, démarrage vérifié |
 | Reste | `maximus-scpi-ocr-oidc`, `calendly-webhook`, `send-simulation-email`, `send-lead-notification`, `client-surveillance` | À migrer avant suppression (sources de production à relever : le dépôt diverge) |
-| Netlify | `SUPABASE_SERVICE_ROLE_KEY` → `rotation_20261201` | Action propriétaire, puis déploiement production |
+| Netlify | `SUPABASE_SERVICE_ROLE_KEY` → `rotation_20261201` | Valeur remplacée par le propriétaire le 01/12 à 12:53 ; déploiement production `[deploy]` pour l'appliquer au build et aux fonctions Netlify |
 
 Méthode de déploiement : point d'entrée d'une ligne important la source épinglée sur un commit de
 `main` (contenu immuable). Preuve « clé uniquement » par empreinte SHA-256 ou par différence avec
