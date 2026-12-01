@@ -17,6 +17,7 @@ Registre des preuves. Ticket de suivi : #459.
 | SEC-20261201-03 | 4 vues de trajectoire en `security_invoker` ; 7 Edge Functions orphelines remplacées par un stub HTTP 410 (#493) | Lignes publiques identiques avant/après ; sources archivées dans `supabase/functions/_retired/` |
 | Clés legacy | JWT `anon` et `service_role` désactivés le 01/12 à 10:21:02 UTC (dashboard, réversible) | Clé legacy : HTTP 401 « Legacy API keys are disabled » ; sb_publishable : 200 ; Edge Functions sb_secret : 200/204 ; cron : 0 échec ; crash test PASS_100 69/69 ; 0 incident watchdog ; Netlify 200/301 |
 | SEC-20261201-04 | Écritures anon/authenticated retirées sur 2 vues `SECURITY DEFINER` auto-modifiables ; `scpi_annual_fundamentals_certified` passée en `security_invoker` | Avant : `UPDATE`/`DELETE` anon acceptés (RLS contournée, 324 exercices certifiés exposés en écriture). Après : `permission denied` ; service_role 324 lignes, crash test 69/69 identiques ; advisor : 0 ERROR |
+| SEC-20261201-05 | `search_path` fixé (`public, extensions, pg_temp`) sur les 17 fonctions signalées | Déclencheurs et fonctions testés avant/après en transaction annulée : résultats identiques ; advisor : 0 `function_search_path_mutable` |
 | Fonctions `SECURITY DEFINER` exécutables par anon | 8 restantes, toutes `STABLE` (helpers RLS et lecture de preuves) | Aucune ne peut écrire (une fonction `STABLE` ne peut pas exécuter d'écriture) |
 
 ## Inventaire des clés legacy (journaux Supabase, 27/11 → 01/12)
@@ -31,7 +32,7 @@ Registre des preuves. Ticket de suivi : #459.
 2. Secrets GitHub `VITE_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` : à remplacer par les nouvelles clés (workflows manuels ; les anciennes valeurs sont désormais refusées).
 3. Rotation de la clé `sb_secret` stockée en clair dans Netlify jusqu'au 01/12 (utilisée aussi par les Edge Functions : rotation planifiée).
 4. Suppression dans le dashboard des Edge Functions retirées (stubs 410) et de `scpi-pdf-text-test`.
-5. WARN advisor non bloquants : `function_search_path_mutable` (17), `extension_in_public` (2), exposition pg_graphql des tables (lignes protégées par la RLS), protection des mots de passe compromis (Auth).
+5. WARN advisor non bloquants restants : `extension_in_public` (2), exposition pg_graphql des tables (lignes protégées par la RLS), protection des mots de passe compromis (Auth). `function_search_path_mutable` : traité (SEC-20261201-05).
 
 ## Rotation de la clé `secretkey` (`sb_secret_PArih…`, exposée dans Netlify jusqu'au 01/12)
 
@@ -60,3 +61,10 @@ Fonctions retirées supprimées par le propriétaire : 7 stubs 410 + `scpi-pdf-t
 ## Incident lié : « Plugin Error » des deploys `1c9eb71` et `cd2108e` (01/12, 09:44-09:49)
 
 Deux pushes sur `main` à une minute d'intervalle. La CI « Build verification » de `1c9eb71` a été annulée par celle de `cd2108e` ; l'étape post-déploiement du plugin exige une CI verte pour le SHA exact et la correspondance du manifeste en ligne. Le deploy suivant (`226d8a9`) a exécuté le plugin sans erreur. Règle : un seul chemin vers `main`, par PR.
+
+## Contrôle anticipé post-désactivation (01/12, 10:21 → 14:54 UTC)
+
+Journaux edge : 0 requête avec un JWT legacy (hors test de refus de 10:25) ; clé exposée : dernière requête 12:00:26 UTC, puis 0 ;
+2 661 requêtes en nouvelles clés secrètes, toutes en succès ; 0 erreur 5xx. Cron : 135 exécutions, 0 échec. Crash test PASS_100 69/69.
+Lead de test 14:40 (Paris) : enregistré, alerte envoyée, `notified_error` vide. Le rappel du 02/12 08:30 reste un filet de sécurité.
+
