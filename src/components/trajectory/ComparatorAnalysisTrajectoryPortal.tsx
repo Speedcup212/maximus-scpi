@@ -87,6 +87,7 @@ const ORDER_STYLES = `
   [${ORDER_ATTR}="50"] { order: 50; }
   [${ORDER_ATTR}="60"] { order: 60; }
   [${ORDER_ATTR}="70"] { order: 70; }
+  [${ORDER_ATTR}="75"] { order: 75; }
   [${ORDER_ATTR}="80"] { order: 80; }
   [${ORDER_ATTR}="90"] { order: 90; }
   [${ORDER_ATTR}="100"] { order: 100; }
@@ -164,7 +165,7 @@ const ComparatorAnalysisTrajectoryPortal: React.FC = () => {
           ? getDirectChild(modalPanel, riskHeading)
           : null;
 
-      if (!keySection || !radarSection || !contentRoot) return;
+      if (!keySection || !contentRoot) return;
 
       contentRoot.setAttribute(CONTENT_ATTR, 'true');
 
@@ -207,10 +208,12 @@ const ComparatorAnalysisTrajectoryPortal: React.FC = () => {
 
       markOrder(keySection, 10);
       markOrder(riskSection, 20, true);
-      markOrder(rationaleHost, 30);
+      // Ordre commun du face-à-face : chiffres/SRI, radar, répartitions,
+      // trajectoire, technique, synthèse de vigilance, puis sources.
+      markOrder(radarSection, 30);
       markOrder(distributionsSection, 40, true);
-      markOrder(radarSection, 50);
       markOrder(technicalSection, 70, true);
+      markOrder(rationaleHost, 75);
       markOrder(quarterlySection, 80, true);
       markOrder(sourceSection, 90);
       markOrder(noteSection, 100, true);
@@ -231,13 +234,14 @@ const ComparatorAnalysisTrajectoryPortal: React.FC = () => {
       ) as HTMLElement | undefined;
       markOrder(footer || null, 200);
 
+      const trajectoryAnchor = radarSection ?? keySection;
       let host = modalRoot.querySelector<HTMLElement>(`[${HOST_ATTR}]`);
       if (!host) {
         host = document.createElement('div');
         host.setAttribute(HOST_ATTR, 'true');
-        radarSection.insertAdjacentElement('afterend', host);
-      } else if (host.previousElementSibling !== radarSection) {
-        radarSection.insertAdjacentElement('afterend', host);
+        trajectoryAnchor.insertAdjacentElement('afterend', host);
+      } else if (host.previousElementSibling !== trajectoryAnchor) {
+        trajectoryAnchor.insertAdjacentElement('afterend', host);
       }
       markOrder(host, 60);
 

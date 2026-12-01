@@ -62,8 +62,8 @@ const ConsolidateMaximusAnalysis: React.FC = () => {
         // Source & fraîcheur reste physiquement au bas de la modale pour garantir
         // une lecture continue. L'ordre visuel détaillé est piloté par
         // ComparatorAnalysisTrajectoryPortal :
-        // Chiffres clés -> Profil de risque -> Analyse MaximusSCPI ->
-        // Répartitions -> Radar -> Analyse/Trajectoire -> Tableau technique ->
+        // Chiffres clés -> Profil de risque -> Radar -> Répartitions ->
+        // Analyse/Trajectoire -> Tableau technique -> Analyse MaximusSCPI ->
         // Actualité trimestrielle -> compléments de suivi -> Source & fraîcheur.
         if (
           sourceSection &&
