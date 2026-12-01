@@ -1,0 +1,33 @@
+# État de la sécurisation — 01/12/2026
+
+Registre des preuves. Ticket de suivi : #459.
+
+## Fait et vérifié
+
+| Lot | Action | Preuve |
+|---|---|---|
+| Production = `main` | Fin de la publication d'une preview (#488) en production | Deploys Netlify `6b0e824d` (`5d8b0db`), `6b0e890e` (`cd2108e`), `6b0e8bea` (`226d8a9`) : contexte production, branche `main` |
+| SEC-20261201-01 | `EXECUTE` retiré à PUBLIC/anon/authenticated sur 9 fonctions `SECURITY DEFINER` mutantes | ACL après : `{postgres=X, service_role=X}` ; `release_stale_scpi_backfill_jobs` via sb_secret : HTTP 200 ; 57 jobs cron, 0 échec |
+| SEC-20261201-02 | Lecture anon/authenticated retirée sur 11 vues internes de pilotage | anon : 0 accès ; vues publiques trajectoire/radar : 54 lignes avant/après ; service_role : crash test 69/69 |
+| Clé publique | `VITE_SUPABASE_ANON_KEY` = `sb_publishable_*` (tous contextes Netlify) | PostgREST 200, RLS clients `[]`, auth 200 ; navigateurs en sb_publishable HTTP 200 depuis 08:49 UTC |
+| `functionHeaders` | Bearer conservé pour une clé legacy JWT seulement (#490) | vitest 381/381 |
+| `sender-add-contact` v8 | Redéployée en `verify_jwt=false` + `requireApiKey` (v7 de février : code invalide, ne démarrait pas) | 401 sans clé ; 401 clé fausse ; 400 « Email is required » avec la clé publishable |
+| Netlify | `SUPABASE_SERVICE_ROLE_KEY`, `BREVO_API_KEY`, `ORIAS_API_KEY` marquées secrètes, valeur Local development vidée | API Netlify : `is_secret=true` pour les 3 |
+| Données clients | RLS active, anon en insertion seule, aucune lecture anon | Requête publishable sur `contact_submissions` : `[]` |
+
+## Inventaire des clés legacy (journaux Supabase, 27/11 → 01/12)
+
+- JWT legacy `service_role` : **0 requête sur 4 jours**.
+- Edge Functions : uniquement `sb_secret_*` (y compris celles qui lisent `SUPABASE_SERVICE_ROLE_KEY`).
+- JWT legacy `anon` : front, build Netlify, contrôle CI du site en ligne → basculés en `sb_publishable_*` le 01/12.
+
+## Reste à faire
+
+1. Observer 24 h sans requête legacy, puis désactiver les clés legacy (dashboard Supabase, réversible).
+2. Secrets GitHub `VITE_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` : à remplacer par les nouvelles clés (workflows retirés ou manuels).
+3. Cinq vues `SECURITY DEFINER` de trajectoire (lecture publique volontaire, sans données clients) : conversion avec politiques RLS dédiées.
+4. Rotation de la clé `sb_secret` stockée en clair dans Netlify jusqu'au 01/12.
+
+## Incident lié : « Plugin Error » des deploys `1c9eb71` et `cd2108e` (01/12, 09:44-09:49)
+
+Deux pushes sur `main` à une minute d'intervalle. La CI « Build verification » de `1c9eb71` a été annulée par celle de `cd2108e` ; l'étape post-déploiement du plugin exige une CI verte pour le SHA exact et la correspondance du manifeste en ligne. Le deploy suivant (`226d8a9`) a exécuté le plugin sans erreur. Règle : un seul chemin vers `main`, par PR.
