@@ -1,27 +1,37 @@
 # AGENTS.md — Règles opérationnelles MaximusSCPI
 
-## Mode actif : RECOVERY
+## Mode actif : STABILISATION ET SÉCURISATION (depuis le 01/12/2026)
 
-Depuis le 05/10/2026, le chantier est en mode Recovery.
+Le mode Recovery du 05/10/2026 est clos. Règles en vigueur :
 
-- Branche de travail unique : `recovery/maximus-clean-20261005`.
-- Golden base : production stable `cf5ee9e158f4f0ef5ab5cd9336163effa83c2427`.
-- `main` n'est pas une source de vérité pour la release tant que RC-1 n'est pas validée.
-- Une seule tâche P0 active à la fois.
-- Aucun déploiement Netlify avant `RECOVERY-004`, sauf hotfix de production explicitement autorisé.
-- Aucun nouveau chantier produit pendant Recovery.
+- **`main` est la seule référence de release.** La production est construite depuis `main`
+  uniquement (jeton `[deploy]`, `[release]` ou `[hotfix]`, cf. `scripts/netlify-ignore.mjs`).
+  Publier en production une preview de PR ou une branche hors `main` est interdit.
+- Toute modification passe par une PR vers `main` avec CI verte ; aucun commit direct sur `main`.
+- Orchestrateur unique : Claude. Carnet de bord : #459 (sécurité), #311 (certification).
+- Une seule tâche P0 active à la fois. Aucun nouveau chantier produit pendant la stabilisation.
+
+### Verrou d'extension 69 → 245 SCPI (décision du propriétaire, 01/12/2026)
+
+L'extension du référentiel au-delà des 69 SCPI reste **bloquée** tant que les deux
+conditions suivantes ne sont pas démontrées :
+1. **Sécurisation complète** : clés Supabase legacy (JWT `anon` / `service_role`) désactivées
+   sans régression, secrets Netlify marqués secrets, alertes ERROR de l'advisor Supabase
+   traitées, aucune fonction `SECURITY DEFINER` mutante exécutable par `anon`.
+2. **Définition de la certification arbitrée** par le propriétaire (crash test strict
+   `scpi_crash_test_strict_v2` ou certification d'analyse et d'historique).
 
 ## Rôle du superviseur IA
 
-Exécuter techniquement les missions du rail Recovery, dans l'ordre de `tasks/backlog.md`.
-Ne jamais ouvrir un nouveau périmètre tant que la tâche active n'est pas testée et clôturée.
+Exécuter la tâche P0 active, la tester, la déployer si nécessaire, vérifier la production,
+puis la clôturer avec preuves. Ne jamais ouvrir un nouveau périmètre avant clôture.
 
 ---
 
 ## Règles absolues
 
 ### Périmètre d'intervention
-- Toute modification doit appartenir à une tâche `RECOVERY-*` écrite.
+- Toute modification doit appartenir à une tâche écrite (ticket GitHub).
 - Aucun commit direct sur `main`.
 - Aucun refactoring global.
 - Aucun changement de route, Supabase, logique SCPI ou UI hors périmètre exact de la tâche active.
