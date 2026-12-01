@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SUPABASE_APIKEY_HEADER,
   functionHeaders,
+  isLegacyJwtKey,
   restHeaders,
 } from '../utils/supabaseAuthHeaders';
 import {
@@ -29,12 +30,27 @@ describe('supabaseAuthHeaders (frontend) — clés legacy et sb_publishable', ()
     expect(JSON.stringify(headers)).not.toContain('Bearer');
   });
 
-  it('functionHeaders porte la clé sur apikey et ne reproduit jamais un Bearer', () => {
+  it('functionHeaders porte une clé sb_publishable sur apikey et ne la met jamais en Bearer', () => {
     const headers = functionHeaders(KEY);
     expect(headers[SUPABASE_APIKEY_HEADER]).toBe(KEY);
     expect(headers['Content-Type']).toBe('application/json');
     expect(headers).not.toHaveProperty('Authorization');
     expect(JSON.stringify(headers)).not.toContain('Bearer');
+  });
+
+  it('functionHeaders ajoute le Bearer pour une clé legacy JWT (fonctions encore en verify_jwt=true)', () => {
+    // JWT factice (non signé par Supabase) : seul le format compte ici.
+    const LEGACY_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.c2lnbmF0dXJl';
+    const headers = functionHeaders(LEGACY_JWT);
+    expect(headers[SUPABASE_APIKEY_HEADER]).toBe(LEGACY_JWT);
+    expect(headers.Authorization).toBe(`Bearer ${LEGACY_JWT}`);
+  });
+
+  it('isLegacyJwtKey distingue les deux générations de clés', () => {
+    expect(isLegacyJwtKey('eyJa.eyJb.sig')).toBe(true);
+    expect(isLegacyJwtKey(KEY)).toBe(false);
+    expect(isLegacyJwtKey('sb_secret_x')).toBe(false);
+    expect(isLegacyJwtKey('')).toBe(false);
   });
 });
 

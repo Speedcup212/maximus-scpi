@@ -22,10 +22,23 @@ export function restHeaders(key: string): Record<string, string> {
   };
 }
 
-/** Appel d'une Edge Function : clé sur `apikey`, sans `Authorization`. */
+/** Vrai pour une clé legacy (JWT HS256 « header.payload.signature »). */
+export function isLegacyJwtKey(key: string): boolean {
+  return typeof key === 'string' && key.startsWith('eyJ') && key.split('.').length === 3;
+}
+
+/**
+ * Appel d'une Edge Function : clé sur `apikey`.
+ *
+ * Transition : tant que des fonctions restent déployées avec `verify_jwt=true`
+ * (ex. `sender-add-contact`), la plateforme exige un JWT sur `Authorization`.
+ * Une clé legacy (JWT) y est donc aussi envoyée. Une clé `sb_publishable_*`
+ * n'est jamais envoyée en Bearer (elle ferait échouer la requête).
+ */
 export function functionHeaders(key: string): Record<string, string> {
   return {
     [SUPABASE_APIKEY_HEADER]: key,
     'Content-Type': 'application/json',
+    ...(isLegacyJwtKey(key) ? { Authorization: `Bearer ${key}` } : {}),
   };
 }
