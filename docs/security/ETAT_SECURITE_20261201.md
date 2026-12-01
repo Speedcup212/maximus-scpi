@@ -44,14 +44,18 @@ suppression de `secretkey`. Clés créées le 01/12 : `default` (Edge Functions,
 |---|---|---|
 | #495 | 13 fonctions (workers, annual-*, backfill-*, historical, product-page, quarterly, strict-tof, norma) | Déployées 01/12, clé `scpi_agents`, démarrage vérifié |
 | #496 | `scpi-certified-promote`, `scpi-bulletin-replay-oidc`, `scpi-release-certification-oidc`, `scpi-corum-document-oidc` | Déployées 01/12, démarrage vérifié |
-| Reste | `maximus-scpi-ocr-oidc`, `calendly-webhook`, `send-simulation-email`, `send-lead-notification`, `client-surveillance` | À migrer avant suppression (sources de production à relever : le dépôt diverge) |
+| #499 | `maximus-scpi-ocr-oidc`, `calendly-webhook`, `send-simulation-email`, `send-lead-notification`, `client-surveillance` | Déployées 01/12 ; démarrage vérifié ; lecture base vérifiée (lead : 404 sur demande fictive, simulation : ignorée) |
 | Netlify | `SUPABASE_SERVICE_ROLE_KEY` → `rotation_20261201` | Valeur remplacée par le propriétaire le 01/12 à 12:53 ; déploiement production `[deploy]` pour l'appliquer au build et aux fonctions Netlify |
 
 Méthode de déploiement : point d'entrée d'une ligne important la source épinglée sur un commit de
 `main` (contenu immuable). Preuve « clé uniquement » par empreinte SHA-256 ou par différence avec
 le dépôt. Restauration : `supabase/functions/_prod_snapshots/20261201/`.
 
-Suppression de `secretkey` : uniquement après 24 h sans trafic `sb_secret_PArih` (journaux edge).
+**Clôture (01/12)** : zéro appel `sb_secret_PArih` depuis 13:02 ; `secretkey` supprimée par le propriétaire vers 14:05 (avancé à sa demande, sans attendre 24 h).
+Contrôle 14:05 → 14:21 : 132 appels Edge Functions en `scpi_agents` (2xx), Netlify en `rotation_20261201` (2xx), aucun 401/403/5xx,
+9 tâches cron sans échec, crash test PASS_100 69/69, 0 incident, 0 erreur pg_net.
+Fonctions retirées supprimées par le propriétaire : 7 stubs 410 + `scpi-pdf-text-test`. La fonction au nom parasite
+(`send-lead-notificationimport---…`) est neutralisée (stub 410 sans accès aux clés) ; suppression facultative.
 
 ## Incident lié : « Plugin Error » des deploys `1c9eb71` et `cd2108e` (01/12, 09:44-09:49)
 
