@@ -1,30 +1,37 @@
 # AGENTS.md — Règles opérationnelles MaximusSCPI
 
-## Mode actif : STABILISATION ET SÉCURISATION (depuis le 01/12/2026)
+## Mode actif : CHANTIERS PARALLÈLES, VERROUS DE PUBLICATION PAR CHANTIER (décision du propriétaire, 01/12/2026 15:03)
 
-Le mode Recovery du 05/10/2026 est clos. Règles en vigueur :
+Le gel généralisé est levé : un blocage documentaire ou technique ne doit plus immobiliser
+tout le projet. Les chantiers avancent **en parallèle** ; chacun a **son propre verrou de
+publication**. Règles communes, inchangées :
 
 - **`main` est la seule référence de release.** La production est construite depuis `main`
   uniquement (jeton `[deploy]`, `[release]` ou `[hotfix]`, cf. `scripts/netlify-ignore.mjs`).
   Publier en production une preview de PR ou une branche hors `main` est interdit.
 - Toute modification passe par une PR vers `main` avec CI verte ; aucun commit direct sur `main`.
-- Orchestrateur unique : Claude. Carnet de bord : #459 (sécurité), #311 (certification).
-- Une seule tâche P0 active à la fois. Aucun nouveau chantier produit pendant la stabilisation.
+- Toute modification appartient à un ticket GitHub. Orchestrateur unique : Claude.
 
-### Verrou d'extension 69 → 245 SCPI (décision du propriétaire, 01/12/2026)
+### Chantiers et verrous de publication
 
-L'extension du référentiel au-delà des 69 SCPI reste **bloquée** tant que les deux
-conditions suivantes ne sont pas démontrées :
-1. **Sécurisation complète** : clés Supabase legacy (JWT `anon` / `service_role`) désactivées
-   sans régression, secrets Netlify marqués secrets, alertes ERROR de l'advisor Supabase
-   traitées, aucune fonction `SECURITY DEFINER` mutante exécutable par `anon`.
-2. **Définition de la certification arbitrée** par le propriétaire (crash test strict
-   `scpi_crash_test_strict_v2` ou certification d'analyse et d'historique).
+| Chantier | Ticket pilote | Avance librement | Verrou de publication |
+|---|---|---|---|
+| Sécurité | registre `docs/security/` | oui | migration testée avant/après, rollback écrit, contrôle post-application |
+| Collecte des 245 SCPI | #309 | oui, en parallèle (sources, empreintes, extraction privée) | aucune donnée candidate visible publiquement |
+| Certification (exigences strictes maintenues, #311) | #311 | oui | une SCPI n'est publiée que si **toutes** les conditions sont vraies : crash test strict `PASS_100`, `strict_pass`, `analysis_certified`, `publication_authorized`, surfaces prêtes (`full_surface_ready`) |
+| Évolutions commerciales / UI | ticket par évolution | oui | publication **isolée** (une évolution par release), CI + tests navigateur verts, preview contrôlée, **texte validé par le propriétaire** (conformité CIF) |
+
+- **Publication de nouvelles SCPI** : uniquement après levée des verrous obligatoires du
+  chantier Certification. Aucune exception, aucun abaissement de critère pour débloquer.
+- **Intégration standard** : toute nouvelle SCPI passe par le même chemin que les 69
+  premières (catalogue certifié, cohorte, composants existants) — pas de traitement manuel
+  au cas par cas. Le chemin est validé par un pilote documenté avant toute publication en série.
+- Un blocage sur un chantier se traite dans son ticket ; il ne gèle pas les autres chantiers.
 
 ## Rôle du superviseur IA
 
-Exécuter la tâche P0 active, la tester, la déployer si nécessaire, vérifier la production,
-puis la clôturer avec preuves. Ne jamais ouvrir un nouveau périmètre avant clôture.
+Piloter les chantiers en parallèle, tenir chaque ticket à jour avec preuves, ne publier
+qu'à travers le verrou du chantier concerné, vérifier la production après chaque release.
 
 ---
 
@@ -34,26 +41,25 @@ puis la clôturer avec preuves. Ne jamais ouvrir un nouveau périmètre avant cl
 - Toute modification doit appartenir à une tâche écrite (ticket GitHub).
 - Aucun commit direct sur `main`.
 - Aucun refactoring global.
-- Aucun changement de route, Supabase, logique SCPI ou UI hors périmètre exact de la tâche active.
+- Aucun changement de route, Supabase, logique SCPI ou UI hors périmètre exact du ticket traité.
 - Aucun déploiement Netlify depuis une branche de travail non validée.
 
 ### WIP
-- **WIP limit = 1 P0**.
-- Une tâche suivante ne démarre qu'après clôture de la précédente.
-- Les travaux gelés restent gelés même s'ils sont faciles ou attractifs.
+- **Une release de production à la fois** (pas deux pushes concurrents sur `main`).
+- Plusieurs chantiers peuvent avancer en parallèle ; chacun respecte son verrou de publication.
 
 ### Cycle obligatoire
-1. Identifier la tâche Recovery active.
+1. Identifier le ticket et son chantier.
 2. Lister le périmètre exact des fichiers.
 3. Exécuter la correction ciblée.
 4. Exécuter les tests nommés.
 5. Documenter les preuves et limites.
 6. Clôturer la tâche.
-7. Seulement ensuite démarrer la suivante.
+7. Publier uniquement à travers le verrou du chantier.
 
 ### Définition de « terminé »
 Une correction est terminée uniquement si :
-- elle existe sur la branche Recovery ;
+- elle est fusionnée dans `main` par PR ;
 - les tests ciblés sont PASS ;
 - le build production est PASS lorsque du code exécutable est touché ;
 - les consommateurs réellement montés ont été vérifiés ;
@@ -91,7 +97,7 @@ Une correction est terminée uniquement si :
 | 04 | `agents/04-conformite-cif.md` | Conformité CIF/AMF |
 | 05 | `agents/05-crm-relance.md` | CRM, relances, RGPD |
 
-Le superviseur ne délègue que la tâche Recovery active.
+Le superviseur ne délègue que des tâches rattachées à un ticket et à un chantier.
 
 ## Règle durable — une nouvelle SCPI n'est terminée que lorsqu'elle fonctionne partout
 
