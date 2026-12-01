@@ -1,5 +1,6 @@
 import { Scpi } from '../types/scpi';
 import { SCPIExtended } from '../data/scpiDataExtended';
+import { formatScpiCapitalization, validCapitalizationEuros } from './scpiCapitalization';
 
 export function enrichScpiExtended(
   scpiExtended: SCPIExtended,
@@ -14,7 +15,8 @@ export function enrichScpiExtended(
       scpiData.filter(s => s.name.toLowerCase().includes('paref')).map(s => s.name).join(', '));
   }
 
-  if (!matchingScpi) return scpiExtended;
+  if (!matchingScpi) return { ...scpiExtended, capitalization: 'n.d.', capitalizationEuros: null };
+  const capitalizationEuros = validCapitalizationEuros(matchingScpi.capitalization);
 
   const sectorsFromScpiData = matchingScpi.repartitionSector && matchingScpi.repartitionSector.length > 0
     ? matchingScpi.repartitionSector
@@ -24,6 +26,8 @@ export function enrichScpiExtended(
     : scpiExtended.geography;
   return {
     ...scpiExtended,
+    capitalizationEuros,
+    capitalization: formatScpiCapitalization(capitalizationEuros),
     metricProvenance: matchingScpi.metricProvenance ?? scpiExtended.metricProvenance,
     maximusPublicationStatus: matchingScpi.maximusPublicationStatus ?? scpiExtended.maximusPublicationStatus,
     maximusPublicationReservations: matchingScpi.maximusPublicationReservations ?? scpiExtended.maximusPublicationReservations,
