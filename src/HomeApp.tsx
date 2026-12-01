@@ -297,8 +297,8 @@ const HomeApp: React.FC = () => {
                       <path d="m9 12 2 2 4-4" />
                     </svg>
                     <span className="flex min-w-0 flex-col">
-                      <span className="text-sm font-semibold leading-snug text-emerald-400">Données contrôlées par nos agents IA</span>
-                      <span className="text-xs leading-relaxed text-slate-300">Sources officielles • Vérification • Traçabilité</span>
+                      <span className="text-sm font-semibold leading-snug text-emerald-400">Données issues des documents officiels, contrôlées automatiquement</span>
+                      <span className="text-xs leading-relaxed text-slate-300">Sources officielles • Contrôles automatisés • Traçabilité</span>
                     </span>
                   </span>
                 </a>
