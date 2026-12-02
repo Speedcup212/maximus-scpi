@@ -34,11 +34,13 @@ export function coverQuarterMentions(x) {
   const out = [];
   const push = (q, y) => { if (q >= 1 && q <= 4 && y >= 2000 && y < 2100) out.push(y + "-T" + q); };
   const scan = (re, f) => { let m; while ((m = re.exec(t)) !== null) f(m); };
-  scan(/\b(?:t|q)\s*([1-4])\s*(20\d{2})\b/g, (m) => push(+m[1], +m[2]));
-  scan(/\b([1-4])\s*(?:er|e|eme)?\s*trimestre\s*(20\d{2})\b/g, (m) => push(+m[1], +m[2]));
-  scan(/\b(premier|deuxieme|second|troisieme|quatrieme)\s+trimestre\s+(20\d{2})\b/g, (m) => push(ORDINAL_QUARTER[m[1]], +m[2]));
+  // Année suivie d'un autre mot collé (« 3ÈME TRIMESTRE 2026N° 30 », cas NCap Éducation
+  // Santé) : on exige seulement qu'aucun chiffre ne suive l'année.
+  scan(/\b(?:t|q)\s*([1-4])\s*(20\d{2})(?!\d)/g, (m) => push(+m[1], +m[2]));
+  scan(/\b([1-4])\s*(?:er|e|eme)?\s*trimestre\s*(20\d{2})(?!\d)/g, (m) => push(+m[1], +m[2]));
+  scan(/\b(premier|deuxieme|second|troisieme|quatrieme)\s+trimestre\s+(20\d{2})(?!\d)/g, (m) => push(ORDINAL_QUARTER[m[1]], +m[2]));
   scan(/\b(20\d{2})\s*(?:t|q)\s*([1-4])\b/g, (m) => push(+m[2], +m[1]));
-  scan(/\b([1-4])\s*t\s*(20\d{2})\b/g, (m) => push(+m[1], +m[2]));
+  scan(/\b([1-4])\s*t\s*(20\d{2})(?!\d)/g, (m) => push(+m[1], +m[2]));
   scan(/\b(20\d{2})\s*([1-4])\s*t\b/g, (m) => push(+m[2], +m[1]));
   return out;
 }
@@ -73,6 +75,21 @@ export function fundMentionCounts(normText, funds) {
 // Bornes par anticipation : deux mentions adjacentes sont toutes deux comptées.
 const wholeToken = (n) => new RegExp("(?<![a-z0-9])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![a-z0-9])", "g");
 
+// Un bulletin renvoie souvent à la note d'information dans ses avertissements de garde
+// (« vous pouvez vous référer à la note d'information », cas Remake UK 2025) : ce renvoi
+// n'est pas le titre du document. Seules ces constructions de renvoi sont retirées avant
+// le contrôle du type de document ; un titre « Note d'information et statuts » reste rejeté.
+const DOC = "(?:derniere?\\s+)?(?:note d information|statuts|prospectus|rapport annuel)";
+const DET = "(?:la|le|les|l|sa|son|ses|votre|leur|leurs)";
+// « … à la note d'information et aux statuts » : les documents coordonnés sont aussi des renvois.
+const CHAIN = "(?:\\s+(?:et|ou)\\s+(?:a\\s+|aux?\\s+|dans\\s+)?" + DET + "?\\s*" + DOC + ")*";
+const DOCUMENT_REFERENCE = new RegExp(
+  "\\b(?:(?:se\\s+)?referer|reporter|consulter|consultez|voir|disponibles?|figurant|prevue?s?|decrite?s?|detaillee?s?|precisee?s?|mentionnee?s?)\\s+(?:a\\s+|dans\\s+|aux?\\s+|en\\s+)?" + DET + "?\\s*" + DOC + CHAIN + "\\b"
+  + "|\\bdans\\s+" + DET + "\\s+" + DOC + CHAIN + "\\b", "g");
+export function withoutDocumentReferences(t) {
+  return String(t || "").replace(DOCUMENT_REFERENCE, " ");
+}
+
 /**
  * @param {string} extractedText texte fusionné unpdf (mergePages)
  * @param {string|string[]} scpiName nom officiel + alias actifs
@@ -89,7 +106,7 @@ export function exactQuarterlyIssuerPdfIdentity(extractedText, scpiName, expecte
   if (!/^20\d{2}-T[1-4]$/.test(expectedPeriod)) {
     return { ok: false, code: "INVALID_QUARTER_REFERENCE" };
   }
-  if (/\bnote d information\b|\bstatuts\b|\bprospectus\b|\brapport annuel\b/.test(title.slice(0, 850))) {
+  if (/\bnote d information\b|\bstatuts\b|\bprospectus\b|\brapport annuel\b/.test(withoutDocumentReferences(title.slice(0, 850)))) {
     return { ok: false, code: "ISSUER_PDF_DOCUMENT_KIND_MISMATCH" };
   }
   if (/\bbulletin semestriel\b|\binformation semestrielle\b/.test(title.slice(0, 850))) {
