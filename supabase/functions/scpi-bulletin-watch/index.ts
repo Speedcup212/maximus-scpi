@@ -3,6 +3,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { readServiceKey } from "../_shared/serviceKey.ts";
 import { preserveIndependentIssuerProof } from "./sourceProvenance.mjs";
+import { exactQuarterlyIssuerPdfIdentity, fundMentionCounts, identityNorm } from "./identityGate.mjs";
 
 const UA="Mozilla/5.0 (compatible; MaximusSCPI-BulletinBot/2.1; +https://maximusscpi.com)";
 const PARSER_VERSION="2026-10-31-v90-labelled-price-pair";
@@ -43,82 +44,31 @@ async function getPdf(url:string){
     const b=new Uint8Array(a);if(new TextDecoder().decode(b.slice(0,4))!=="%PDF")throw new Error("Ressource non PDF");return b;}finally{clearTimeout(t);}
 }
 
-async function extractPdfText(bytes:Uint8Array){
+// #311 : une seule extraction par page ; le texte fusionné est reconstruit exactement
+// comme unpdf@0.12.1 le fait avec mergePages (join("\n") puis espaces compactés), donc
+// l'entrée du parseur est inchangée. Les pages servent à la porte d'identité (pages 1-2).
+async function extractPdfPages(bytes:Uint8Array):Promise<{text:string;pages:string[]}>{
   const unpdf:any=await import("npm:unpdf@0.12.1");
   const pdf=await unpdf.getDocumentProxy(bytes);
   if(pdf.numPages>80)throw new Error("PDF trop long");
-  const out=await unpdf.extractText(pdf,{mergePages:true});
-  return String(out?.text||"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g," ");
+  const out=await unpdf.extractText(pdf,{mergePages:false});
+  const clean=(v:string)=>String(v||"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g," ");
+  const raw:string[]=Array.isArray(out?.text)?out.text.map((x:unknown)=>String(x??"")):[String(out?.text||"")];
+  return {text:clean(raw.join("\n").replace(/\s+/g," ")),pages:raw.map(clean)};
 }
+async function extractPdfText(bytes:Uint8Array){return (await extractPdfPages(bytes)).text;}
 
-// RECOVERY-140 — a discovered HTML link and a valid %PDF signature do not
-// prove that the downloaded bytes are the RIGHT issuer quarterly bulletin.
-// The 2026-T1 Buroboutic edge job once overwrote an authentic bulletin with
-// a same-issuer "Note d'information et statuts" PDF. Reject such confusion
-// before Storage upload / scpi_bulletins upsert, with no financial promotion.
-// #311 (02/12/2026) — normalisation d'identité dédiée : ligatures (œ, æ), formes de
-// compatibilité (O₂, ﬁ) et texte espacé lettre par lettre ne doivent plus faire rejeter
-// un bulletin authentique. Le nom complet du fonds reste exigé ; rien n'est assoupli
-// sur le type de document ni sur la période.
-const identityNorm=(s:string)=>String(s||"")
-  .replace(/œ/g,"oe").replace(/Œ/g,"OE").replace(/æ/g,"ae").replace(/Æ/g,"AE")
-  .normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
-  .replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();
-const ORDINAL_QUARTER:Record<string,number>={premier:1,deuxieme:2,second:2,troisieme:3,quatrieme:4};
-// Toutes les mentions explicites d'un trimestre dans la page de garde (texte normalisé).
-function coverQuarterMentions(x:string):string[]{
-  const out:string[]=[];
-  const push=(q:number,y:number)=>{if(q>=1&&q<=4&&y>=2000&&y<2100)out.push(y+"-T"+q);};
-  const scan=(re:RegExp,f:(m:RegExpExecArray)=>void)=>{let m:RegExpExecArray|null;while((m=re.exec(x))!==null)f(m);};
-  scan(/\b(?:t|q)\s*([1-4])\s*(20\d{2})\b/g,m=>push(+m[1],+m[2]));
-  scan(/\b([1-4])\s*(?:er|e|eme)?\s*trimestre\s*(20\d{2})\b/g,m=>push(+m[1],+m[2]));
-  scan(/\b(premier|deuxieme|second|troisieme|quatrieme)\s+trimestre\s+(20\d{2})\b/g,m=>push(ORDINAL_QUARTER[m[1]],+m[2]));
-  scan(/\b(20\d{2})\s*(?:t|q)\s*([1-4])\b/g,m=>push(+m[2],+m[1]));
-  scan(/\b([1-4])\s*t\s*(20\d{2})\b/g,m=>push(+m[1],+m[2]));
-  scan(/\b(20\d{2})\s*([1-4])\s*t\b/g,m=>push(+m[2],+m[1]));
-  return out;
-}
-// La période attendue doit être mentionnée explicitement et ne doit être dépassée en
-// nombre de mentions par aucune autre période (une mention annexe ne fait pas échouer).
-function coverPeriodConfirms(coverText:string,expected:string):boolean{
-  const mentions=coverQuarterMentions(coverText);
-  if(!mentions.includes(expected))return false;
-  const counts=new Map<string,number>();for(const p of mentions)counts.set(p,(counts.get(p)||0)+1);
-  const own=counts.get(expected)||0;
-  for(const [p,n] of counts)if(p!==expected&&n>own)return false;
-  return true;
-}
+// Porte d'identité des PDF émetteurs : module pur partagé (RECOVERY-140, #311).
+// Voir ./identityGate.mjs — utilisé aussi par scpi-identity-probe et les tests.
 
-function exactQuarterlyIssuerPdfIdentity(
-  extractedText:string, scpiName:string|string[], expectedPeriod:string
-):{ok:boolean;code:string}{
-  const title=identityNorm(extractedText.slice(0,1800));
-  // Nom officiel + alias actifs de scpi_name_aliases (même table que la découverte).
-  const products=[...new Set((Array.isArray(scpiName)?scpiName:[scpiName]).map(identityNorm))].filter(Boolean);
-  if(!/^20\d{2}-T[1-4]$/.test(expectedPeriod)) {
-    return {ok:false,code:"INVALID_QUARTER_REFERENCE"};
+// #311 : noms officiels des autres SCPI du même gérant (contrôle « fonds voisin majoritaire »).
+async function identityGateOptions(db:any,s:any,pages?:string[]){
+  let siblings:string[]=[];
+  if(s?.management_company){
+    const {data}=await db.from("scpi_source_registry").select("scpi_slug,scpi_name").eq("management_company",s.management_company);
+    siblings=((data||[]) as any[]).filter((r:any)=>r?.scpi_slug&&r.scpi_slug!==s.scpi_slug).map((r:any)=>String(r?.scpi_name||"")).filter(Boolean);
   }
-  if(/\bnote d information\b|\bstatuts\b|\bprospectus\b|\brapport annuel\b/.test(title.slice(0,850))) {
-    return {ok:false,code:"ISSUER_PDF_DOCUMENT_KIND_MISMATCH"};
-  }
-  if(/\bbulletin semestriel\b|\binformation semestrielle\b/.test(title.slice(0,850))) {
-    return {ok:false,code:"ISSUER_PDF_SEMESTER_NOT_QUARTER"};
-  }
-  if(!/\bbulletin\b|\binformation trimestrielle\b|\bfil d actualites\b|\blettre trimestrielle\b/.test(title.slice(0,1100))) {
-    return {ok:false,code:"ISSUER_PDF_QUARTERLY_TITLE_MISSING"};
-  }
-  const compact=(v:string)=>v.replace(/\s+/g,"");
-  const productFound=products.some(product=>product.length>=4 && (title.includes(product) ||
-    (compact(product).length>=6 && compact(title).includes(compact(product)))));
-  if(!productFound) {
-    return {ok:false,code:"ISSUER_PDF_FUND_IDENTITY_MISMATCH"};
-  }
-  // Never infer the PDF's own reporting period from the HTML anchor, the
-  // destination URL, or an arbitrary date in a distant table/appendix.
-  if(!coverPeriodConfirms(title.slice(0,1500),expectedPeriod)) {
-    return {ok:false,code:"ISSUER_PDF_COVER_PERIOD_MISMATCH"};
-  }
-  return {ok:true,code:"ISSUER_PDF_QUARTERLY_IDENTITY_CONFIRMED"};
+  return {pages,siblings};
 }
 
 function makeUrl(raw:string,base:string){try{const u=new URL(dec(raw),base);if(!/^https?:$/.test(u.protocol))return null;u.hash="";return u.href;}catch{return null;}}
@@ -1122,12 +1072,23 @@ Deno.serve(async(req:Request)=>{
   if(body?.debug_extract===true){
     const cand=await findBulletin(s);
     if(!cand)return Response.json({ok:false,slug:s.scpi_slug,status:"bulletin_not_found"});
-    let txt="";
+    let txt="",dbgPages:string[]|undefined;
     if(cand.html){txt=stripHtml(await getText(cand.pdf,10000));}
-    else{txt=await extractPdfText(await getPdf(cand.pdf));}
+    else{const ex=await extractPdfPages(await getPdf(cand.pdf));txt=ex.text;dbgPages=ex.pages;}
     const pp=cand.p?{p:cand.p,k:cand.k}:period(cand.label+" "+cand.pdf+" "+txt.slice(0,9000))||periodFromUrlDate(cand.pdf)||periodFromDates(txt);
+    // #311 : diagnostic de la porte d'identité, sans aucune écriture (lecture seule).
+    let identity:any=null;
+    if(!cand.html&&pp?.p){
+      const {data:aliasRows}=await db.from("scpi_name_aliases").select("alias").eq("scpi_slug",s.scpi_slug).eq("active",true);
+      const names=[s.scpi_name,...((aliasRows||[]) as any[]).map((x:any)=>String(x?.alias||""))];
+      const opts=await identityGateOptions(db,s,dbgPages);
+      const firstPages=identityNorm((dbgPages||[]).slice(0,2).join(" "));
+      identity={verdict:exactQuarterlyIssuerPdfIdentity(txt,names,pp.p,opts).code,
+        counts:fundMentionCounts(firstPages,[{id:"target",names},...opts.siblings.map((n:string)=>({id:n,names:[n]}))]),
+        pages:dbgPages?.length||0,cover:identityNorm(txt.slice(0,400))};
+    }
     return Response.json({
-      ok:true,slug:s.scpi_slug,bulletin_url:cand.pdf,period:pp?.p||null,
+      ok:true,slug:s.scpi_slug,bulletin_url:cand.pdf,period:pp?.p||null,identity,
       raw:cand.html?parseHtmlMetrics(txt):parseMetrics(txt,pp?.p),
       snippets:debugSnippets(txt)
     });
@@ -1148,8 +1109,8 @@ Deno.serve(async(req:Request)=>{
         message:"TOF rejected: bulletin URL is outside this SCPI issuer's official hosts"});
       return Response.json({ok:false,slug:s.scpi_slug,status:"issuer_bulletin_host_rejected"},{status:422});
     }
-    let text="",hashPdf="",path:string|null=null,ocrRecovered=false;
-    if(c.html){const html=await getText(c.pdf,10000);text=stripHtml(html);hashPdf=await shaText(html);}else{const bytes=await getPdf(c.pdf);hashPdf=await shaBytes(bytes);text=await extractPdfText(bytes);}
+    let text="",hashPdf="",path:string|null=null,ocrRecovered=false,pdfPages:string[]|undefined;
+    if(c.html){const html=await getText(c.pdf,10000);text=stripHtml(html);hashPdf=await shaText(html);}else{const bytes=await getPdf(c.pdf);hashPdf=await shaBytes(bytes);const ex=await extractPdfPages(bytes);text=ex.text;pdfPages=ex.pages;}
     if(!c.html&&text.trim().length<200){
       const {data:matched}=await db.from("scpi_bulletins").select("period")
         .eq("scpi_slug",s.scpi_slug).eq("source_url",c.pdf)
@@ -1181,7 +1142,8 @@ Deno.serve(async(req:Request)=>{
     if(!c.html){
       const {data:aliasRows}=await db.from("scpi_name_aliases").select("alias").eq("scpi_slug",s.scpi_slug).eq("active",true);
       const identityNames=[s.scpi_name,...((aliasRows||[]) as any[]).map((x:any)=>String(x?.alias||""))];
-      const pdfIdentity=exactQuarterlyIssuerPdfIdentity(text,identityNames,pp.p);
+      const identityOpts=await identityGateOptions(db,s,ocrRecovered?undefined:pdfPages);
+      const pdfIdentity=exactQuarterlyIssuerPdfIdentity(text,identityNames,pp.p,identityOpts);
       if(!pdfIdentity.ok){
         await finish(db,eid,{status:"needs_review",step:"edge_pdf_cover_identity_gate",
           source_page_url:c.page,bulletin_url:c.pdf,source_period:pp.p,

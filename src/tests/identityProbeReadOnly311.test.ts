@@ -19,9 +19,14 @@ describe('scpi-identity-probe (#311)', () => {
     expect(probe).toContain('/^20\\d{2}-T[1-4]$/');
   });
 
-  it('utilise la même extraction unpdf que scpi-bulletin-watch', () => {
+  it('utilise la même extraction unpdf et la même porte que scpi-bulletin-watch', () => {
     expect(watch).toContain('npm:unpdf@0.12.1');
     expect(probe).toContain('npm:unpdf@0.12.1');
-    expect(probe).toContain('unpdf.extractText(pdf, { mergePages: true })');
+    expect(watch).toContain('unpdf.extractText(pdf,{mergePages:false})');
+    expect(probe).toContain('unpdf.extractText(pdf, { mergePages: false })');
+    expect(watch).toContain('raw.join("\\n").replace(/\\s+/g," ")');
+    expect(probe).toContain('raw.join("\\n").replace(/\\s+/g, " ")');
+    expect(watch).toContain('from "./identityGate.mjs"');
+    expect(probe).toContain('from "../scpi-bulletin-watch/identityGate.mjs"');
   });
 });
