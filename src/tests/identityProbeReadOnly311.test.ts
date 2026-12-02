@@ -29,4 +29,9 @@ describe('scpi-identity-probe (#311)', () => {
     expect(watch).toContain('from "./identityGate.mjs"');
     expect(probe).toContain('from "../scpi-bulletin-watch/identityGate.mjs"');
   });
+
+  it('calcule la preuve de page avec le rapprocheur de scpi-evidence-certify', () => {
+    expect(probe).toContain('from "../scpi-evidence-certify/matcher.mjs"');
+    expect(probe).toContain('evidenceForNumeric(metric, v, cp, false)');
+  });
 });
