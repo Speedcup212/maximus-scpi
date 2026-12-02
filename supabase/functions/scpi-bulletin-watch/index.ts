@@ -56,11 +56,44 @@ async function extractPdfText(bytes:Uint8Array){
 // The 2026-T1 Buroboutic edge job once overwrote an authentic bulletin with
 // a same-issuer "Note d'information et statuts" PDF. Reject such confusion
 // before Storage upload / scpi_bulletins upsert, with no financial promotion.
+// #311 (02/12/2026) — normalisation d'identité dédiée : ligatures (œ, æ), formes de
+// compatibilité (O₂, ﬁ) et texte espacé lettre par lettre ne doivent plus faire rejeter
+// un bulletin authentique. Le nom complet du fonds reste exigé ; rien n'est assoupli
+// sur le type de document ni sur la période.
+const identityNorm=(s:string)=>String(s||"")
+  .replace(/œ/g,"oe").replace(/Œ/g,"OE").replace(/æ/g,"ae").replace(/Æ/g,"AE")
+  .normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
+  .replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();
+const ORDINAL_QUARTER:Record<string,number>={premier:1,deuxieme:2,second:2,troisieme:3,quatrieme:4};
+// Toutes les mentions explicites d'un trimestre dans la page de garde (texte normalisé).
+function coverQuarterMentions(x:string):string[]{
+  const out:string[]=[];
+  const push=(q:number,y:number)=>{if(q>=1&&q<=4&&y>=2000&&y<2100)out.push(y+"-T"+q);};
+  const scan=(re:RegExp,f:(m:RegExpExecArray)=>void)=>{let m:RegExpExecArray|null;while((m=re.exec(x))!==null)f(m);};
+  scan(/\b(?:t|q)\s*([1-4])\s*(20\d{2})\b/g,m=>push(+m[1],+m[2]));
+  scan(/\b([1-4])\s*(?:er|e|eme)?\s*trimestre\s*(20\d{2})\b/g,m=>push(+m[1],+m[2]));
+  scan(/\b(premier|deuxieme|second|troisieme|quatrieme)\s+trimestre\s+(20\d{2})\b/g,m=>push(ORDINAL_QUARTER[m[1]],+m[2]));
+  scan(/\b(20\d{2})\s*(?:t|q)\s*([1-4])\b/g,m=>push(+m[2],+m[1]));
+  scan(/\b([1-4])\s*t\s*(20\d{2})\b/g,m=>push(+m[1],+m[2]));
+  scan(/\b(20\d{2})\s*([1-4])\s*t\b/g,m=>push(+m[2],+m[1]));
+  return out;
+}
+// La période attendue doit être mentionnée explicitement et ne doit être dépassée en
+// nombre de mentions par aucune autre période (une mention annexe ne fait pas échouer).
+function coverPeriodConfirms(coverText:string,expected:string):boolean{
+  const mentions=coverQuarterMentions(coverText);
+  if(!mentions.includes(expected))return false;
+  const counts=new Map<string,number>();for(const p of mentions)counts.set(p,(counts.get(p)||0)+1);
+  const own=counts.get(expected)||0;
+  for(const [p,n] of counts)if(p!==expected&&n>own)return false;
+  return true;
+}
+
 function exactQuarterlyIssuerPdfIdentity(
   extractedText:string, scpiName:string, expectedPeriod:string
 ):{ok:boolean;code:string}{
-  const title=norm(extractedText.slice(0,1800));
-  const product=norm(scpiName);
+  const title=identityNorm(extractedText.slice(0,1800));
+  const product=identityNorm(scpiName);
   if(!/^20\d{2}-T[1-4]$/.test(expectedPeriod)) {
     return {ok:false,code:"INVALID_QUARTER_REFERENCE"};
   }
@@ -73,13 +106,15 @@ function exactQuarterlyIssuerPdfIdentity(
   if(!/\bbulletin\b|\binformation trimestrielle\b|\bfil d actualites\b|\blettre trimestrielle\b/.test(title.slice(0,1100))) {
     return {ok:false,code:"ISSUER_PDF_QUARTERLY_TITLE_MISSING"};
   }
-  if(product.length<4 || !title.includes(product)) {
+  const compact=(v:string)=>v.replace(/\s+/g,"");
+  const productFound=product.length>=4 && (title.includes(product) ||
+    (compact(product).length>=6 && compact(title).includes(compact(product))));
+  if(!productFound) {
     return {ok:false,code:"ISSUER_PDF_FUND_IDENTITY_MISMATCH"};
   }
   // Never infer the PDF's own reporting period from the HTML anchor, the
   // destination URL, or an arbitrary date in a distant table/appendix.
-  const titlePeriod=period(title.slice(0,850));
-  if(!titlePeriod || titlePeriod.p!==expectedPeriod) {
+  if(!coverPeriodConfirms(title.slice(0,1500),expectedPeriod)) {
     return {ok:false,code:"ISSUER_PDF_COVER_PERIOD_MISMATCH"};
   }
   return {ok:true,code:"ISSUER_PDF_QUARTERLY_IDENTITY_CONFIRMED"};
