@@ -10,7 +10,7 @@ const source = readFileSync('supabase/functions/scpi-bulletin-watch/index.ts', '
   .replace(/^import .*;\s*$/gm, '');
 const executable = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 
-async function runFixture(incoming = '2026-T2', rejected: string[] = [], allowedHosts = ['official.example'], pdfText?: string, scpiName = 'Novapierre Residentiel') {
+async function runFixture(incoming = '2026-T2', rejected: string[] = [], allowedHosts = ['official.example'], pdfText?: string, scpiName = 'Novapierre Residentiel', aliases: string[] = []) {
   const writes: string[] = [], events: any[] = [];
   const current = { source_period: '2026-T2', source_type: 'bulletin_edge_automated', qa_status: 'manual_verified_official', tof: 89.8 };
   let handler: (request: Request) => Promise<Response>;
@@ -27,7 +27,7 @@ async function runFixture(incoming = '2026-T2', rejected: string[] = [], allowed
         upsert: () => { writes.push(table); writing = true; return query; },
         update: () => { writes.push(table); writing = true; return query; },
         single: async () => ({ data: { id: 'mock-bulletin' } }),
-        then: (resolve: any) => resolve({ error: null, data: writing ? {} : null }),
+        then: (resolve: any) => resolve({ error: null, data: writing ? {} : table === 'scpi_name_aliases' ? aliases.map((alias) => ({ alias })) : null }),
       };
       return query;
     },
@@ -183,6 +183,16 @@ describe('#311 identité d\'un bulletin authentique (normalisation, 02/12/2026)'
       t3('SCPI Novapierre 1 Bulletin trimestriel 3e trimestre 2026. '));
     expect(result.body.reason).toBe('ISSUER_PDF_FUND_IDENTITY_MISMATCH');
     expect(result.writes).toEqual([]);
+  });
+  it('accepte un alias actif de scpi_name_aliases (ancien nom du fonds)', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('SCPI INTERPIERRE FRANCE Bulletin trimestriel 3e trimestre 2026. '), 'Paref Hexa', ['Interpierre France']);
+    expect(result.body.reason).toBeUndefined();
+  });
+  it('ignore un alias trop court (moins de 4 caractères)', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('SCPI PFO Bulletin trimestriel 3e trimestre 2026. '), 'Perial Opportunites Europe', ['PFO']);
+    expect(result.body.reason).toBe('ISSUER_PDF_FUND_IDENTITY_MISMATCH');
   });
   it('n\'utilise pas la comparaison sans espaces pour un nom court', async () => {
     const result = await runFixture('2026-T3', [], ['official.example'],

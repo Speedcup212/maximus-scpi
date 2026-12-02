@@ -90,10 +90,11 @@ function coverPeriodConfirms(coverText:string,expected:string):boolean{
 }
 
 function exactQuarterlyIssuerPdfIdentity(
-  extractedText:string, scpiName:string, expectedPeriod:string
+  extractedText:string, scpiName:string|string[], expectedPeriod:string
 ):{ok:boolean;code:string}{
   const title=identityNorm(extractedText.slice(0,1800));
-  const product=identityNorm(scpiName);
+  // Nom officiel + alias actifs de scpi_name_aliases (même table que la découverte).
+  const products=[...new Set((Array.isArray(scpiName)?scpiName:[scpiName]).map(identityNorm))].filter(Boolean);
   if(!/^20\d{2}-T[1-4]$/.test(expectedPeriod)) {
     return {ok:false,code:"INVALID_QUARTER_REFERENCE"};
   }
@@ -107,8 +108,8 @@ function exactQuarterlyIssuerPdfIdentity(
     return {ok:false,code:"ISSUER_PDF_QUARTERLY_TITLE_MISSING"};
   }
   const compact=(v:string)=>v.replace(/\s+/g,"");
-  const productFound=product.length>=4 && (title.includes(product) ||
-    (compact(product).length>=6 && compact(title).includes(compact(product))));
+  const productFound=products.some(product=>product.length>=4 && (title.includes(product) ||
+    (compact(product).length>=6 && compact(title).includes(compact(product)))));
   if(!productFound) {
     return {ok:false,code:"ISSUER_PDF_FUND_IDENTITY_MISMATCH"};
   }
@@ -1178,7 +1179,9 @@ Deno.serve(async(req:Request)=>{
     if(text.trim().length<200)throw new Error("Texte source insuffisant");
     const pp=c.p?{p:c.p,k:c.k}:period(c.label+" "+c.pdf+" "+text.slice(0,9000))||periodFromUrlDate(c.pdf)||periodFromDates(text);if(!pp)throw new Error("Période du bulletin introuvable");
     if(!c.html){
-      const pdfIdentity=exactQuarterlyIssuerPdfIdentity(text,s.scpi_name,pp.p);
+      const {data:aliasRows}=await db.from("scpi_name_aliases").select("alias").eq("scpi_slug",s.scpi_slug).eq("active",true);
+      const identityNames=[s.scpi_name,...((aliasRows||[]) as any[]).map((x:any)=>String(x?.alias||""))];
+      const pdfIdentity=exactQuarterlyIssuerPdfIdentity(text,identityNames,pp.p);
       if(!pdfIdentity.ok){
         await finish(db,eid,{status:"needs_review",step:"edge_pdf_cover_identity_gate",
           source_page_url:c.page,bulletin_url:c.pdf,source_period:pp.p,
