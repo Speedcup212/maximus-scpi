@@ -30,6 +30,7 @@ import {
   normalizeAndDedupeHistory,
   valuationGapPct,
 } from './trajectoryData';
+import { CLOSED_SUBSCRIPTION_LABEL, isPrimaryMarketClosed } from '../../utils/primaryMarket';
 
 type TabKey = 'trajectory' | 'market';
 type Tone = 'positive' | 'neutral' | 'watch' | 'unavailable';
@@ -112,7 +113,7 @@ const PartialCurrentFacts: React.FC<{ scpiSlug: string }> = ({ scpiSlug }) => {
       </p>
       <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
         <div><span className="block text-xs text-slate-400">TOF</span><strong>{formatNumber(current.tof ?? null, ' %')}</strong></div>
-        <div><span className="block text-xs text-slate-400">Prix de souscription</span><strong>{formatNumber(current.price, ' €')}</strong></div>
+        <div><span className="block text-xs text-slate-400">Prix de souscription</span><strong>{isPrimaryMarketClosed(current) ? CLOSED_SUBSCRIPTION_LABEL : formatNumber(current.price, ' €')}</strong></div>
         <div><span className="block text-xs text-slate-400">Reconstitution</span><strong>{formatNumber(current.valeurReconstitution ?? null, ' €')}</strong></div>
         <div><span className="block text-xs text-slate-400">Endettement</span><strong>{formatNumber(current.debt ?? null, ' %')}</strong></div>
         <div><span className="block text-xs text-slate-400">{dated?.label ?? 'Décote / surcote'}</span><strong>{dated?.formatted ?? 'Non certifiée'}</strong></div>

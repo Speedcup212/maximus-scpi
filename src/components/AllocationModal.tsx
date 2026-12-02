@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Calculator, TrendingUp, DollarSign } from 'lucide-react';
 import { Scpi } from '../types/scpi';
 import { formatCurrency } from '../utils/formatters';
+import { subscriptionPriceDisplay } from '../utils/primaryMarket';
 
 interface AllocationModalProps {
   scpi: Scpi | null;
@@ -105,7 +106,7 @@ const AllocationModal: React.FC<AllocationModalProps> = ({
         <div className="grid grid-cols-2 gap-4 mb-6">
           <div className="bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg text-center">
             <div className="text-sm text-gray-600 dark:text-gray-300 mb-1">Prix/Part</div>
-            <div className="font-bold text-gray-900 dark:text-gray-100">{scpi.price}€</div>
+            <div className="font-bold text-gray-900 dark:text-gray-100">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</div>
           </div>
           <div className="bg-gray-50 dark:bg-gray-700/50 p-3 rounded-lg text-center">
             <div className="text-sm text-gray-600 dark:text-gray-300 mb-1">TOF</div>

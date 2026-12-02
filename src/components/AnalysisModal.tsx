@@ -14,6 +14,8 @@ import { createSlugFromName } from '../utils/scpiSlugMapper';
 import { computeClientScores } from '../utils/computeClientScores';
 import { scpiDataExtended } from '../data/scpiDataExtended';
 import { isProvenZeroFee } from '../utils/scpiFeeState';
+import ClosedSubscriptionNotice from './ClosedSubscriptionNotice';
+import { CLOSED_SUBSCRIPTION_LABEL, CLOSED_SUBSCRIPTION_TOOLTIP, isPrimaryMarketClosed, subscriptionPriceDisplay } from '../utils/primaryMarket';
 // PDF Generator loaded dynamically if needed
 // Force rebuild: 2025-10-23 05:55 UTC - CRITICAL: Deploy both accordions to production
 
@@ -236,7 +238,7 @@ const AnalysisModal: React.FC<AnalysisModalProps> = ({ scpi, isOpen, onClose, on
                   <div className="space-y-3">
                     <div className="flex justify-between items-center p-1.5 bg-white dark:bg-gray-800 rounded-lg">
                       <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Prix/part</span>
-                      <span className="font-black text-gray-900 dark:text-white text-sm">{scpi.price}€</span>
+                      <span className="font-black text-gray-900 dark:text-white text-sm">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</span>
                     </div>
                     <div className="flex justify-between items-center p-1.5 bg-white dark:bg-gray-800 rounded-lg">
                       <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Décote</span>
@@ -284,6 +286,9 @@ const AnalysisModal: React.FC<AnalysisModalProps> = ({ scpi, isOpen, onClose, on
                   Simulation d'investissement
                 </h4>
                 
+                {isPrimaryMarketClosed(scpi) ? (
+                  <ClosedSubscriptionNotice scpi={scpi} variant="simulation" />
+                ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {[10000, 50000, 100000].map((amount) => {
                     const shares = Math.floor(amount / scpi.price);
@@ -306,6 +311,7 @@ const AnalysisModal: React.FC<AnalysisModalProps> = ({ scpi, isOpen, onClose, on
                     );
                   })}
                 </div>
+                )}
               </div>
             </div>
                   )}
@@ -467,16 +473,18 @@ const AnalysisModal: React.FC<AnalysisModalProps> = ({ scpi, isOpen, onClose, on
         {/* Footer Actions */}
         <div className="flex gap-4 p-6 border-t border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/30 flex-shrink-0">
           <button 
+            disabled={isPrimaryMarketClosed(scpi)}
+            title={isPrimaryMarketClosed(scpi) ? CLOSED_SUBSCRIPTION_TOOLTIP : undefined}
             onClick={() => {
-              if (onAddToPortfolio && scpi) {
+              if (onAddToPortfolio && scpi && !isPrimaryMarketClosed(scpi)) {
                 onAddToPortfolio(scpi);
                 onClose();
               }
             }}
-            className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-blue-600 dark:bg-blue-500 text-white rounded-xl font-black text-base hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"
+            className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-blue-600 dark:bg-blue-500 text-white rounded-xl font-black text-base hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <TrendingUp className="w-4 h-4" />
-            Ajouter au portefeuille
+            {isPrimaryMarketClosed(scpi) ? CLOSED_SUBSCRIPTION_LABEL : 'Ajouter au portefeuille'}
           </button>
 
           <button 

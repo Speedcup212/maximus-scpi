@@ -11,6 +11,7 @@ import { getZScoreAttention } from '../../utils/zScoreAttention';
 import { isVeryWellDiversified } from '../../config/diversificationDoctrine';
 import { computePortfolioDiversificationScore } from '../../utils/portfolioDiversificationScore';
 import { CALENDLY_URL } from '../../config/calendly';
+import { subscribableShares, subscriptionPriceDisplay } from '../../utils/primaryMarket';
 
 
 interface SelectionSidebarProps {
@@ -127,7 +128,7 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
         monthlyIncome,
         price: scpi.price,
         minInvestment: scpi.minInvestment,
-        parts: Math.floor(amount / scpi.price)
+        parts: subscribableShares(scpi, amount)
       };
     });
     
@@ -799,7 +800,7 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-slate-500">Prix</p>
-                  <p className="text-sm font-semibold text-white">{scpi.price}€</p>
+                  <p className="text-sm font-semibold text-white">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</p>
                 </div>
               </div>
             </div>
@@ -2102,7 +2103,7 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
                         </div>
                         <div>
                           <p className="text-[10px] text-slate-300">Prix de part</p>
-                          <p className="font-semibold text-white">{scpi.price}€</p>
+                          <p className="font-semibold text-white">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</p>
                         </div>
                         <div>
                           <p className="text-[10px] text-slate-300">Invest. min.</p>

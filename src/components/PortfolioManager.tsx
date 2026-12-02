@@ -3,6 +3,7 @@ import { X, Plus, TrendingUp, Calculator, Edit3 } from 'lucide-react';
 import { Scpi } from '../types/scpi';
 import { formatCurrency } from '../utils/formatters';
 import AllocationModal from './AllocationModal';
+import { subscriptionPriceDisplay } from '../utils/primaryMarket';
 
 interface PortfolioItem extends Scpi {
   investedAmount: number;
@@ -351,7 +352,7 @@ const PortfolioManager: React.FC<PortfolioManagerProps> = ({
                           {scpi.yield.toFixed(2)}%
                         </div>
                         <div className="text-sm text-gray-600 dark:text-gray-300">
-                          {scpi.price}€/part
+                          {subscriptionPriceDisplay(scpi, (v) => `${v}€/part`)}
                         </div>
                       </div>
                     </div>

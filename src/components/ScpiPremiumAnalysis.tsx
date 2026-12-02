@@ -20,6 +20,7 @@ import { supabase } from '../supabaseClient';
 import { classifyTofOccupation } from '../utils/surveillanceSignals';
 import newsJson from '../../data/news/scpi-investment-news-latest.json';
 import { isProvenZeroFee } from '../utils/scpiFeeState';
+import { closedSubscriptionNotice, isPrimaryMarketClosed } from '../utils/primaryMarket';
 
 interface ScpiPremiumAnalysisProps {
   scpi: Scpi;
@@ -494,7 +495,10 @@ const ScpiPremiumAnalysis: React.FC<ScpiPremiumAnalysisProps> = ({ scpi, landing
 
     const riskParts = [
       typeof scpi.debt === 'number' ? `L'endettement est de ${formatPercent(scpi.debt)}.` : "L'endettement n'est pas renseigné.",
-      gap != null
+      // #510 : souscription fermée, aucun écart prix/reconstitution n'est calculé.
+      isPrimaryMarketClosed(scpi)
+        ? closedSubscriptionNotice(scpi)
+        : gap != null
         ? `Le prix de part de ${formatCurrency(scpi.price)} se situe ${gap <= 0 ? 'sous' : 'au-dessus de'} la valeur de reconstitution de ${formatCurrency(scpi.valeurReconstitution)}, soit un écart de ${formatPercent(Math.abs(gap))}.`
         : `Le prix de part est de ${formatCurrency(scpi.price)} ; la valeur de reconstitution n'est pas suffisamment documentée pour calculer un écart fiable.`,
       scpi.walt ? `WALT : ${scpi.walt.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ans.` : null,

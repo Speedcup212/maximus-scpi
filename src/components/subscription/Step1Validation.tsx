@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, X, TrendingUp, AlertTriangle } from 'lucide-reac
 import { useSubscription } from '../../contexts/SubscriptionContext';
 import { validateAllocation, calculateAverageYield, calculateMinInvestment } from '../../utils/subscriptionValidation';
 import { formatCurrency } from '../../utils/formatters';
+import { subscribableShares } from '../../utils/primaryMarket';
 
 interface Step1ValidationProps {
   onClose?: () => void;
@@ -147,7 +148,7 @@ const Step1Validation: React.FC<Step1ValidationProps> = ({ onClose }) => {
             {state.selectedScpis.map(scpi => {
               const percentage = state.allocation[scpi.id] || 0;
               const amount = Math.round((percentage / 100) * state.totalAmount);
-              const shares = Math.floor(amount / scpi.price);
+              const shares = subscribableShares(scpi, amount);
               
               return (
                 <div key={scpi.id} className="space-y-2">

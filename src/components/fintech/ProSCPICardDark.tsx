@@ -5,6 +5,7 @@ import PgaIndicator from '../PgaIndicator';
 import { TMIValue, isEuropeanSCPI, shouldOptimizeForTax } from '../../utils/taxOptimization';
 import { scoreToStars } from '../../utils/scoreToStars';
 
+import { subscriptionPriceDisplay, isPrimaryMarketClosed, CLOSED_SUBSCRIPTION_TOOLTIP } from '../../utils/primaryMarket';
 interface SCPICardDarkProps {
   scpi: SCPIExtended;
   score?: number | null;
@@ -21,6 +22,9 @@ const SCPICardDark: React.FC<SCPICardDarkProps> = ({ scpi, score = null, isSelec
   const [isExpanded, setIsExpanded] = useState(false);
 
   const partial = scpi.maximusPublicationStatus === 'published_with_reserves';
+  // #510 : souscription fermée -> non sélectionnable pour une souscription simulée.
+  const subscriptionClosed = isPrimaryMarketClosed(scpi);
+  const selectionBlocked = partial || subscriptionClosed;
   const isEuropean = isEuropeanSCPI(scpi);
   const showTaxOptimization = shouldOptimizeForTax(userTmi) && isEuropean;
 
@@ -206,7 +210,7 @@ const SCPICardDark: React.FC<SCPICardDarkProps> = ({ scpi, score = null, isSelec
       <div className="p-3 grid grid-cols-2 gap-3 bg-slate-900/30">
         <div>
           <p className="text-xs text-slate-400 mb-0.5">Prix de la part</p>
-          <p className="text-lg font-bold text-white">{scpi.price}€</p>
+          <p className="text-lg font-bold text-white">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</p>
         </div>
         <div>
           <p className="text-xs text-slate-400 mb-0.5">Investissement min.</p>
@@ -334,7 +338,9 @@ const SCPICardDark: React.FC<SCPICardDarkProps> = ({ scpi, score = null, isSelec
       <div className="p-3 space-y-2 bg-slate-900/30">
         <div className="grid grid-cols-2 gap-2">
           <button
-            onClick={partial ? undefined : onToggleSelect}
+            onClick={selectionBlocked ? undefined : onToggleSelect}
+            disabled={selectionBlocked}
+            title={subscriptionClosed ? CLOSED_SUBSCRIPTION_TOOLTIP : undefined}
             className={`py-2.5 px-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${
               isSelected
                 ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-500/30'
@@ -349,7 +355,7 @@ const SCPICardDark: React.FC<SCPICardDarkProps> = ({ scpi, score = null, isSelec
             ) : (
               <>
                 <Plus className="w-4 h-4" />
-                <span>Ajouter à ma sélection</span>
+                <span>{subscriptionClosed ? 'Souscription fermée' : 'Ajouter à ma sélection'}</span>
               </>
             )}
           </button>

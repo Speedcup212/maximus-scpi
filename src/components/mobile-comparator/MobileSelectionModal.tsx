@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, TrendingUp, ArrowRight, Trash2 } from 'lucide-react';
 import { usePortfolioContext } from '../../contexts/PortfolioContext';
+import { subscriptionPriceDisplay } from '../../utils/primaryMarket';
 
 interface MobileSelectionModalProps {
   isOpen: boolean;
@@ -84,7 +85,7 @@ const MobileSelectionModal: React.FC<MobileSelectionModalProps> = ({ isOpen, onC
                     </div>
                     <div className="text-right">
                       <p className="text-xs text-slate-500 mb-1">Prix</p>
-                      <p className="text-lg font-semibold text-slate-900">{scpi.price}€</p>
+                      <p className="text-lg font-semibold text-slate-900">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</p>
                     </div>
                   </div>
                 </div>

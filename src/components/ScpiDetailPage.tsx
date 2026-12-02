@@ -24,6 +24,8 @@ import ScpiVisualAnalysis from './ScpiVisualAnalysis';
 import { getScpiDatedDiscount } from '../utils/scpiDatedDiscount';
 import {isFeatureDisabled,isPublishedWithReserves} from '../utils/scpiPublicationQuality';
 import { isProvenZeroFee } from '../utils/scpiFeeState';
+import ClosedSubscriptionNotice from './ClosedSubscriptionNotice';
+import { closedSubscriptionNotice, isPrimaryMarketClosed, subscriptionPriceDisplay } from '../utils/primaryMarket';
 
 interface ScpiDetailPageProps {
   scpi: Scpi;
@@ -95,7 +97,9 @@ const ScpiDetailPage: React.FC<ScpiDetailPageProps> = ({
     },
     {
       question: `Quel est le prix d'une part de ${scpi.name} ?`,
-      answer: `Le prix de souscription d'une part de la SCPI ${scpi.name} est de ${scpi.price}€. Les frais de souscription sont de ${scpi.fees}% TTC.`
+      answer: isPrimaryMarketClosed(scpi)
+        ? closedSubscriptionNotice(scpi)
+        : `Le prix de souscription d'une part de la SCPI ${scpi.name} est de ${scpi.price}€. Les frais de souscription sont de ${scpi.fees}% TTC.`
     },
     {
       question: `Quelle est la capitalisation de la SCPI ${scpi.name} ?`,
@@ -325,7 +329,7 @@ const ScpiDetailPage: React.FC<ScpiDetailPageProps> = ({
                 <div className="space-y-3">
                   <div className="flex justify-between items-center p-1.5 bg-white dark:bg-gray-800 rounded-lg">
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Prix/part</span>
-                    <span className="font-black text-gray-900 dark:text-white text-sm">{scpi.price}€</span>
+                    <span className="font-black text-gray-900 dark:text-white text-sm">{subscriptionPriceDisplay(scpi, (v) => `${v}€`, 'Souscription fermée')}</span>
                   </div>
                   <div className="flex justify-between items-center p-1.5 bg-white dark:bg-gray-800 rounded-lg">
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Décote/surcote</span>
@@ -387,6 +391,9 @@ const ScpiDetailPage: React.FC<ScpiDetailPageProps> = ({
                 Simulation d'investissement
               </h4>
 
+              {isPrimaryMarketClosed(scpi) ? (
+                <ClosedSubscriptionNotice scpi={scpi} variant="simulation" />
+              ) : (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {[10000, 50000, 100000].map((amount) => {
                   const shares = Math.floor(amount / scpi.price);
@@ -409,6 +416,7 @@ const ScpiDetailPage: React.FC<ScpiDetailPageProps> = ({
                   );
                 })}
               </div>
+              )}
             </div>
           </div>
         )}
@@ -605,7 +613,7 @@ const ScpiDetailPage: React.FC<ScpiDetailPageProps> = ({
       {/* Actions */}
       {!isParcoursMode && (
         <div className="flex gap-4">
-          {onAddToPortfolio && !isFeatureDisabled(scpi,'suitability_recommendations') && (
+          {onAddToPortfolio && !isFeatureDisabled(scpi,'suitability_recommendations') && !isPrimaryMarketClosed(scpi) && (
             <button
               onClick={() => onAddToPortfolio(scpi)}
               className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-blue-600 dark:bg-blue-500 text-white rounded-xl font-black text-base hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors"

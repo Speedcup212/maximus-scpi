@@ -121,7 +121,10 @@ export function mergeScpiWithLiveIndicators(
     liquidityRegimeChanged: liquidity?.regime_changed,
     reconstitutionGate: gate?.reconstitution_gate,
   });
-  const liveDiscount = comparableDiscount ? calculateDiscount(price, reconstitution) : undefined;
+  // #510 : souscription fermée (frais « non applicable ») -> pas de décote calculée sur l'ancien prix.
+  const primaryClosed = subscriptionFeeState(toNumber(row.frais_souscription), row.metric_provenance?.frais_souscription as Parameters<typeof subscriptionFeeState>[1]) === 'not_applicable'
+    || subscriptionFeeState(scpi.fees, scpi.metricProvenance?.frais_souscription as Parameters<typeof subscriptionFeeState>[1]) === 'not_applicable';
+  const liveDiscount = comparableDiscount && !primaryClosed ? calculateDiscount(price, reconstitution) : undefined;
   const certifiedWaiting = liquidityBasis === 'withdrawal_queue'
     ? toNumber(liquidity?.parts_attente_retrait ?? row.parts_attente_retrait)
     : undefined;
@@ -174,7 +177,7 @@ export function mergeScpiWithLiveIndicators(
     valeurRealisation: toNumber(row.valeur_realisation) ?? scpi.valeurRealisation,
     valeurRealisationReferenceDate: row.metric_provenance?.valeur_realisation?.reference_date ?? scpi.valeurRealisationReferenceDate,
     discount: liveDiscount ?? scpi.discount,
-    discountQaStatus: comparableDiscount && liveDiscount !== undefined ? 'publishable' : 'manual_review',
+    discountQaStatus: comparableDiscount && !primaryClosed && liveDiscount !== undefined ? 'publishable' : 'manual_review',
     capitalType: row.capital_type || scpi.capitalType,
     liquidityBasis: liquidityBasis || scpi.liquidityBasis,
     liquidityRegimeChanged: Boolean(liquidity?.regime_changed),

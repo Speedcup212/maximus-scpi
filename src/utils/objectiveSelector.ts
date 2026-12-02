@@ -1,5 +1,6 @@
 import { Scpi, ObjectiveType } from '../types/scpi';
 import { InvestmentObjective } from '../types/scpi';
+import { filterSubscribable } from './primaryMarket';
 
 export interface ObjectiveSelection {
   selectedScpi: Scpi[];
@@ -83,7 +84,8 @@ export const applyObjective = (
   let message = '';
   let strategy = '';
 
-  const rankedUniverse = [...availableScpi].sort(byQuality);
+  // #510 : souscription fermée exclue de toute sélection par objectif.
+  const rankedUniverse = filterSubscribable(availableScpi).sort(byQuality);
 
   switch (objective) {
     case 'revenus': {

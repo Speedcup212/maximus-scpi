@@ -1,5 +1,6 @@
 import type { Scpi, ScpiRepartition } from '../types/scpi'
 import PgaIndicator from './PgaIndicator'
+import { CLOSED_SUBSCRIPTION_LABEL, isPrimaryMarketClosed } from '../utils/primaryMarket'
 
 type PickLike = { scpi: Scpi; weight: number }
 
@@ -184,7 +185,7 @@ export function ScpiDetailedAnalysis({ scpi }: { scpi: Scpi }) {
     ['Dette', formatPct(scpi.debt)],
     ['Décote / surcote', scpi.discountQaStatus === 'manual_review' ? 'à vérifier' : formatPct(scpi.discount)],
     ['Capitalisation', formatCapitalization(scpi.capitalization)],
-    ['Prix de part', formatEuro(scpi.price)],
+    ['Prix de part', isPrimaryMarketClosed(scpi) ? CLOSED_SUBSCRIPTION_LABEL : formatEuro(scpi.price)],
     ['Délai de jouissance', finite(scpi.delaiJouissance) ? `${scpi.delaiJouissance} mois` : 'n.d.'],
     ['Risque', finite(scpi.profilRisque) ? `${scpi.profilRisque}/7` : 'n.d.'],
   ]

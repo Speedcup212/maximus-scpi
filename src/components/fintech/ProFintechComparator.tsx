@@ -32,6 +32,7 @@ import { resolveDisplayedDiscount } from '../../utils/formatters';
 import { getScpiDiscountPremium, getScpiDiscountPremiumClass } from '../../utils/scpiDiscountPremium';
 import { normalizeGeoLabel } from '../../utils/geoNormalization';
 
+import { isPrimaryMarketClosed, subscribableShares, subscriptionPriceDisplay } from '../../utils/primaryMarket';
 type ViewMode = 'grid' | 'list';
 
 const QUICK_FILTERS = [
@@ -589,7 +590,7 @@ const ProFintechComparatorContent: React.FC<ProFintechComparatorContentProps> = 
       const pct = scpiPercentages[scpi.id] || 0;
       const amount = (totalAmount * pct) / 100;
       const annual = (amount * scpi.yield) / 100;
-      return { id: scpi.id, name: scpi.name, percentage: pct, amount, yield: scpi.yield, annualIncome: annual, monthlyIncome: annual / 12, price: scpi.price, minInvestment: scpi.minInvestment, parts: Math.floor(amount / scpi.price) };
+      return { id: scpi.id, name: scpi.name, percentage: pct, amount, yield: scpi.yield, annualIncome: annual, monthlyIncome: annual / 12, price: scpi.price, minInvestment: scpi.minInvestment, parts: subscribableShares(scpi, amount) };
     });
     const weightedYield = scpiDataArr.reduce((sum, item) => sum + (item.yield * item.percentage / 100), 0);
     const totalAnnual = scpiDataArr.reduce((sum, item) => sum + item.annualIncome, 0);
@@ -657,6 +658,8 @@ const ProFintechComparatorContent: React.FC<ProFintechComparatorContentProps> = 
     if (scpi.yield < filters.minYield) return false;
 
     if (filters.priceRange !== 'all') {
+      // #510 : souscription fermée -> aucun prix de souscription à filtrer.
+      if (isPrimaryMarketClosed(scpi)) return false;
       if (filters.priceRange === 'accessible' && scpi.price >= 300) return false;
       if (filters.priceRange === 'standard' && (scpi.price < 300 || scpi.price > 1000)) return false;
       if (filters.priceRange === 'premium' && scpi.price <= 1000) return false;
@@ -1138,7 +1141,7 @@ const ProFintechComparatorContent: React.FC<ProFintechComparatorContentProps> = 
                       </div>
                       <div className="text-right">
                         <p className="text-xs text-slate-500">Prix</p>
-                        <p className="text-sm font-semibold text-white">{scpi.price}€</p>
+                        <p className="text-sm font-semibold text-white">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</p>
                       </div>
                     </div>
                   </div>
@@ -2003,7 +2006,7 @@ const ProFintechComparatorContent: React.FC<ProFintechComparatorContentProps> = 
                                     </span>
                                   </td>
                                   {/* Prix part */}
-                                  <td className="py-2.5 px-3 text-right text-white font-semibold tabular-nums">{scpi.price}€</td>
+                                  <td className="py-2.5 px-3 text-right text-white font-semibold tabular-nums">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</td>
                                   {/* Invest. min. */}
                                   <td className="py-2.5 px-3 text-right text-slate-300 tabular-nums">
                                     {scpi.minInvestment >= 1000

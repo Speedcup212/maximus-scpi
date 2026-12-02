@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, TrendingUp, Building2, PieChart, Target, Plus, 
 import { SCPIMock } from '../../data/mockScpiData';
 import { usePortfolioContext } from '../../contexts/PortfolioContext';
 
+import { subscriptionPriceDisplay, isPrimaryMarketClosed, CLOSED_SUBSCRIPTION_TOOLTIP } from '../../utils/primaryMarket';
 interface SCPICardProps {
   scpi: SCPIMock;
   onAnalyze: (scpi: SCPIMock) => void;
@@ -14,10 +15,12 @@ const SCPICard: React.FC<SCPICardProps> = ({ scpi, onAnalyze }) => {
 
   const isSelected = isInPortfolio(scpi.id);
 
+  const subscriptionClosed = isPrimaryMarketClosed(scpi);
   const handleToggleSelection = () => {
     if (isSelected) {
       removeFromPortfolio(scpi.id);
-    } else {
+    } else if (!subscriptionClosed) {
+      // #510 : souscription fermée -> jamais ajoutée à un portefeuille de souscription.
       addToPortfolio(scpi);
     }
   };
@@ -88,7 +91,7 @@ const SCPICard: React.FC<SCPICardProps> = ({ scpi, onAnalyze }) => {
       <div className="p-4 grid grid-cols-2 gap-4 bg-white border-b border-slate-100">
         <div>
           <p className="text-xs text-slate-500 mb-1">Prix de la part</p>
-          <p className="text-xl font-bold text-slate-900">{scpi.price}€</p>
+          <p className="text-xl font-bold text-slate-900">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</p>
         </div>
         <div>
           <p className="text-xs text-slate-500 mb-1">Investissement min.</p>
@@ -152,6 +155,8 @@ const SCPICard: React.FC<SCPICardProps> = ({ scpi, onAnalyze }) => {
         {/* Bouton Sélectionner (Primaire) */}
         <button
           onClick={handleToggleSelection}
+          disabled={subscriptionClosed && !isSelected}
+          title={subscriptionClosed ? CLOSED_SUBSCRIPTION_TOOLTIP : undefined}
           className={`py-3 px-4 rounded-lg font-bold text-sm transition-all flex items-center justify-center gap-2 ${
             isSelected
               ? 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-md shadow-emerald-200'
@@ -166,7 +171,7 @@ const SCPICard: React.FC<SCPICardProps> = ({ scpi, onAnalyze }) => {
           ) : (
             <>
               <Plus className="w-4 h-4" />
-              <span>Sélectionner</span>
+              <span>{subscriptionClosed ? 'Souscription fermée' : 'Sélectionner'}</span>
             </>
           )}
         </button>

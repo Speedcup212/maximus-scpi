@@ -10,6 +10,7 @@ import { formatCapitalizationMillions } from '../../utils/clientPortfolioMath';
 import {scpiData} from '../../data/scpiData';
 import {createSlugFromName} from '../../utils/scpiSlugMapper';
 import {isFeatureDisabled,isPublishedWithReserves} from '../../utils/scpiPublicationQuality';
+import { CLOSED_SUBSCRIPTION_SHORT_LABEL, CLOSED_SUBSCRIPTION_TOOLTIP, isPrimaryMarketClosed } from '../../utils/primaryMarket';
 
 type Numeric = number | string | null | undefined;
 export type ClientScpiCardIndicator = {
@@ -161,7 +162,8 @@ const ClientScpiCard: React.FC<Props> = ({
   const delta = holding.currentValue - holding.invested;
   const deltaPct = holding.invested > 0 ? delta / holding.invested * 100 : null;
   const tof = num(indicator?.tof);
-  const valuationGap = !isFeatureDisabled(sourceScpi,'undated_valuation_comparison') && num(indicator?.prix_souscription) !== null &&
+  const subscriptionClosed = isPrimaryMarketClosed(sourceScpi);
+  const valuationGap = !subscriptionClosed && !isFeatureDisabled(sourceScpi,'undated_valuation_comparison') && num(indicator?.prix_souscription) !== null &&
     num(indicator?.prix_reconstitution) !== null && (num(indicator?.prix_reconstitution) || 0) > 0
     ? ((num(indicator?.prix_souscription) as number) / (num(indicator?.prix_reconstitution) as number) - 1) * 100
     : null;
@@ -255,7 +257,7 @@ const ClientScpiCard: React.FC<Props> = ({
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Stat label="Taux de distribution" value={pct(indicator?.td, 2)} hint={indicator?.td_annee ? 'Référence ' + indicator.td_annee : 'Année du TD à vérifier'} />
           <Stat label="Taux d’occupation (TOF)" value={pct(tof, 2)} hint={trajectory?.trajectoire_tof ? 'Trajectoire : ' + trajectory.trajectoire_tof.replace(/_/g, ' ') : 'Évolution non certifiée'} />
-          <Stat label="Prix de souscription" value={euro(indicator?.prix_souscription, 2)} hint="Prix public indicatif" />
+          <Stat label="Prix de souscription" value={subscriptionClosed ? CLOSED_SUBSCRIPTION_SHORT_LABEL : euro(indicator?.prix_souscription, 2)} hint={subscriptionClosed ? CLOSED_SUBSCRIPTION_TOOLTIP : "Prix public indicatif"} />
           <Stat label="Valeur de reconstitution" value={euro(indicator?.prix_reconstitution, 2)} hint={valuationGap === null ? 'Écart indisponible' : 'Prix / reconstitution : ' + pctChange(valuationGap)} />
         </div>
 

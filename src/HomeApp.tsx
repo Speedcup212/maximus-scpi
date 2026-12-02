@@ -7,6 +7,7 @@ import { scpiDataExtended } from './data/scpiDataExtended';
 import certifiedScpiCohort from './data/certified_scpi_cohort.json';
 import { trackFunnelEvent } from './utils/funnelAnalytics';
 import type { QuizData } from './types/quiz';
+import { subscriptionPriceDisplay } from './utils/primaryMarket';
 
 const loadHomeBelowFold = () => import('./HomeBelowFold');
 const HomeBelowFold = lazy(loadHomeBelowFold);
@@ -343,7 +344,7 @@ const HomeApp: React.FC = () => {
                       <span className="truncate font-semibold text-white">{scpi.name}</span>
                       <span className="font-bold text-emerald-400">{scpi.yield.toFixed(2)}%</span>
                       <span className="text-slate-300">{scpi.tof}%</span>
-                      <span className="text-slate-300">{scpi.price}€</span>
+                      <span className="text-slate-300">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</span>
                     </div>
                   ))}
                 </div>

@@ -6,6 +6,7 @@ import { scpiDataExtended, SCPIExtended } from '../../data/scpiDataExtended';
 import { Play, Star, Filter, Plus, Check, X, Search, ChevronDown, ChevronUp } from 'lucide-react';
 import FintechComparator from '../fintech/FintechComparator';
 import ErrorBoundary from '../ErrorBoundary';
+import { CLOSED_SUBSCRIPTION_TOOLTIP, isPrimaryMarketClosed } from '../../utils/primaryMarket';
 
 // ── Types étendus pour le Pro ──
 interface SCPIPremiumMeta {
@@ -139,6 +140,8 @@ export default function ProComparator() {
 
   // Ajouter au rapport
   const handleAddToReport = (scpi: SCPIExtended) => {
+    // #510 : une SCPI à souscription fermée n'entre pas dans un rapport d'allocation.
+    if (isPrimaryMarketClosed(scpi)) return;
     const meta = premiumMeta.find((m) => m.scpiId === scpi.id);
     addScpi({
       scpiId: scpi.id,
@@ -217,8 +220,9 @@ export default function ProComparator() {
                   <span className="text-xs text-slate-300 truncate">{scpi.name}</span>
                   <button
                     onClick={() => handleAddToReport(scpi)}
+                    disabled={isPrimaryMarketClosed(scpi)}
                     className="ml-auto shrink-0 p-1 rounded opacity-0 group-hover:opacity-100 transition text-slate-500 hover:text-emerald-400"
-                    title="Ajouter au rapport"
+                    title={isPrimaryMarketClosed(scpi) ? CLOSED_SUBSCRIPTION_TOOLTIP : 'Ajouter au rapport'}
                   >
                     {addedFeedback === scpi.id ? (
                       <Check size={14} className="text-emerald-400" />
@@ -283,12 +287,13 @@ export default function ProComparator() {
                     </div>
                     <button
                       onClick={() => handleAddToReport(scpi)}
+                    disabled={isPrimaryMarketClosed(scpi)}
                       className={`shrink-0 p-1.5 rounded-lg transition ${
                         addedFeedback === scpi.id
                           ? 'bg-emerald-600 text-white'
                           : 'text-slate-500 hover:text-emerald-400 hover:bg-emerald-950/40'
                       }`}
-                      title="Ajouter au rapport"
+                      title={isPrimaryMarketClosed(scpi) ? CLOSED_SUBSCRIPTION_TOOLTIP : 'Ajouter au rapport'}
                     >
                       {addedFeedback === scpi.id ? (
                         <Check size={14} />

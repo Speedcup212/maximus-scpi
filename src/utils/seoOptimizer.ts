@@ -1,4 +1,5 @@
 import { Scpi } from '../types/scpi';
+import { CLOSED_SUBSCRIPTION_SEO_FRAGMENT, isPrimaryMarketClosed, subscriptionPriceForCalculation } from './primaryMarket';
 
 export interface OptimizedSEO {
   title: string;
@@ -13,6 +14,30 @@ const formatMetric = (value: number | null | undefined, digits = 1): string | nu
   return Number(value).toFixed(digits).replace('.', ',');
 };
 
+const CLOSED_DESCRIPTION_TAIL = 'Analyse des frais, du patrimoine, de la liquidité et des risques.';
+
+export const closedSubscriptionDescription = (scpi: Scpi): string => {
+  // Même formatage que la génération statique (Intl fr-FR, 0 à 2 décimales).
+  const rendement = Number.isFinite(scpi.yield)
+    ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(scpi.yield)
+    : null;
+  const year = /^(20\d{2})-RA$/.exec(String(scpi.distributionReferencePeriod ?? ''))?.[1];
+  const capitalisation = Number.isFinite(scpi.capitalization) && scpi.capitalization > 0
+    ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(scpi.capitalization / 1_000_000)
+    : null;
+  const parts = [
+    CLOSED_SUBSCRIPTION_SEO_FRAGMENT,
+    rendement ? `taux de distribution${year ? ` ${year}` : ''} ${rendement} %` : null,
+    capitalisation ? `capitalisation ${capitalisation} M€` : null,
+  ].filter(Boolean) as string[];
+  const candidates = [
+    `SCPI ${scpi.name} : ${parts.join(', ')}. ${CLOSED_DESCRIPTION_TAIL}`,
+    `SCPI ${scpi.name} : ${parts.slice(0, 2).join(', ')}. ${CLOSED_DESCRIPTION_TAIL}`,
+    `SCPI ${scpi.name} : ${parts[0]}. ${CLOSED_DESCRIPTION_TAIL}`,
+  ].map((text) => text.replace(/\s+/g, ' ').trim());
+  return candidates.find((candidate) => candidate.length <= 155) ?? candidates[candidates.length - 1].slice(0, 154).trimEnd() + '…';
+};
+
 export const generateOptimizedScpiSEO = (scpi: Scpi): OptimizedSEO => {
   const rendement = formatMetric(scpi.yield);
   const tof = formatMetric(scpi.tof);
@@ -20,6 +45,15 @@ export const generateOptimizedScpiSEO = (scpi: Scpi): OptimizedSEO => {
   const geography = scpi.european ? 'Europe' : 'France';
 
   const title = `SCPI ${scpi.name} : rendement, TOF, frais et analyse | MaximusSCPI`;
+
+  // #510 : texte 2 validé (identique à scripts/optimizeScpiSnippets.mjs) pour une souscription fermée.
+  if (isPrimaryMarketClosed(scpi)) {
+    return {
+      title,
+      description: closedSubscriptionDescription(scpi),
+      h1: `SCPI ${scpi.name} : analyse, rendement et trajectoire`,
+    };
+  }
 
   const descriptionParts = [`SCPI ${scpi.name} (${scpi.company})`];
   if (rendement) descriptionParts.push(`taux de distribution ${rendement} %`);
@@ -93,7 +127,8 @@ export const generateFAQSchema = (questions: Array<{ question: string; answer: s
 
 export const generateFinancialProductSchema = (scpi: Scpi, _rating?: number) => {
   const rendement = formatMetric(scpi.yield, 2);
-  const price = Number.isFinite(scpi.price) && scpi.price > 0 ? scpi.price : null;
+  // #510 : aucune offre (prix) publiée pour une souscription fermée.
+  const price = subscriptionPriceForCalculation(scpi);
 
   return {
     '@context': 'https://schema.org',

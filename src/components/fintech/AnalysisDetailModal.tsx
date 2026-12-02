@@ -18,6 +18,7 @@ import { annualReferenceYear, metricDateLabel } from '../../utils/scpiFinancialP
 import SriRiskProfileBlock from '../shared/SriRiskProfileBlock';
 import PgaMetricCard from '../PgaMetricCard';
 import type { ScpiScores } from '../../utils/scpiScoring';
+import { isPrimaryMarketClosed, subscriptionPriceDisplay } from '../../utils/primaryMarket';
 
 interface AnalysisDetailModalProps {
   isOpen: boolean;
@@ -783,7 +784,7 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
                       <div className="text-xs text-emerald-400 font-semibold">Prix de la part</div>
                     </div>
                     <div className="text-lg font-bold text-emerald-400">
-                      {scpi.price.toFixed(2)}€
+                      {subscriptionPriceDisplay(scpi, (v) => `${v.toFixed(2)}€`)}
                     </div>
                   </div>
                   <div className="bg-slate-800/50 rounded-lg p-4 border border-slate-600 hover:bg-slate-800/70 transition-colors">
@@ -1136,7 +1137,7 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
               <X className="w-5 h-5" />
               Fermer l'analyse
             </button>
-            {onAdd && !isSelected && (
+            {onAdd && !isSelected && !isPrimaryMarketClosed(scpi) && (
               <button
                 type="button"
                 onClick={(e) => {

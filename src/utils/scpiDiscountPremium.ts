@@ -6,6 +6,7 @@
  */
 
 import { isSubscriptionReconstitutionComparable } from './certifiedLiquidity';
+import { isPrimaryMarketClosed, type PrimaryMarketCarrier } from './primaryMarket';
 
 /* ── Types ── */
 
@@ -123,6 +124,8 @@ const absentDiscount = (): DiscountPremiumResult => ({
  * est bloqué dès que le régime ou les gates rendent la comparaison non certifiée.
  */
 export function getScpiDiscountPremium(scpi: DiscountPremiumInput): DiscountPremiumResult {
+  // #510 : souscription fermée -> pas de décote/surcote sur l'ancien prix de souscription.
+  if (isPrimaryMarketClosed(scpi as PrimaryMarketCarrier)) return absentDiscount();
   if (scpi.discountQaStatus && scpi.discountQaStatus !== 'publishable') return absentDiscount();
   if (!isSubscriptionReconstitutionComparable(scpi)) return absentDiscount();
 

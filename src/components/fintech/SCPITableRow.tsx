@@ -4,6 +4,7 @@ import { SCPIExtended } from '../../data/scpiDataExtended';
 import PgaIndicator from '../PgaIndicator';
 import { TMIValue, isEuropeanSCPI, shouldOptimizeForTax } from '../../utils/taxOptimization';
 
+import { subscriptionPriceDisplay, isPrimaryMarketClosed, CLOSED_SUBSCRIPTION_TOOLTIP } from '../../utils/primaryMarket';
 interface SCPITableRowProps {
   scpi: SCPIExtended;
   score?: number | null;
@@ -16,6 +17,9 @@ interface SCPITableRowProps {
 
 const SCPITableRow: React.FC<SCPITableRowProps> = ({ scpi, score = null, isSelected, onToggleSelect, onAnalyze, userTmi = null, variant = 'public' }) => {
   const partial = scpi.maximusPublicationStatus === 'published_with_reserves';
+  // #510 : souscription fermée -> non sélectionnable pour une souscription simulée.
+  const subscriptionClosed = isPrimaryMarketClosed(scpi);
+  const selectionBlocked = partial || subscriptionClosed;
   const isEuropean = isEuropeanSCPI(scpi);
   const showTaxOptimization = shouldOptimizeForTax(userTmi) && isEuropean;
   const getCategoryColor = (category: string) => {
@@ -90,7 +94,7 @@ const SCPITableRow: React.FC<SCPITableRowProps> = ({ scpi, score = null, isSelec
         <div className="text-sm font-semibold text-white">{scpi.tof}%</div>
       </div>
       <div>
-        <div className="text-sm font-semibold text-white">{scpi.price}€</div>
+        <div className="text-sm font-semibold text-white">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</div>
       </div>
       <div>
         <div className="text-sm font-semibold text-white truncate">{scpi.minInvestment.toLocaleString('fr-FR')}€</div>
@@ -102,7 +106,9 @@ const SCPITableRow: React.FC<SCPITableRowProps> = ({ scpi, score = null, isSelec
       </div>
       <div className="flex items-center justify-end gap-2">
         <button
-          onClick={partial ? undefined : onToggleSelect}
+          onClick={selectionBlocked ? undefined : onToggleSelect}
+            disabled={selectionBlocked}
+            title={subscriptionClosed ? CLOSED_SUBSCRIPTION_TOOLTIP : undefined}
           className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all flex items-center gap-1.5 whitespace-nowrap ${
             isSelected
               ? variant === 'pro' 
@@ -126,7 +132,7 @@ const SCPITableRow: React.FC<SCPITableRowProps> = ({ scpi, score = null, isSelec
           ) : (
             <>
               <Plus className="w-3.5 h-3.5" />
-              <span>Ajouter</span>
+              <span>{subscriptionClosed ? 'Fermée' : 'Ajouter'}</span>
             </>
           )}
         </button>

@@ -53,7 +53,30 @@ const makeTitle = (name) => {
   return `SCPI ${name}`.slice(0, 59).trimEnd() + '…';
 };
 
+// #510 : souscription fermée (preuve RECOVERY-200 « not_applicable ») -> aucun prix de souscription
+// dans la description ; texte validé par le propriétaire le 02/12/2026.
+export const isPrimaryMarketClosedRow = (row) =>
+  row?.maximus_metric_provenance?.frais_souscription?.value_state === 'not_applicable';
+
+const makeClosedDescription = (row, name) => {
+  const yieldValue = number(row['Taux de distribution (%)']);
+  const cap = number(row['Capitalisation (M€)']);
+  const year = /^(20\d{2})-RA$/.exec(String(row['td_reference_period'] || ''))?.[1];
+  const parts = [
+    'souscription fermée (marché secondaire)',
+    yieldValue !== null ? `taux de distribution${year ? ' ' + year : ''} ${fr(yieldValue)} %` : null,
+    cap !== null ? `capitalisation ${fr(cap, 0)} M€` : null
+  ].filter(Boolean);
+  const candidates = [
+    `SCPI ${name} : ${parts.join(', ')}. Analyse des frais, du patrimoine, de la liquidité et des risques.`,
+    `SCPI ${name} : ${parts.slice(0, 2).join(', ')}. Analyse des frais, du patrimoine, de la liquidité et des risques.`,
+    `SCPI ${name} : ${parts[0]}. Analyse des frais, du patrimoine, de la liquidité et des risques.`
+  ];
+  return candidates.find((candidate) => candidate.length <= 155) || candidates[candidates.length - 1].slice(0, 154).trimEnd() + '…';
+};
+
 const makeDescription = (row, name) => {
+  if (isPrimaryMarketClosedRow(row)) return makeClosedDescription(row, name);
   const yieldValue = number(row['Taux de distribution (%)']);
   const price = number(row['Prix de souscription (€)']);
   const cap = number(row['Capitalisation (M€)']);

@@ -1,4 +1,5 @@
 import { scpiLandingPages, ScpiLandingData } from '../data/landingPagesData';
+import { isPrimaryMarketClosed, CLOSED_SUBSCRIPTION_LABEL } from './primaryMarket';
 import { scpiData } from '../data/scpiData';
 import { createSlugFromName } from './scpiSlugMapper';
 import { qualifyYield } from './yieldContext';
@@ -31,6 +32,8 @@ const NA = 'Non disponible';
 // current subscription price. Require an independently publishable comparability
 // verdict for every newly released product.
 function qualifiedDiscount(scpi: Scpi): string {
+  // #510 : souscription fermée -> aucune décote/surcote sur l'ancien prix.
+  if (isPrimaryMarketClosed(scpi)) return 'Non calculée (souscription fermée)';
   const indicative = getScpiDatedDiscount(scpi);
   if (indicative) return indicative.label + ' ' + indicative.formatted + ' — ' + indicative.comparisonLabel;
   if (isFeatureDisabled(scpi,'undated_valuation_comparison')) return NA;
@@ -95,7 +98,7 @@ function enrichEditorialWithLive(editorial: ScpiLandingData, scpi?: Scpi): ScpiL
     annee_creation: scpi.creation || editorial.annee_creation,
     label_isr: !!scpi.isr,
     capitalisation: formatCurrency(scpi.capitalization),
-    prix_souscription: formatCurrency(scpi.price),
+    prix_souscription: isPrimaryMarketClosed(scpi) ? CLOSED_SUBSCRIPTION_LABEL : formatCurrency(scpi.price),
     rendement: formatPercent(scpi.yield),
     tof: formatPercent(scpi.tof),
     decote: qualifiedDiscount(scpi),
@@ -205,7 +208,7 @@ export function buildScpiLandingData(scpiKey: string): BuiltLandingData | null {
     annee_creation: scpi.creation || 0,
     label_isr: !!scpi.isr,
     capitalisation: formatCurrency(scpi.capitalization),
-    prix_souscription: formatCurrency(scpi.price),
+    prix_souscription: isPrimaryMarketClosed(scpi) ? CLOSED_SUBSCRIPTION_LABEL : formatCurrency(scpi.price),
     rendement: formatPercent(scpi.yield),
     tof: formatPercent(scpi.tof),
     decote: qualifiedDiscount(scpi),

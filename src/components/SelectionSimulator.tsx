@@ -3,6 +3,7 @@ import { X, DollarSign, Calculator, TrendingUp, PieChart as PieChartIcon, BarCha
 import { Scpi } from '../types/scpi';
 import { formatCurrency } from '../utils/formatters';
 import PieChart from './PieChart';
+import { subscribableShares } from '../utils/primaryMarket';
 
 interface PortfolioItem extends Scpi {
   allocation: number; // Pourcentage
@@ -27,7 +28,7 @@ const SelectionSimulator: React.FC<SelectionSimulatorProps> = ({ selectedScpi, o
         ...scpi,
         allocation: equalAllocation,
         investedAmount: Math.round((equalAllocation / 100) * investmentAmount),
-        shares: Math.floor(((equalAllocation / 100) * investmentAmount) / scpi.price)
+        shares: subscribableShares(scpi, (equalAllocation / 100) * investmentAmount)
       }));
       setPortfolio(initialPortfolio);
     }
