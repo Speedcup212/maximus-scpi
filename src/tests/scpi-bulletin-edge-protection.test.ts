@@ -4,7 +4,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { preserveIndependentIssuerProof } from '../../supabase/functions/scpi-bulletin-watch/sourceProvenance.mjs';
 import { readServiceKey } from '../../supabase/functions/_shared/serviceKey';
-import { exactQuarterlyIssuerPdfIdentity, fundMentionCounts, identityNorm } from '../../supabase/functions/scpi-bulletin-watch/identityGate.mjs';
+import { exactQuarterlyIssuerPdfIdentity, fundMentionCounts, identityNorm, withoutDocumentReferences } from '../../supabase/functions/scpi-bulletin-watch/identityGate.mjs';
 
 // Run the real Edge handler without remote dependencies, storage or credentials.
 const source = readFileSync('supabase/functions/scpi-bulletin-watch/index.ts', 'utf8')
@@ -284,6 +284,31 @@ describe('#311 porte d\'identité alignée sur le lecteur double (pages 1-2, 02/
     const result = await runFixture('2026-T3', [], ['official.example'], page1 + ' ' + page2, 'Novapierre Residentiel', [], { pages: [page1, page2] });
     expect(result.body.reason).toBeUndefined();
     expect(result.events[0]?.step).toBe('edge_staged_independent_qa');
+  });
+  it('accepte une année suivie d\'un mot collé (cas NCap Éducation Santé « 2026N° 30 »)', async () => {
+    const page1 = 'VALIDE DU 1ER OCTOBRE AU 31 DÉCEMBRE 2026 BULLETIN TRIMESTRIEL D INFORMATION Source Norma Capital 3ÈME TRIMESTRE 2026N° 30 Votre SCPI NCap Education Santé ' + edito;
+    const result = await runFixture('2026-T3', [], ['official.example'], page1, 'NCap Education Santé', [], { pages: [page1] });
+    expect(result.body.reason).toBeUndefined();
+    expect(result.events[0]?.step).toBe('edge_staged_independent_qa');
+  });
+  it('ne lit jamais un nombre à 5 chiffres comme une année', () => {
+    expect(exactQuarterlyIssuerPdfIdentity('Bulletin trimestriel SCPI Optimale 3e trimestre 20265 ' + 'x '.repeat(50), 'Optimale', '2026-T3').code).toBe('ISSUER_PDF_COVER_PERIOD_MISMATCH');
+  });
+  it('accepte un renvoi à la note d\'information dans les avertissements (cas Remake UK 2025)', async () => {
+    const page1 = 'N° 4 3ème trimestre 2026 Valable du 1er octobre 2026 au 31 décembre 2026 Bulletin d information Comme tout placement immobilier REMAKE UK 2025 comporte des risques. Pour plus d informations vous pouvez vous référer à la Note d information et aux statuts. ' + edito;
+    const result = await runFixture('2026-T3', [], ['official.example'], page1, 'Remake UK 2025', [], { pages: [page1] });
+    expect(result.body.reason).toBeUndefined();
+    expect(result.events[0]?.step).toBe('edge_staged_independent_qa');
+  });
+  it('rejette toujours un document intitulé « Note d\'information et statuts » (RECOVERY-140)', async () => {
+    const page1 = 'NOTE D INFORMATION ET STATUTS SCPI Remake UK 2025 mise à jour 3ème trimestre 2026. Bulletin de souscription en annexe. ' + edito;
+    const result = await runFixture('2026-T3', [], ['official.example'], page1, 'Remake UK 2025', [], { pages: [page1] });
+    expect(result.body.reason).toBe('ISSUER_PDF_DOCUMENT_KIND_MISMATCH');
+    expect(result.writes).toEqual([]);
+  });
+  it('withoutDocumentReferences ne retire que les constructions de renvoi', () => {
+    expect(withoutDocumentReferences(identityNorm('Consultez la note d’information. Les frais figurant dans la note d’information.'))).not.toMatch(/note d information/);
+    expect(withoutDocumentReferences(identityNorm('Rapport annuel 2025 de la SCPI'))).toMatch(/rapport annuel/);
   });
   it('fundMentionCounts compte en mot entier et masque les noms plus longs', () => {
     const counts = fundMentionCounts(identityNorm('Optimale. SCPI Optimales. Epargne Pierre Europe, Epargne Pierre.'),
