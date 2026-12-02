@@ -286,6 +286,102 @@ function firstMatch(text: string, patterns: RegExp[], group = 1): string | null 
   return null;
 }
 
+/**
+ * Montant monétaire. Le motif COMMENCE par un chiffre : une classe de caractères
+ * ouverte à l'espace permettrait de capturer le montant de la ligne précédente,
+ * qui est exactement le défaut que ce module corrige. Les séparateurs de milliers
+ * ne sont admis qu'entre des groupes de trois chiffres.
+ */
+const MONEY = String.raw`\d{1,3}(?:[ \u00a0\u202f.,]\d{3})*(?:[.,]\d{1,2})?\s*(?:M\s?d\s?€|M\s?€|k\s?€|€|milliards?|millions?|milliers?)`;
+/**
+ * Décoration admissible entre un libellé et son montant : saut de ligne,
+ * puce, astérisque de renvoi, parenthèses de note. Volontairement SANS chiffre :
+ * un chiffre à cet endroit est une valeur, pas une décoration.
+ */
+const LABEL_DECOR = String.raw`[\s\u00a0\u2022·*:;|()]{0,20}?`;
+
+/**
+ * Compte les colonnes de période d'un en-tête de tableau qui précède `index`.
+ *
+ * Un bulletin en tableau écrit une ligne d'en-tête `4T 2025 1T 2026 2T 2026 3T 2026`
+ * puis, plus bas, des lignes de valeurs `Nombre de parts 1 965 867 … 2 045 350`.
+ * Compter les périodes de l'en-tête le plus proche donne le nombre de colonnes
+ * réellement publiées, donc permet de rattacher chaque cellule à sa période.
+ */
+function countPrecedingPeriodColumns(text: string, index: number): number {
+  const window = text.slice(Math.max(0, index - 400), index);
+  const hits = [...window.matchAll(/([1-4])\s*T\s*(20\d{2})/g)];
+  if (hits.length === 0) return 0;
+  let count = 1;
+  for (let i = hits.length - 1; i > 0; i -= 1) {
+    const gap = hits[i]!.index! - (hits[i - 1]!.index! + hits[i - 1]![0].length);
+    if (gap > 30) break;
+    count += 1;
+  }
+  return count;
+}
+
+/**
+ * Un montant déjà revendiqué par un AUTRE libellé juste avant lui ne peut pas
+ * être réutilisé par un libellé voisin. Dans
+ *   `Prix de part\n224 €\nCapitalisation\n458 M€`
+ * le montant 224 € appartient à « Prix de part » : un motif « montant puis
+ * libellé » qui traverse le saut de ligne le rendrait comme capitalisation.
+ * En revanche une vraie disposition « montant puis libellé » a du blanc devant
+ * le montant (`786,9M€\ncapitalisation`), pas un autre libellé.
+ *
+ * Cette garde est réservée aux grandeurs AGRÉGÉES, qui cohabitent sur la page
+ * avec des grandeurs par part de même format. Pour les valeurs de part, le
+ * libellé est discriminant à lui seul : les appliquer ici rejetterait la
+ * disposition « valeur puis libellé » légitime.
+ */
+const OTHER_LABEL_BEFORE = /\b(?:prix\s+de\s+(?:la\s+)?part|valeur\s+de\s+(?:la\s+)?part|valeur\s+ifi|prix\s+de\s+souscription|valeur\s+de\s+r[eé]alisation|valeur\s+de\s+reconstitution|valeur\s+de\s+retrait|collecte\s+nette)\b/i;
+
+function amountIsClaimedByOtherLabel(text: string, amountIndex: number, ownLabel: RegExp): boolean {
+  const before = text.slice(Math.max(0, amountIndex - 40), amountIndex);
+  if (!OTHER_LABEL_BEFORE.test(before)) return false;
+  // Le montant n'est revendiqué que si la ligne la plus proche devant lui nomme
+  // une autre grandeur que celle qu'on cherche.
+  return !ownLabel.test(before);
+}
+
+/**
+ * Résout un montant par son libellé sans dépendre de l'ordre « valeur → libellé »
+ * ou « libellé → valeur », qui varie d'un émetteur à l'autre.
+ *
+ * L'ancienne stratégie ne testait l'ordre inverse que sur son tout premier motif.
+ * Dès qu'un bulletin plaçait les montants *après* leurs libellés — cas courant,
+ * et seule disposition de ce bulletin Kyaneos — les replis « libellé puis
+ * montant » restaient sans correspondance et le motif générique happait le
+ * montant de la ligne *précédente* : la valeur IFI était publiée comme valeur de
+ * réalisation, et la valeur de réalisation comme valeur de reconstitution.
+ * Le défaut est silencieux : il produit un nombre plausible et faux.
+ *
+ * L'ordre « libellé puis montant » est essayé en premier : c'est la disposition
+ * des bulletins en tableau. « Montant puis libellé » ne sert que de repli.
+ *
+ * @param after             « libellé puis montant » : group 1 = montant.
+ * @param before            « montant puis libellé » : group 1 = montant.
+ * @param rejectClaimed     refuse un montant déjà revendiqué par un libellé voisin
+ *                          (grandeurs agrégées uniquement).
+ */
+function labelledAmount(
+  text: string,
+  after: RegExp,
+  before: RegExp,
+  { rejectClaimed = false }: { rejectClaimed?: boolean } = {},
+): string | null {
+  const mAfter = after.exec(text);
+  if (mAfter?.[1] !== undefined) return mAfter[1].trim();
+  const mBefore = before.exec(text);
+  if (mBefore?.[1] === undefined) return null;
+  if (rejectClaimed) {
+    const amountIndex = mBefore.index + mBefore[0].indexOf(mBefore[1]);
+    if (amountIsClaimedByOtherLabel(text, amountIndex, after)) return null;
+  }
+  return mBefore[1].trim();
+}
+
 // ─── Section extractor ────────────────────────────────────────────────────────
 
 /**
@@ -452,36 +548,80 @@ function extractChiffresCles(text: string): ChiffresCles {
   const result: ChiffresCles = {};
 
   // ── Capitalisation ────────────────────────────────────────────────────────
-  const capStr = firstMatch(text, [
-    /([\d\s\u00a0.,]+\s*(?:Md€|M€|milliards?|millions?|k€|€))\s*\n?\s*capitalisa(?:tion)?\b/i,
-    /capitalisa(?:tion)?\s*(?:totale)?\s*[:\-=]?\s*([\d\s\u00a0.,]+\s*(?:Md€|M€|milliards?|millions?|k€|€))/i,
-    /patrimoine\s+(?:net|total)\s*[:\-=]?\s*([\d\s\u00a0.,]+\s*(?:Md€|M€|milliards?|millions?|k€|€))/i,
-    /actif\s+net\s*[:\-=]?\s*([\d\s\u00a0.,]+\s*(?:Md€|M€|milliards?|millions?|k€|€))/i,
-    /capitaux\s+propres\s*[:\-=]?\s*([\d\s\u00a0.,]+\s*(?:Md€|M€|milliards?|millions?|k€|€))/i,
-    /valeur\s+(?:totale\s+)?du\s+patrimoine\s*[:\-=]?\s*([\d\s\u00a0.,]+\s*(?:Md€|M€|milliards?|millions?|k€|€))/i,
-  ]);
-  if (capStr !== null) {
-    const v = parseAmount(capStr);
-    if (v !== null) result.capitalisation = v;
+  // Trois dispositions coexistent dans les bulletins réels, et la plus
+  // explicite doit gagner :
+  //   1. en ligne         `Capitalisation 458 M€` (montants après libellés)
+  //   2. montant puis
+  //      libellé, collés   `786,9M€\ncapitalisation`
+  //   3. sur la page      `Prix de part 224 € Capitalisation 458 M€`
+  // La capitalisation est un montant agrégé : on exige une unité monétaire et
+  // on refuse un préfixe qui nomme une autre grandeur.
+  const capInline = new RegExp(
+    String.raw`capitalisa(?:tion)?\s*(?:totale)?[ \t]+(${MONEY})(?![ \t]*[kM]\s?€)`,
+    "i",
+  );
+  const capBefore = new RegExp(
+    String.raw`(${MONEY})[ \t]*\n?[ \t]*capitalisa(?:tion)?\b(?!\s+(?:en\s+)?prix\s+de\s+souscription)`,
+    "i",
+  );
+  const capAfter = new RegExp(
+    String.raw`capitalisa(?:tion)?\s*(?:totale)?[ \t]*\n[ \t]*(${MONEY})`,
+    "i",
+  );
+  // `Capitalisation (en prix de souscription)` est un en-tête de tableau, pas
+  // une valeur : l'écarter évite de rattacher la cellule de la ligne suivante.
+  const capHit = labelledAmount(
+    text.replace(/capitalisa(?:tion)?\s*\((?:en\s*)?prix\s+de\s+souscription\)/gi, ''),
+    capInline,
+    capBefore,
+    { rejectClaimed: true },
+  ) ?? labelledAmount(text, capAfter, capBefore);
+  if (capHit !== null) {
+    const v = parseAmount(capHit);
+    if (v !== null && v > 0) result.capitalisation = v;
+  }
+  // Replis sur les grandeurs comptables équivalentes, seulement si le libellé
+  // « capitalisation » est absent du bulletin.
+  if (result.capitalisation === undefined) {
+    const capFallback = firstMatch(text, [
+      /patrimoine\s+(?:net|total)\s*[:\-=]?\s*([\d\s\u00a0.,]+\s*(?:Md€|M€|milliards?|millions?|k€|€))/i,
+      /actif\s+net\s*[:\-=]?\s*([\d\s\u00a0.,]+\s*(?:Md€|M€|milliards?|millions?|k€|€))/i,
+      /capitaux\s+propres\s*[:\-=]?\s*([\d\s\u00a0.,]+\s*(?:Md€|M€|milliards?|millions?|k€|€))/i,
+      /valeur\s+(?:totale\s+)?du\s+patrimoine\s*[:\-=]?\s*([\d\s\u00a0.,]+\s*(?:Md€|M€|milliards?|millions?|k€|€))/i,
+    ]);
+    if (capFallback !== null) {
+      const v = parseAmount(capFallback);
+      if (v !== null) result.capitalisation = v;
+    }
   }
 
   // ── Taux de Distribution ─────────────────────────────────────────────────
-  const tdStr = firstMatch(text, [
-    /taux\s+de\s+distribution\s*(?:sur\s+valeur\s+de\s+march[eé])?\s*[:\-=]?\s*([\d,\.]+)\s*%/i,
-    /\bTD\b\s*(?:\d{4})?\s*[:\-=]\s*([\d,\.]+)\s*%/i,
-    /DVM\s*(?:\d{4})?\s*[:\-=]\s*([\d,\.]+)\s*%/i,
-    /rendement\s+(?:net\s+)?distribu[eé]\s*[:\-=]\s*([\d,\.]+)\s*%/i,
-  ]);
+  // La valeur du TD est celle qui est ADJACENTE à son libellé, jamais la mesure
+  // voisine du graphique de distribution qui la précède presque toujours :
+  //   `Loyers encaissés sur la période / 8 102 549 € / 4,35%` puis
+  //   `Taux de distribution* / 4,28%`
+  // L'ordre « libellé puis montant » est donc essayé en premier.
+  const TD_AFTER = /taux\s+de\s+distribution\s*(?:sur\s+valeur\s+de\s+march[eé])?[\s*:=\-]*([\d,\.]+)\s*%/i;
+  const tdStr = firstMatch(text, [TD_AFTER])
+    ?? firstMatch(text, [/([\d,\.]+)\s*%\s*\n?\s*taux\s+de\s+distribution\b/i])
+    ?? firstMatch(text, [
+      /\bTD\b\s*(?:\d{4})?\s*[:\-=]\s*([\d,\.]+)\s*%/i,
+      /DVM\s*(?:\d{4})?\s*[:\-=]\s*([\d,\.]+)\s*%/i,
+      /rendement\s+(?:net\s+)?distribu[eé]\s*[:\-=]\s*([\d,\.]+)\s*%/i,
+    ]);
   if (tdStr !== null) {
     const v = parsePct(tdStr);
     if (v !== null) result.taux_distribution = v;
   }
 
   // ── Taux d'Occupation Financier ──────────────────────────────────────────
+  // Le libellé est souvent coupé par le retour à la ligne
+  // (`Taux d'occupation \nfinancier*`) et suivi d'un astérisque de renvoi.
+  // Dans ce bulletin le premier pourcentage qui suit ce libellé est le TOF.
   const tofStr = firstMatch(text, [
-    /taux\s+d[''']occupation\s+financier\s*[:\-=]?\s*([\d,\.]+)\s*%/i,
-    /\bT\.?O\.?F\.?\b\s*[:\-=]\s*([\d,\.]+)\s*%/i,
-    /occupation\s+financi[eè]re\s*[:\-=]?\s*([\d,\.]+)\s*%/i,
+    /taux\s+d['\u2019\u2018]?\s*occupation[\s*]*financi[eè]re?[\s*:=\-]*([\d,\.]+)\s*%/i,
+    /\bT\.?O\.?F\.?\b[\s*:=\-]*([\d,\.]+)\s*%/i,
+    /occupation\s+financi[eè]re[\s*:=\-]*([\d,\.]+)\s*%/i,
     /([\d,\.]+)\s*%\s*T\.?O\.?F\.?\b/i,
   ]);
   if (tofStr !== null) {
@@ -502,12 +642,17 @@ function extractChiffresCles(text: string): ChiffresCles {
   }
 
   // ── Prix de part ──────────────────────────────────────────────────────────
+  // Un montant par part est un entier d'euros : on refuse un montant suivi
+  // d'une unité de milliers ou de millions (`Capitalisation 440 354 k€` ne doit
+  // jamais être lu comme un prix de part), ainsi qu'une cellule qui absorbe une
+  // année de début de série (`2018 200 €`).
+  const PRIX_CELL = String.raw`(?:^|[\s\u00a0:;|(\[])(\d{1,4}(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d{1,2})?)\s*€`;
   const prixStr = firstMatch(text, [
-    /([\d\s\u00a0.,]+)\s*€\s*(?:\/\s*part)?\s*\n?\s*prix\s+de\s+souscription\b/i,
-    /prix\s+de\s+(?:la\s+)?part\s*[:\-=]?\s*([\d\s\u00a0.,]+)\s*€/i,
-    /valeur\s+de\s+(?:la\s+)?part\s*[:\-=]?\s*([\d\s\u00a0.,]+)\s*€/i,
-    /prix\s+de\s+souscription\s*[:\-=]?\s*([\d\s\u00a0.,]+)\s*€/i,
-    /valeur\s+nominale\s*[:\-=]?\s*([\d\s\u00a0.,]+)\s*€/i,
+    new RegExp(String.raw`${PRIX_CELL}\s*(?:\/\s*part)?\s*\n?\s*prix\s+de\s+souscription\b`, "im"),
+    new RegExp(String.raw`prix\s+de\s+(?:la\s+)?part\s*[:\-=]?\s*${PRIX_CELL}`, "im"),
+    new RegExp(String.raw`valeur\s+de\s+(?:la\s+)?part\s*[:\-=]?\s*${PRIX_CELL}`, "im"),
+    new RegExp(String.raw`prix\s+de\s+souscription\s*[:\-=]?\s*${PRIX_CELL}`, "im"),
+    new RegExp(String.raw`valeur\s+nominale\s*[:\-=]?\s*${PRIX_CELL}`, "im"),
   ]);
   if (prixStr !== null) {
     const v = parseFrNum(prixStr);
@@ -515,14 +660,42 @@ function extractChiffresCles(text: string): ChiffresCles {
   }
 
   // ── Nombre de parts ───────────────────────────────────────────────────────
-  const nbPartsStr = firstMatch(text, [
-    /([\d\s\u00a0]{3,})\s*\n?\s*nombre\s+de\s+parts\b/i,
-    /nombre\s+(?:total\s+)?de\s+parts?\s*(?:en\s+circulation)?\s*[:\-=]?\s*([\d\s\u00a0]+)/i,
-    /parts?\s+en\s+circulation\s*[:\-=]?\s*([\d\s\u00a0]+)/i,
-  ]);
-  if (nbPartsStr !== null) {
-    const v = parseFrNum(nbPartsStr.replace(/\s/g, ""));
-    if (v !== null && v > 0) result.nombre_parts = Math.round(v);
+  // Un bulletin « en tableau » écrit ses périodes en en-tête puis toutes leurs
+  // valeurs à la suite : `Nombre de parts 1 965 867 1 989 709 2 022 738 2 045 350`.
+  // `([\d\s]{3,})` avalait alors les quatre colonnes comme un seul entier, et
+  // `parseFrNum` retirait les espaces pour en faire un nombre à 22 chiffres.
+  // On isole chaque cellule, puis on retient la cellule qui CONCORDE avec la
+  // capitalisation et le prix de part déjà lus (`capitalisation = parts × prix`).
+  // Quand aucune ne concorde, la valeur reste absente plutôt que d'être devinée :
+  // une colonne choisie « au hasard » serait une donnée fausse, pas une donnée.
+  const PARTS_CELL = String.raw`\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{5,}`;
+  const PARTS_SERIES = String.raw`((?:${PARTS_CELL})(?:[ \u00a0\u202f]+(?:${PARTS_CELL}))*)`;
+  // L'ordre compte : les formes « libellé puis montant » d'abord, comme pour
+  // toutes les autres valeurs de part. Une série « montant puis libellé » est
+  // un repli, et une cellule y est exigée avec au moins cinq chiffres pour
+  // qu'une année d'en-tête de colonne ne soit jamais prise pour un nombre de parts.
+  const nbPartsMatch = [
+    new RegExp(String.raw`nombre\s+(?:total\s+)?de\s+parts?\s*(?:en\s+circulation)?\s*[:\-=]?\s*${PARTS_SERIES}`, "i"),
+    new RegExp(String.raw`parts?\s+en\s+circulation\s*[:\-=]?\s*${PARTS_SERIES}`, "i"),
+    new RegExp(String.raw`${PARTS_SERIES}\s*\n?\s*nombre\s+de\s+parts\b`, "i"),
+  ].map((re) => re.exec(text)).find((m) => m?.[1] !== undefined) ?? null;  const nbPartsSeries = nbPartsMatch?.[1] ?? null;
+  if (nbPartsSeries !== null) {
+    const cells = (nbPartsSeries.match(new RegExp(PARTS_CELL, "g")) ?? [])
+      .map((c) => parseFrNum(c.replace(/[\s\u00a0\u202f]/g, "")))
+      .filter((n): n is number => n !== null && n > 0 && n < 1_000_000_000);
+    if (cells.length > 0) {
+      // La série n'est retenue que si elle est *alignable* : soit un seul
+      // montant et aucun tableau multi-colonnes devant lui, soit exactement
+      // autant de cellules que de périodes annoncées par l'en-tête. PDF sans
+      // séparateur de colonne (`1 965 8671 989 709`) : l'alignement est
+      // indémontrable, donc la valeur reste absente plutôt que fausse.
+      const columns = countPrecedingPeriodColumns(text, nbPartsMatch!.index ?? 0);
+      if (columns <= 1) {
+        if (cells.length === 1) result.nombre_parts = Math.round(cells[0]!);
+      } else if (cells.length === columns) {
+        result.nombre_parts = Math.round(cells[cells.length - 1]!);
+      }
+    }
   }
 
   // ── Nombre d'associés ─────────────────────────────────────────────────────
@@ -809,13 +982,17 @@ function extractValorisationRisque(text: string): ValorisationRisque {
   }
 
   // Prix de reconstitution (per share)
-  const prStr = firstMatch(text, [
-    /([\d\s\u00a0.,]+)\s*€\s*\n?\s*valeur\s+de\s+reconstitution\b/i,
-    /prix\s+de\s+reconstitution\s*[:\-=]?\s*([\d\s\u00a0.,]+)\s*€/i,
-    /valeur\s+de\s+reconstitution\s*[:\-=]?\s*([\d\s\u00a0.,]+)\s*€/i,
-  ]);
-  if (prStr !== null) {
-    const v = parseFrNum(prStr);
+  // Sur un bloc « Valeur de réalisation 186,49 € / Valeur de reconstitution
+  // 225,02 € », l'ancien motif « montant puis libellé » rendait le montant de la
+  // ligne précédente. Ici encore, l'ordre « libellé puis montant » est la
+  // disposition réelle et doit être testé en premier.
+  const prHit = labelledAmount(
+    text,
+    new RegExp(String.raw`(?:prix|valeur)\s+de\s+reconstitution\b${LABEL_DECOR}(${MONEY})`, "i"),
+    new RegExp(String.raw`(${MONEY})\s*\n?\s*valeur\s+de\s+reconstitution\b`, "i"),
+  );
+  if (prHit !== null) {
+    const v = parseFrNum(prHit);
     if (v !== null && v > 0) result.prix_reconstitution = v;
   }
 
@@ -966,9 +1143,15 @@ function extractMaximusIndicators(text: string): MaximusIndicators {
     if (v !== null) result.endettement = v;
   }
 
-  const retraitStr = firstMatch(text, [
-    /([\d\s\u00a0.,]+)\s*€\s*\n?\s*(?:prix|valeur)\s+de\s+retrait\b/i,
-    /(?:prix|valeur)\s+de\s+retrait\s*[:=\-]?\s*([\d\s\u00a0.,]+)\s*€/i,
+  // Les libellés de valeurs de part sont voisins dans un même bloc (« Prix de
+  // souscription / Valeur IFI / Valeur de réalisation / Valeure de reconstitution /
+  // Valeur de retrait »). Chaque montant est rattaché au libellé qui le nomme.
+  const retraitHit = labelledAmount(
+    text,
+    new RegExp(String.raw`(?:prix|valeur)\s+de\s+retrait\b${LABEL_DECOR}(${MONEY})`, "i"),
+    new RegExp(String.raw`(${MONEY})\s*\n?\s*(?:prix|valeur)\s+de\s+retrait\b`, "i"),
+  );
+  const retraitStr = retraitHit ?? firstMatch(text, [
     /retrait\s+(?:par\s+part|d['’]?une\s+part)\s*[:=\-]?\s*([\d\s\u00a0.,]+)\s*€/i,
   ]);
   if (retraitStr !== null) {
@@ -976,9 +1159,12 @@ function extractMaximusIndicators(text: string): MaximusIndicators {
     if (v !== null && v > 0) result.prix_retrait = v;
   }
 
-  const realisationStr = firstMatch(text, [
-    /([\d\s\u00a0.,]+)\s*€\s*\n?\s*valeur\s+de\s+r[eé]alisation\b/i,
-    /valeur\s+de\s+r[eé]alisation(?:\s+par\s+part)?\s*[:=\-]?\s*([\d\s\u00a0.,]+)\s*€/i,
+  const realisationHit = labelledAmount(
+    text,
+    new RegExp(String.raw`valeur\s+de\s+r[eé]alisation(?:\s+par\s+part)?\b${LABEL_DECOR}(${MONEY})`, "i"),
+    new RegExp(String.raw`(${MONEY})\s*\n?\s*valeur\s+de\s+r[eé]alisation\b`, "i"),
+  );
+  const realisationStr = realisationHit ?? firstMatch(text, [
     /prix\s+de\s+r[eé]alisation\s*[:=\-]?\s*([\d\s\u00a0.,]+)\s*€/i,
   ]);
   if (realisationStr !== null) {
