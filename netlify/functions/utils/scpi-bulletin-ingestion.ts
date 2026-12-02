@@ -433,7 +433,6 @@ function buildIndicatorPatch(extraction: ExtractionResult) {
   const loc = extraction.indicateurs_locatifs;
   const val = extraction.valorisation_risque;
   const m = extraction.maximus_indicators;
-
   const sector = Object.fromEntries(
     extraction.repartition_sectorielle.map((item) => [item.secteur, Number((item.poids * 100).toFixed(4))])
   );
@@ -859,9 +858,13 @@ export async function processNextScpiBulletin(client: SupabaseClient): Promise<P
     // first validate issuer, period, metric units and source pages. Promotion is
     // performed by the certified publisher, not by a crawler.
     const stagedForIndependentQa = metricsCount >= 2 && rejected.length === 0;
+    const withheld = extraction.breakdowns_withheld;
+    const withheldReason = withheld.length
+      ? `Tableaux non publiés (section illisible) : ${withheld.join(', ')}`
+      : null;
     console.log('[scpi-ingest] candidate staged, public snapshot preserved', JSON.stringify({
       slug: source.scpi_slug, period, metricsCount, stagedForIndependentQa, aspimTofCandidate,
-      bulletinId: bulletin.id,
+      bulletinId: bulletin.id, breakdownsWithheld: withheld,
     }));
 
     const confidenceLevel =
@@ -880,7 +883,11 @@ export async function processNextScpiBulletin(client: SupabaseClient): Promise<P
       last_success_at: new Date().toISOString(),
       verification_status: sourceStatus,
       confidence_level: confidenceLevel,
-      last_error: rejected.length ? rejected.join(' | ').slice(0, 2_000) : aspimTofCandidate ? 'TOF ASPIM candidat : QA indépendante par page requise' : null,
+      last_error: rejected.length
+        ? rejected.join(' | ').slice(0, 2_000)
+        : aspimTofCandidate
+          ? 'TOF ASPIM candidat : QA indépendante par page requise'
+          : withheldReason,
       error_count: 0,
       next_check_at: futureIso(24),
     });
@@ -895,7 +902,9 @@ export async function processNextScpiBulletin(client: SupabaseClient): Promise<P
       metrics_count: metricsCount,
       message: rejected.length
         ? `Extraction partielle : ${rejected.join(' | ')}`
-        : `${metricsCount} indicateurs extraits et stockés ; promotion suspendue jusqu'à preuve indépendante par champ.`,
+        : withheldReason
+          ? `${metricsCount} indicateurs extraits. ${withheldReason}.`
+          : `${metricsCount} indicateurs extraits et stockés ; promotion suspendue jusqu'à preuve indépendante par champ.`,
     });
 
     return {

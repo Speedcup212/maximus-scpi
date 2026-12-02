@@ -133,6 +133,14 @@ export interface MaximusIndicators {
 export interface ExtractionMeta {
   readonly critical_fields_total: number;
   readonly critical_fields_found: number;
+  /**
+   * Why a published breakdown is withheld. Absent when both breakdowns were
+   * parsed as plausible partitions of the portfolio.
+   */
+  readonly breakdown_issues?: {
+    readonly sectorielle?: BreakdownIssue;
+    readonly geographique?: BreakdownIssue;
+  };
 }
 
 export interface ExtractionResult {
@@ -149,6 +157,11 @@ export interface ExtractionResult {
   /** Confidence in [0, 1] = critical_fields_found / critical_fields_total. */
   readonly confidence:               number;
   readonly _meta:                    ExtractionMeta;
+  /**
+   * Table fields deliberately left unpublished because their section could not
+   * be read as a plausible partition of the portfolio.
+   */
+  readonly breakdowns_withheld:      readonly string[];
 }
 
 // ─── Number parsing primitives ────────────────────────────────────────────────
@@ -309,20 +322,29 @@ const SECTION_BOUNDARIES: RegExp[] = [
 /**
  * Extracts the text body of a bulletin section identified by startPatterns.
  * Stops at the next section boundary or after maxLength characters.
+ *
+ * @param sectionMatched The start pattern that actually located the section.
+ *   It is not a boundary of its own section: a bulletin may print two sibling
+ *   headings ("Répartition sectorielle" / "Répartition géographique") before
+ *   either table, and matching the sibling heading would hand the first table
+ *   to the wrong breakdown.
  */
 function extractSection(
   text:          string,
   startPatterns: RegExp[],
   maxLength      = 3_000,
+  sectionMatched?: RegExp,
 ): string {
   let startIdx  = -1;
   let headerEnd = 0;
+  let matched: RegExp | undefined;
 
   for (const re of startPatterns) {
     const m = re.exec(text);
     if (m !== null && (startIdx === -1 || m.index < startIdx)) {
       startIdx  = m.index;
       headerEnd = m.index + m[0].length;
+      matched   = re;
     }
   }
 
@@ -330,8 +352,10 @@ function extractSection(
 
   const body      = text.slice(headerEnd, headerEnd + maxLength);
   let   endOffset = body.length;
+  const skip      = sectionMatched ?? matched;
 
   for (const boundary of SECTION_BOUNDARIES) {
+    if (boundary === skip) continue;
     const m = boundary.exec(body);
     // Skip boundary if it fires within 10 chars (might be the same header)
     if (m !== null && m.index > 10) {
@@ -353,20 +377,92 @@ const BREAKDOWN_STOPS = new Set([
 ]);
 
 /**
- * Parses a text section that may contain a breakdown table.
- * Recognises:
- *   - Line format:   "Bureaux  45,0 %"  /  "Bureaux : 45%"  /  "Bureaux | 45"
- *   - Inline format: "Bureaux (45%), Commerce (25%)"
- * Returns items sorted by poids descending, poids in decimal [0, 1].
+ * Breakdown labels are table cells, never prose. A label that carries a
+ * sentence, a figure heading or a date is a neighbouring block captured by a
+ * greedy prefix, not a table row: it must be dropped rather than attributed
+ * the percentage that follows it.
  */
-function parseBreakdown(section: string): { label: string; poids: number }[] {
+const BREAKDOWN_LABEL_MAX_WORDS       = 4;
+const BREAKDOWN_LABEL_MAX_WORDS_SPILL = 7;
+
+const DIGIT_IN_LABEL_RE = /\d/;
+const SENTENCE_PUNCT_RE = /[.;:!?«»()]/;
+
+function plausibleBreakdownLabel(rawLabel: string): boolean {
+  const words = rawLabel.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  if (words.length > BREAKDOWN_LABEL_MAX_WORDS_SPILL) return false;
+  // A number inside a breakdown cell label is a year, a count or a heading
+  // ("Indicateurs ESG au 30/09/2026"), never a sector or a country name.
+  if (DIGIT_IN_LABEL_RE.test(rawLabel)) return false;
+  if (SENTENCE_PUNCT_RE.test(rawLabel.replace(/['’\-/]/g, ""))) return false;
+  return words.length <= BREAKDOWN_LABEL_MAX_WORDS;
+}
+
+/**
+ * A single line that may still be part of a wrapped label. It has no figure and
+ * no sentence punctuation, so it is a continuation of a table legend rather
+ * than the caption or prose that follows the table.
+ */
+function plausibleLabelFragment(rawLine: string): boolean {
+  const line = rawLine.trim();
+  if (line.length === 0 || line.length > 40) return false;
+  if (DIGIT_IN_LABEL_RE.test(line)) return false;
+  if (/%/.test(line)) return false;
+  return line.split(/\s+/).filter(Boolean).length <= 4;
+}
+
+/**
+ * A published breakdown is a partition of the portfolio: its cells sum to
+ * 100 %. A total far below 100 % means rows were missed, and a total far above
+ * means the section picked up unrelated percentages. Neither may be returned
+ * as a breakdown, and the caller must not write an aggregate over it.
+ */
+const BREAKDOWN_TOTAL_MIN = 85;
+const BREAKDOWN_TOTAL_MAX = 115;
+
+export type BreakdownIssue = "EMPTY" | "IMPLAUSIBLE_TOTAL";
+
+export interface BreakdownParse {
+  readonly items: readonly { label: string; poids: number }[];
+  /** Sum of `items` in percent, rounded to 2 decimals. */
+  readonly total: number;
+  readonly issue: BreakdownIssue | null;
+}
+
+/**
+ * Parses a text section that may contain a breakdown table.
+ *
+ * Recognises, in priority order:
+ *   1. "Label  XX,X %" lines — the label is the whole preceding line;
+ *   2. "XX,X %  Label" lines — value first, label on the following line;
+ *   3. "Label XX,X % Label XX,X %" lines — several cells on one line, each
+ *      value attached to the label that precedes it.
+ *
+ * The label is always taken from the start of the line, never from an
+ * arbitrary prefix: a greedy prefix would attach the percentage of one cell to
+ * the tail of the previous paragraph.
+ *
+ * Reading stops at the end of the table run. A bulletin page can carry another
+ * block below the table (a chart, a caption, a footnote); its percentages do
+ * not belong to this breakdown and must not be summed with it.
+ */
+function parseBreakdownWithIssue(section: string): BreakdownParse {
   const seen  = new Set<string>();
   const items: { label: string; poids: number }[] = [];
 
-  function addItem(rawLabel: string, pctStr: string): void {
-    const label = rawLabel.trim().replace(/\s+/g, " ");
+  const lines = section.split("\n");
+  let pendingLabel: string | null = null;
+  let started      = false;
+  let idleLines    = 0;
+
+  const normalizeLabel = (raw: string): string => raw.trim().replace(/\s+/g, " ");
+
+  const addItem = (rawLabel: string, pctStr: string): void => {
+    const label = normalizeLabel(rawLabel);
     if (label.length < 2 || label.length > 60) return;
     if (/^\d/.test(label)) return; // starts with digit
+    if (!plausibleBreakdownLabel(label)) return;
 
     const words = label.toLowerCase().split(/\s+/);
     if (words.every(w => BREAKDOWN_STOPS.has(w))) return;
@@ -378,27 +474,84 @@ function parseBreakdown(section: string): { label: string; poids: number }[] {
     if (!seen.has(key)) {
       seen.add(key);
       items.push({ label, poids });
+      started = true;
     }
+  };
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = (lines[index] ?? "").trim();
+    if (line.length === 0) continue;
+
+    // ── Strategy 1: a whole line that is "Label  XX,X %" ──────────────────
+    // The label must not begin a number, otherwise "3,9 %" would be read as a
+    // label with a value and consume the row that Strategy 2 must attach.
+    const labelFirst = /^([^%]+?)\s*[:|–-]?\s*([0-9]+(?:[,\.][0-9]+)?)\s*%\s*$/.exec(line);
+    if (labelFirst !== null && labelFirst[1] !== undefined && !/^[0-9]/.test(labelFirst[1].trim())) {
+      const g2 = labelFirst[2];
+      if (g2 !== undefined) addItem(labelFirst[1], g2);
+      pendingLabel = null;
+      idleLines = 0;
+      continue;
+    }
+
+    // ── Strategy 2: "XX,X %" alone, label on the line above or below ──────
+    const valueOnly = /^([0-9]+(?:[,\.][0-9]+)?)\s*%\s*$/.exec(line);
+    if (valueOnly !== null) {
+      const g1 = valueOnly[1];
+      const below = (lines[index + 1] ?? "").trim();
+      const belowUsable = below.length > 0 && !/%/.test(below) && plausibleBreakdownLabel(below);
+      // The label that directly precedes the value wins: tables are read top
+      // to bottom, and a following line is often the start of the next block.
+      const label = pendingLabel ?? (belowUsable ? below : null);
+      if (label !== null && g1 !== undefined) addItem(label, g1);
+      pendingLabel = null;
+      idleLines = 0;
+      continue;
+    }
+
+    // ── Strategy 3: several "Label XX,X %" cells on the same line ─────────
+    const cells = [...line.matchAll(/([^%]+?)\s*([0-9]+(?:[,\.][0-9]+)?)\s*%/g)];
+    if (cells.length > 1) {
+      for (const cell of cells) {
+        const g1 = cell[1]; const g2 = cell[2];
+        if (g1 !== undefined && g2 !== undefined) addItem(g1, g2);
+      }
+      pendingLabel = null;
+      idleLines = 0;
+      continue;
+    }
+
+    // ── A table label, possibly wrapped over several short lines ──────────
+    // A chart legend prints "Hôtels," / "tourisme," / "loisirs" before its
+    // value; keeping only the last fragment would publish a truncated name.
+    if (pendingLabel !== null && /[,–-]$/.test(pendingLabel) && plausibleLabelFragment(line)) {
+      pendingLabel = normalizeLabel(`${pendingLabel} ${line}`);
+      idleLines = 0;
+      continue;
+    }
+
+    if (plausibleLabelFragment(line)) {
+      pendingLabel = normalizeLabel(line);
+      idleLines = 0;
+      continue;
+    }
+
+    // ── Not a table row: the breakdown table has ended ────────────────────
+    if (started) break;
+    // A heading of the neighbouring breakdown is skipped, not counted.
+    if (/r[eé]partition\s+(?:sectorielle|g[eé]ographique|par\s+\w+)/i.test(line)) continue;
+    idleLines += 1;
+    if (idleLines > 2) break;
   }
 
-  // ── Strategy 1: "Label  XX,X %" lines (with separator : | – or space) ──
-  const lineRe =
-    /^([\w\s\u00c0-\u024f\u2019\-\/'']+?)\s*[:|–\-]?\s*([0-9]+(?:[,\.][0-9]+)?)\s*%/gim;
-  let m: RegExpExecArray | null;
-  while ((m = lineRe.exec(section)) !== null) {
-    const g1 = m[1]; const g2 = m[2];
-    if (g1 !== undefined && g2 !== undefined) addItem(g1, g2);
-  }
+  const sorted = items.sort((a, b) => b.poids - a.poids);
+  const total = Math.round(sorted.reduce((sum, item) => sum + item.poids, 0) * 10_000) / 100;
 
-  // ── Strategy 2: "Label (XX%)" inline format ──────────────────────────────
-  const inlineRe =
-    /([\w\u00c0-\u024f]{3,}[\w\u00c0-\u024f\s\-]*?)\s*[(\[]\s*([0-9]+(?:[,\.][0-9]+)?)\s*%\s*[)\]]/gi;
-  while ((m = inlineRe.exec(section)) !== null) {
-    const g1 = m[1]; const g2 = m[2];
-    if (g1 !== undefined && g2 !== undefined) addItem(g1, g2);
+  if (sorted.length === 0) return { items: sorted, total, issue: "EMPTY" };
+  if (total < BREAKDOWN_TOTAL_MIN || total > BREAKDOWN_TOTAL_MAX) {
+    return { items: sorted, total, issue: "IMPLAUSIBLE_TOTAL" };
   }
-
-  return items.sort((a, b) => b.poids - a.poids);
+  return { items: sorted, total, issue: null };
 }
 
 // ─── Bullet-point extractor ───────────────────────────────────────────────────
@@ -502,37 +655,53 @@ function extractChiffresCles(text: string): ChiffresCles {
   }
 
   // ── Prix de part ──────────────────────────────────────────────────────────
+  // A subscription price is quoted on at most two lines: the amount and the
+  // euro sign, then the label. The amount must therefore start on its own line
+  // ("181 €"), never be the tail of a sentence ("... moins de 30 € de dette").
+  // The label must not be part of a conditional formula ("fixé à plus ou moins
+  // 10 % de la valeur de reconstitution"), which states no price at all.
   const prixStr = firstMatch(text, [
-    /([\d\s\u00a0.,]+)\s*€\s*(?:\/\s*part)?\s*\n?\s*prix\s+de\s+souscription\b/i,
-    /prix\s+de\s+(?:la\s+)?part\s*[:\-=]?\s*([\d\s\u00a0.,]+)\s*€/i,
-    /valeur\s+de\s+(?:la\s+)?part\s*[:\-=]?\s*([\d\s\u00a0.,]+)\s*€/i,
-    /prix\s+de\s+souscription\s*[:\-=]?\s*([\d\s\u00a0.,]+)\s*€/i,
-    /valeur\s+nominale\s*[:\-=]?\s*([\d\s\u00a0.,]+)\s*€/i,
+    /^\s*([0-9][0-9\u00a0 ]{0,12}(?:[,.][0-9]{1,6})?)\s*€\s*(?:\/\s*part)?\s*\n?\s*prix\s+de\s+souscription\b/im,
+    /prix\s+de\s+(?:la\s+)?part\s*[:\-=]?\s*([0-9][0-9\u00a0 ]{0,12}(?:[,.][0-9]{1,6})?)\s*€/i,
+    /valeur\s+de\s+(?:la\s+)?part\s*[:\-=]?\s*([0-9][0-9\u00a0 ]{0,12}(?:[,.][0-9]{1,6})?)\s*€/i,
+    /prix\s+de\s+souscription\s*(?:\([^)]{0,40}\))?\s*[:\-=]\s*([0-9][0-9\u00a0 ]{0,12}(?:[,.][0-9]{1,6})?)\s*€/i,
+    /valeur\s+nominale\s*[:\-=]?\s*([0-9][0-9\u00a0 ]{0,12}(?:[,.][0-9]{1,6})?)\s*€/i,
   ]);
   if (prixStr !== null) {
     const v = parseFrNum(prixStr);
-    if (v !== null && v > 0) result.prix_part = v;
+    // A unit price quoted in euros. A value below 1 € is a rounding artefact of
+    // a badly bound amount, not a share price: the bulletin's own subscription
+    // price and its retrait price are both in the tens or hundreds of euros.
+    if (v !== null && v >= 1) result.prix_part = v;
   }
 
   // ── Nombre de parts ───────────────────────────────────────────────────────
+  // ── Nombre de parts ───────────────────────────────────────────────────────
+  // The three patterns are tried in order, and the first one is anchored: the
+  // count must occupy its own line, immediately above its label. A looser
+  // amount pattern would run over the line break and concatenate the following
+  // figure ("1 840 008" + "62 257" → 20 261 840 008), and a part count feeds
+  // the capitalisation gate of the strict SQL view.
   const nbPartsStr = firstMatch(text, [
-    /([\d\s\u00a0]{3,})\s*\n?\s*nombre\s+de\s+parts\b/i,
-    /nombre\s+(?:total\s+)?de\s+parts?\s*(?:en\s+circulation)?\s*[:\-=]?\s*([\d\s\u00a0]+)/i,
-    /parts?\s+en\s+circulation\s*[:\-=]?\s*([\d\s\u00a0]+)/i,
+    /^\s*([\d][\d\u00a0 ]{2,20})\s*\n\s*nombre\s+de\s+parts\b/im,
+    /^\s*([\d][\d\u00a0 ]{2,20})\s*\n\s*parts?\s+en\s+circulation\b/im,
+    /nombre\s+(?:total\s+)?de\s+parts?\s*(?:en\s+circulation)?\s*[:\-=]\s*([\d][\d\u00a0 ]{0,20})/i,
   ]);
   if (nbPartsStr !== null) {
-    const v = parseFrNum(nbPartsStr.replace(/\s/g, ""));
+    const v = parseFrNum(nbPartsStr.replace(/[\s\u00a0]/g, ""));
     if (v !== null && v > 0) result.nombre_parts = Math.round(v);
   }
 
   // ── Nombre d'associés ─────────────────────────────────────────────────────
+  // « Nombre de parts » et « nombre d'associés » sont deux cellules voisines de
+  // la même page : une valeur et son libellé séparés d'un saut de ligne.
   const nbAssStr = firstMatch(text, [
-    /nombre\s+(?:total\s+)?d[''']associ[eé][se]?\s*[:\-=]\s*([\d\s\u00a0]+)/i,
-    /nombre\s+de\s+porteurs?\s+de\s+parts?\s*[:\-=]\s*([\d\s\u00a0]+)/i,
-    /associ[eé][se]?\s*:\s*([\d\s\u00a0]{3,})/i,
+    /^\s*([\d][\d\u00a0 ]{2,20})\s*\n\s*nombre\s+(?:total\s+)?d[''']associ[eé][se]?\b/im,
+    /nombre\s+(?:total\s+)?d[''']associ[eé][se]?\s*[:\-=]\s*([\d][\d\u00a0 ]{0,20})/i,
+    /nombre\s+de\s+porteurs?\s+de\s+parts?\s*[:\-=]\s*([\d][\d\u00a0 ]{0,20})/i,
   ]);
   if (nbAssStr !== null) {
-    const v = parseFrNum(nbAssStr.replace(/\s/g, ""));
+    const v = parseFrNum(nbAssStr.replace(/[\s\u00a0]/g, ""));
     if (v !== null && v > 0) result.nombre_associes = Math.round(v);
   }
 
@@ -609,7 +778,11 @@ function extractProfilRisque(text: string): ProfilRisque {
   return result;
 }
 
-function extractRepartitionSectorielle(text: string): SecteurItem[] {
+/** Sector breakdown plus the reason it was withheld, if any. */
+function sectorBreakdown(text: string): {
+  items: { label: string; poids: number }[];
+  issue: BreakdownIssue | null;
+} {
   const section = extractSection(text, [
     /r[eé]partition\s+sectorielle/i,
     /r[eé]partition\s+par\s+secteur(?:\s+d[''']activit[eé])?/i,
@@ -618,20 +791,31 @@ function extractRepartitionSectorielle(text: string): SecteurItem[] {
     /par\s+secteur\s+d[''']activit[eé]/i,
   ]);
 
-  // Fall back to full text if no section header found
-  const src = section.length > 0 ? section : text;
-  const raw = parseBreakdown(src);
+  // A breakdown is a table under its own heading. Reading the whole bulletin
+  // instead would mix every percentage of every page (occupancy, ESG, tenant
+  // concentration) into a "sector" allocation. No heading means no breakdown.
+  if (section.length === 0) return { items: [], issue: "EMPTY" };
+
+  const parsed = parseBreakdownWithIssue(section);
 
   // Heuristic: exclude items that look like country/region names
   const GEO_LABELS =
     /^(france|allemagne|pays-bas|espagne|italie|belgique|luxembourg|europe|royaume-uni|suisse|pologne|portugal|autriche|irlande|grande-bretagne|hollande|scandinavie|nordique|benelux)/i;
 
-  return raw
-    .filter(i => !GEO_LABELS.test(i.label))
-    .map(i => ({ secteur: i.label, poids: i.poids }));
+  if (parsed.issue !== null) return { items: [], issue: parsed.issue };
+
+  const items = parsed.items.filter(i => !GEO_LABELS.test(i.label));
+  // A table whose every row names a country was the geographic table. Returning
+  // nothing is right, but it must be reported: a silent empty reads as "this
+  // SCPI publishes no sectors" instead of "the sector table was not found".
+  return items.length > 0 ? { items, issue: null } : { items: [], issue: "EMPTY" };
 }
 
-function extractRepartitionGeographique(text: string): GeoItem[] {
+/** Geographic breakdown plus the reason it was withheld, if any. */
+function geoBreakdown(text: string): {
+  items: { label: string; poids: number }[];
+  issue: BreakdownIssue | null;
+} {
   const section = extractSection(text, [
     /r[eé]partition\s+g[eé]ographique/i,
     /r[eé]partition\s+par\s+pays/i,
@@ -641,16 +825,17 @@ function extractRepartitionGeographique(text: string): GeoItem[] {
     /localisation\s+du\s+patrimoine/i,
   ]);
 
-  if (!section) return [];
-  const raw = parseBreakdown(section);
+  if (section.length === 0) return { items: [], issue: "EMPTY" };
+  const parsed = parseBreakdownWithIssue(section);
 
   // Heuristic: exclude items that look like sector names
   const SECTOR_LABELS =
     /^(bureaux?|commerce|logistique|r[eé]sidentiel|h[oô]tellerie|sant[eé]|[eé]ducation|industrie|entrep[oô]ts?|mixte|divers|autres?)/i;
 
-  return raw
-    .filter(i => !SECTOR_LABELS.test(i.label))
-    .map(i => ({ pays: i.label, poids: i.poids }));
+  if (parsed.issue !== null) return { items: [], issue: parsed.issue };
+
+  const items = parsed.items.filter(i => !SECTOR_LABELS.test(i.label));
+  return items.length > 0 ? { items, issue: null } : { items: [], issue: "EMPTY" };
 }
 
 function extractStructureFrais(text: string): StructureFrais {
@@ -1092,7 +1277,7 @@ function extractMaximusIndicators(text: string): MaximusIndicators {
  * confidence = found / total.
  */
 function computeConfidence(
-  r: Omit<ExtractionResult, "confidence" | "_meta">
+  r: Omit<ExtractionResult, "confidence" | "_meta" | "breakdowns_withheld">
 ): { confidence: number; _meta: ExtractionMeta } {
   const checks: boolean[] = [
     r.chiffres_cles.capitalisation            !== undefined,
@@ -1140,8 +1325,10 @@ export function extractFromText(text: string): ExtractionResult {
 
   const chiffres_cles            = extractChiffresCles(t);
   const profil_risque            = extractProfilRisque(t);
-  const repartition_sectorielle  = extractRepartitionSectorielle(t);
-  const repartition_geographique = extractRepartitionGeographique(t);
+  const secteur                  = sectorBreakdown(t);
+  const geographie               = geoBreakdown(t);
+  const repartition_sectorielle  = secteur.items.map(i => ({ secteur: i.label, poids: i.poids }));
+  const repartition_geographique = geographie.items.map(i => ({ pays: i.label, poids: i.poids }));
   const structure_frais          = extractStructureFrais(t);
   const indicateurs_locatifs     = extractIndicateursLocatifs(t);
   const valorisation_risque      = extractValorisationRisque(t);
@@ -1149,7 +1336,7 @@ export function extractFromText(text: string): ExtractionResult {
   const actualite_trimestrielle  = extractActualiteTrimestrielle(t);
   const maximus_indicators       = extractMaximusIndicators(t);
 
-  const partial: Omit<ExtractionResult, "confidence" | "_meta"> = {
+  const partial: Omit<ExtractionResult, "confidence" | "_meta" | "breakdowns_withheld"> = {
     chiffres_cles,
     profil_risque,
     repartition_sectorielle,
@@ -1162,9 +1349,40 @@ export function extractFromText(text: string): ExtractionResult {
     maximus_indicators,
   };
 
-  const { confidence, _meta } = computeConfidence(partial);
+  const { confidence, _meta: baseMeta } = computeConfidence(partial);
 
-  return { ...partial, confidence, _meta };
+  const sectorielleIssue = secteur.issue;
+  const geographiqueIssue = geographie.issue;
+  const breakdown_issues: NonNullable<ExtractionMeta["breakdown_issues"]> = {
+    ...(sectorielleIssue !== null ? { sectorielle: sectorielleIssue } : {}),
+    ...(geographiqueIssue !== null ? { geographique: geographiqueIssue } : {}),
+  };
+  const _meta: ExtractionMeta = Object.keys(breakdown_issues).length > 0
+    ? { ...baseMeta, breakdown_issues }
+    : baseMeta;
+
+  return {
+    ...partial,
+    confidence,
+    _meta,
+    breakdowns_withheld: withheldBreakdownLabels(breakdown_issues),
+  };
+}
+
+const BREAKDOWN_LABELS: Record<keyof NonNullable<ExtractionMeta["breakdown_issues"]>, string> = {
+  sectorielle: "repartition_sectorielle",
+  geographique: "repartition_geographique",
+};
+
+/**
+ * Fields that were not published because their table could not be parsed as a
+ * plausible partition. The ingestion job must report these instead of writing a
+ * silently empty allocation, which would read as "this SCPI has none".
+ */
+function withheldBreakdownLabels(
+  issues: NonNullable<ExtractionMeta["breakdown_issues"]>,
+): string[] {
+  return (Object.keys(issues) as Array<keyof typeof issues>).map((key) => BREAKDOWN_LABELS[key]);
 }
 
 /**
