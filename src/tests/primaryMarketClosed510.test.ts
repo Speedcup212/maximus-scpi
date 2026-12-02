@@ -133,7 +133,8 @@ describe('#510 souscription fermée — textes validés le 02/12/2026', () => {
       expect(generateOptimizedScpiSEO(scpi as never).description).toBe(description);
     }
     // Le texte 2 complet dépasse toujours 155 caractères (au moins 171 avec un nom d'une lettre) :
-    // la capitalisation est retirée en premier, puis le taux de distribution. Arbitrage propriétaire en attente.
+    // la capitalisation est retirée en premier, puis le taux de distribution. Décision du 02/12/2026 :
+    // forme réduite retenue (sous-ensemble mot pour mot du texte validé, aucun taux affiché dans Google).
     const sample = closedSubscriptionDescription({ ...pgp, name: 'X' } as never);
     expect(sample).toBe(`SCPI X : ${CLOSED_SUBSCRIPTION_SEO_FRAGMENT}, taux de distribution 2025 4,8 %. ${tail}`);
   });
