@@ -1,0 +1,27 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+// #311 — la sonde d'identité est un outil de diagnostic : elle ne doit jamais écrire,
+// ni lire autre chose que les PDF déjà archivés et nommés par leur empreinte.
+const probe = readFileSync('supabase/functions/scpi-identity-probe/index.ts', 'utf8');
+const watch = readFileSync('supabase/functions/scpi-bulletin-watch/index.ts', 'utf8');
+
+describe('scpi-identity-probe (#311)', () => {
+  it('ne contient aucune opération d écriture', () => {
+    for (const op of ['.upload(', '.update(', '.insert(', '.upsert(', '.delete(', '.remove(', '.rpc(', 'fetch(']) {
+      expect(probe.includes(op), op).toBe(false);
+    }
+  });
+
+  it('exige le jeton cron et ne lit que <slug>/<periode>/<sha256>.pdf', () => {
+    expect(probe).toContain('cron_token_sha256');
+    expect(probe).toContain('/^[0-9a-f]{64}\\.pdf$/');
+    expect(probe).toContain('/^20\\d{2}-T[1-4]$/');
+  });
+
+  it('utilise la même extraction unpdf que scpi-bulletin-watch', () => {
+    expect(watch).toContain('npm:unpdf@0.12.1');
+    expect(probe).toContain('npm:unpdf@0.12.1');
+    expect(probe).toContain('unpdf.extractText(pdf, { mergePages: true })');
+  });
+});
