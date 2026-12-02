@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { buildScpiEditorialNews } from '../src/utils/scpiNewsRecord.mjs';
 import { aggregateCountryGeography } from '../src/utils/scpiGeography';
 import { certifiedScpiCatalogDiscount } from '../src/utils/certifiedScpiCatalogDiscount';
+import { applyPublicCohortGate } from './catalog/publicCohortGate.mjs';
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
 const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY;
@@ -20,6 +21,9 @@ const certifiedAnnualPath = path.resolve(process.cwd(), 'src/data/pga_certified_
 type AnnualProof = { slug: string; year: number; td: number; pga: number; sourceUrl: string; sourcePage: number | null; sourceSha256?: string; verificationStatus: string; verificationMethod: string };
 const annualProofs = JSON.parse(fs.readFileSync(certifiedAnnualPath, 'utf-8')) as AnnualProof[];
 const annualProofBySlug = new Map(annualProofs.map(proof => [proof.slug, proof]));
+const cohortPath = path.resolve(process.cwd(), 'src/data/certified_scpi_cohort.json');
+const displayedCohort = new Set<string>((JSON.parse(fs.readFileSync(cohortPath, 'utf-8')) as { slugs: string[] }).slugs);
+const cohortGate = { gated: 0, released: 0, held: 0 };
 
 const slugify = (value: string) =>
   String(value || '')
@@ -120,6 +124,14 @@ for (const scpi of catalog) {
   scpi.maximus_history_years_documented = h?.years_documented ?? null;
   scpi.maximus_history_metrics_missing = h?.metrics_missing ?? null;
   scpi.maximus_history_core_ready = h?.core_historical_ready === true;
+  // #512 : la lecture anon ne renvoie que la cohorte publique (#311). Une fiche affichée mais absente
+  // de cette lecture garde ses chiffres prouvés datés, sous le régime « publication avec réserves ».
+  if (displayedCohort.has(slug)) {
+    const outcome = applyPublicCohortGate(scpi, Boolean(row));
+    if (outcome === 'gated') cohortGate.gated++;
+    else if (outcome === 'released') cohortGate.released++;
+    if (scpi.maximus_cohort_gate === true) cohortGate.held++;
+  }
   if (!row) continue;
 
   const annual = annualProofBySlug.get(slug);
@@ -293,4 +305,5 @@ for (const scpi of catalog) {
 }
 
 fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2) + '\n', 'utf-8');
+console.log(`[SCPI catalog] Verrou cohorte publique (#512) : ${cohortGate.held} fiche(s) affichée(s) hors cohorte publique, sous réserves (${cohortGate.gated} nouvelle(s), ${cohortGate.released} levée(s)).`);
 console.log(`[SCPI catalog] ${bySlug.size} lignes live superposées avant build ; ${editorialSummaries} résumés factuels avec preuve PDF, période et date concordantes ; décote/surcote publiée uniquement après certification sémantique manuelle.`);

@@ -7,6 +7,7 @@ import { Play, Star, Filter, Plus, Check, X, Search, ChevronDown, ChevronUp } fr
 import FintechComparator from '../fintech/FintechComparator';
 import ErrorBoundary from '../ErrorBoundary';
 import { CLOSED_SUBSCRIPTION_TOOLTIP, isPrimaryMarketClosed } from '../../utils/primaryMarket';
+import { isOfferable } from '../../utils/scpiOfferability';
 
 // ── Types étendus pour le Pro ──
 interface SCPIPremiumMeta {
@@ -140,8 +141,8 @@ export default function ProComparator() {
 
   // Ajouter au rapport
   const handleAddToReport = (scpi: SCPIExtended) => {
-    // #510 : une SCPI à souscription fermée n'entre pas dans un rapport d'allocation.
-    if (isPrimaryMarketClosed(scpi)) return;
+    // #510 / #512 : ni souscription fermée, ni fiche publiée avec réserves dans un rapport d'allocation.
+    if (!isOfferable(scpi)) return;
     const meta = premiumMeta.find((m) => m.scpiId === scpi.id);
     addScpi({
       scpiId: scpi.id,
@@ -220,7 +221,7 @@ export default function ProComparator() {
                   <span className="text-xs text-slate-300 truncate">{scpi.name}</span>
                   <button
                     onClick={() => handleAddToReport(scpi)}
-                    disabled={isPrimaryMarketClosed(scpi)}
+                    disabled={!isOfferable(scpi)}
                     className="ml-auto shrink-0 p-1 rounded opacity-0 group-hover:opacity-100 transition text-slate-500 hover:text-emerald-400"
                     title={isPrimaryMarketClosed(scpi) ? CLOSED_SUBSCRIPTION_TOOLTIP : 'Ajouter au rapport'}
                   >
@@ -287,7 +288,7 @@ export default function ProComparator() {
                     </div>
                     <button
                       onClick={() => handleAddToReport(scpi)}
-                    disabled={isPrimaryMarketClosed(scpi)}
+                    disabled={!isOfferable(scpi)}
                       className={`shrink-0 p-1.5 rounded-lg transition ${
                         addedFeedback === scpi.id
                           ? 'bg-emerald-600 text-white'

@@ -2,7 +2,6 @@ import { Scpi } from '../types/scpi';
 import { getMaxScpiCount } from './portfolioAdaptation';
 import { normalizeGeoLabel } from './labelNormalization';
 import { calculateScpiDiscountPremium } from './scpiDiscountPremium';
-import { filterSubscribable } from './primaryMarket';
 import { 
   GuidedJourneyAnswers, 
   PortfolioType, 
@@ -10,6 +9,7 @@ import {
   Portfolio,
   PortfolioRecommendation 
 } from '../types/guidedJourney';
+import { filterOfferable } from './scpiOfferability';
 
 /**
  * Mappe le montant d'impôt annuel vers une TMI estimée
@@ -459,8 +459,8 @@ export function generateRecommendation(
   allScpis: Scpi[]
 ): PortfolioRecommendation {
   // Filtrer les SCPI selon les critères stricts.
-  // #510 : une SCPI à souscription fermée n'est jamais proposée dans un portefeuille de souscription.
-  let eligibleScpis = filterScpiByStrictCriteria(filterSubscribable(allScpis));
+  // #510 / #512 : ni souscription fermée, ni fiche publiée avec réserves dans un portefeuille proposé.
+  let eligibleScpis = filterScpiByStrictCriteria(filterOfferable(allScpis));
   
   // Déterminer le portefeuille recommandé
   const portfolioType = determineRecommendedPortfolio(answers);

@@ -12,7 +12,7 @@ import type {
   QuizData,
   QuizResult,
 } from '../types/quiz'
-import { isSubscribable } from '../utils/primaryMarket'
+import { isOfferable } from '../utils/scpiOfferability'
 
 interface InvestorQuizProps {
   onComplete: (data: QuizData) => void
@@ -262,8 +262,8 @@ const representativeBudget = (montant: Montant) => {
 
 const isStructurallyEligible = (scpi: Scpi) =>
   Boolean(scpi.name) &&
-  // #510 : jamais de recommandation de souscription sur une SCPI fermée.
-  isSubscribable(scpi) &&
+  // #510 / #512 : jamais de recommandation sur une SCPI fermée ou publiée avec réserves.
+  isOfferable(scpi) &&
   scpi.maximusLifecycleStatus !== 'liquidation' &&
   scpi.maximusLifecycleStatus !== 'dissolution_proposed' &&
   scpi.yield >= 4 &&

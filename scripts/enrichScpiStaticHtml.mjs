@@ -102,7 +102,9 @@ for (const row of catalog) {
   const closedHtml = subscriptionClosed
     ? `<section class="static-quarterly" data-testid="closed-subscription-static"><h3>Souscription fermée</h3><p>${esc((closedSince ? `Souscription fermée depuis le ${closedSince}.` : 'Souscription fermée.') + " La société de gestion a suspendu l'émission de nouvelles parts. Les parts s'échangent uniquement sur le marché secondaire, à un prix issu de la confrontation des ordres d'achat et de vente. Ce prix peut être nettement inférieur au dernier prix de souscription. La revente n'est garantie ni en prix ni en délai.")}</p></section>`
     : '';
-  const provisional = row.maximus_publication_status === 'published_with_reserves';
+  // #512 : une fiche hors cohorte publique garde ses vigilances documentées (liquidité) visibles ;
+  // seules les réserves de méthodologie d'une publication progressive sont repliées.
+  const provisional = row.maximus_publication_status === 'published_with_reserves' && row.maximus_cohort_gate !== true;
 
   const cards = [
     subscriptionClosed ? ['Souscription', 'Fermée', 'Parts échangées sur le marché secondaire'] : null,
