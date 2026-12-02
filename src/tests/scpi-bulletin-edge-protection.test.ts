@@ -10,7 +10,7 @@ const source = readFileSync('supabase/functions/scpi-bulletin-watch/index.ts', '
   .replace(/^import .*;\s*$/gm, '');
 const executable = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 
-async function runFixture(incoming = '2026-T2', rejected: string[] = [], allowedHosts = ['official.example'], pdfText?: string) {
+async function runFixture(incoming = '2026-T2', rejected: string[] = [], allowedHosts = ['official.example'], pdfText?: string, scpiName = 'Novapierre Residentiel', aliases: string[] = []) {
   const writes: string[] = [], events: any[] = [];
   const current = { source_period: '2026-T2', source_type: 'bulletin_edge_automated', qa_status: 'manual_verified_official', tof: 89.8 };
   let handler: (request: Request) => Promise<Response>;
@@ -21,13 +21,13 @@ async function runFixture(incoming = '2026-T2', rejected: string[] = [], allowed
       const query: any = {
         select: () => query, eq: () => query,
         maybeSingle: async () => ({ data: table === 'scpi_bulletin_runtime_config' ? { value: 'mock-hash' }
-          : table === 'scpi_source_registry' ? { scpi_slug: 'novapierre-residentiel', scpi_name: 'Novapierre Residentiel' }
+          : table === 'scpi_source_registry' ? { scpi_slug: 'novapierre-residentiel', scpi_name: scpiName }
           : table === 'scpi_source_connectors' ? { allowed_hosts: allowedHosts }
           : table === 'scpi_indicators' ? current : null }),
         upsert: () => { writes.push(table); writing = true; return query; },
         update: () => { writes.push(table); writing = true; return query; },
         single: async () => ({ data: { id: 'mock-bulletin' } }),
-        then: (resolve: any) => resolve({ error: null, data: writing ? {} : null }),
+        then: (resolve: any) => resolve({ error: null, data: writing ? {} : table === 'scpi_name_aliases' ? aliases.map((alias) => ({ alias })) : null }),
       };
       return query;
     },
@@ -141,5 +141,62 @@ describe('same-quarter manual snapshot protection in the real Edge handler', () 
     expect(result.writes).not.toContain('scpi_indicators');
     expect(result.writes).toContain('storage');
     expect(result.writes).toContain('scpi_bulletins');
+  });
+});
+
+describe('#311 identité d\'un bulletin authentique (normalisation, 02/12/2026)', () => {
+  const t3 = (cover: string) => cover.repeat(20);
+  it('accepte la ligature Œ du nom officiel (cas Sogenial « Cœur de Ville »)', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('SCPI CŒUR DE VILLE Bulletin trimestriel d information 3e trimestre 2026. '), 'Coeur de ville');
+    expect(result.body.reason).toBeUndefined();
+    expect(result.events[0].step).not.toBe('edge_pdf_cover_identity_gate');
+  });
+  it('accepte un nom de fonds espacé lettre par lettre en page de garde', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('K Y A N E O S P I E R R E Bulletin trimestriel T3 2026. '), 'Kyaneos Pierre');
+    expect(result.body.reason).toBeUndefined();
+  });
+  it('accepte un indice O₂ (forme de compatibilité Unicode)', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('PERIAL O\u2082 Bulletin trimestriel d information T3 2026. '), 'Perial O2');
+    expect(result.body.reason).toBeUndefined();
+  });
+  it('accepte un trimestre écrit en toutes lettres', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('SCPI Novapierre Residentiel Bulletin d information Troisième trimestre 2026. '));
+    expect(result.body.reason).toBeUndefined();
+  });
+  it('accepte une mention annexe d\'un autre trimestre si la période attendue domine', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('SCPI Novapierre Residentiel Bulletin trimestriel 3e trimestre 2026. Rappel T2 2026. 3T2026. '));
+    expect(result.body.reason).toBeUndefined();
+  });
+  it('rejette toujours un bulletin dont un autre trimestre domine la page de garde', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('SCPI Novapierre Residentiel Bulletin trimestriel 2e trimestre 2026. T2 2026. Prochain T3 2026. '));
+    expect(result.body.reason).toBe('ISSUER_PDF_COVER_PERIOD_MISMATCH');
+    expect(result.writes).toEqual([]);
+  });
+  it('rejette toujours le bulletin d\'un fonds voisin (Novapierre 1 pour Novapierre Résidentiel)', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('SCPI Novapierre 1 Bulletin trimestriel 3e trimestre 2026. '));
+    expect(result.body.reason).toBe('ISSUER_PDF_FUND_IDENTITY_MISMATCH');
+    expect(result.writes).toEqual([]);
+  });
+  it('accepte un alias actif de scpi_name_aliases (ancien nom du fonds)', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('SCPI INTERPIERRE FRANCE Bulletin trimestriel 3e trimestre 2026. '), 'Paref Hexa', ['Interpierre France']);
+    expect(result.body.reason).toBeUndefined();
+  });
+  it('ignore un alias trop court (moins de 4 caractères)', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('SCPI PFO Bulletin trimestriel 3e trimestre 2026. '), 'Perial Opportunites Europe', ['PFO']);
+    expect(result.body.reason).toBe('ISSUER_PDF_FUND_IDENTITY_MISMATCH');
+  });
+  it('n\'utilise pas la comparaison sans espaces pour un nom court', async () => {
+    const result = await runFixture('2026-T3', [], ['official.example'],
+      t3('SCPI L O G I N Bulletin trimestriel 3e trimestre 2026. '), 'Log In');
+    expect(result.body.reason).toBe('ISSUER_PDF_FUND_IDENTITY_MISMATCH');
   });
 });
