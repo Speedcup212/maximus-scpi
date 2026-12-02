@@ -4094,7 +4094,11 @@ const historicalExtended = baseSCPIData.filter((scpi) =>
     pgaSourceUrl: current?.pgaSourceUrl, pgaQaStatus: current?.pgaQaStatus,
     distributionReferencePeriod: current?.distributionReferencePeriod,
     // #510 : une souscription fermée prouvée (RECOVERY-200) doit suivre la fiche historique.
-    ...(current && feeStateOf(current) === 'not_applicable' ? { feesState: 'not_applicable' as const } : {})
+    ...(current && feeStateOf(current) === 'not_applicable' ? { feesState: 'not_applicable' as const } : {}),
+    // #512 : le régime de publication (certifiée / avec réserves) suit toujours le catalogue public.
+    maximusPublicationStatus: current?.maximusPublicationStatus,
+    maximusPublicationReservations: current?.maximusPublicationReservations,
+    maximusDisabledFeatures: current?.maximusDisabledFeatures
   };
 });
 const historicalSlugs = new Set(historicalExtended.map((scpi) => toCertifiedScpiSlug(scpi.name)));

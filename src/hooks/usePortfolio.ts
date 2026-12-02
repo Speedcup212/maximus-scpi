@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Scpi } from '../types/scpi';
-import { isPrimaryMarketClosed } from '../utils/primaryMarket';
+import { isOfferable } from '../utils/scpiOfferability';
 
 export const usePortfolio = () => {
   const [selectedScpi, setSelectedScpi] = useState<Scpi[]>([]);
@@ -12,8 +12,8 @@ export const usePortfolio = () => {
     if (existingIndex >= 0) {
       setSelectedScpi(prev => prev.filter(s => s.id !== scpi.id));
     } else {
-      // #510 : une SCPI à souscription fermée n'entre jamais dans un portefeuille de souscription.
-      if (isPrimaryMarketClosed(scpi)) return;
+      // #510 / #512 : ni souscription fermée, ni fiche publiée avec réserves dans un portefeuille.
+      if (!isOfferable(scpi)) return;
       if (selectedScpi.length >= 6) {
         if (typeof window !== 'undefined') {
           window.alert('Vous pouvez sélectionner jusqu’à 6 SCPI maximum dans votre portefeuille.');

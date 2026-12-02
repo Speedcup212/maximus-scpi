@@ -94,7 +94,22 @@
         "probe_run_id": "42773336564"
       }
     },
-    "Frais de gestion - assiette": "recettes de toute nature encaissées HT (loyers et produits financiers nets)"
+    "Frais de gestion - assiette": "recettes de toute nature encaissées HT (loyers et produits financiers nets)",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Aestiam Cap'Hebergimmo",
@@ -487,7 +502,22 @@
         "recovery_task": "RECOVERY-200",
         "probe_run_id": "42773336564"
       }
-    }
+    },
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Buroboutic Métropoles",
@@ -662,7 +692,22 @@
         "probe_run_id": "42773336564"
       }
     },
-    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets"
+    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Coeur de ville",
@@ -800,7 +845,22 @@
         "probe_run_id": "42773336564"
       }
     },
-    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets"
+    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Coeur d'Europe",
@@ -907,7 +967,22 @@
         "probe_run_id": "42773336564"
       }
     },
-    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets"
+    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Comète",
@@ -1112,7 +1187,22 @@
         "recovery_task": "RECOVERY-200"
       }
     },
-    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets (SCPI et sociétés contrôlées)"
+    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets (SCPI et sociétés contrôlées)",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Cristal Life",
@@ -1569,7 +1659,22 @@
         "reason": "Variabilité du capital suspendue : pas de souscription au marché primaire.",
         "recovery_task": "RECOVERY-200"
       }
-    }
+    },
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Perial Grand Paris",
@@ -1750,7 +1855,22 @@
     "maximus_valeur_realisation_source_page": 5,
     "td_reference_period": "2025-RA",
     "td_reference_url": "https://cdn.prod.website-files.com/68d505281630e4a2223e1bee/6a7cda7ae845ffc70aa1350e_PERIAL%20Grand%20Paris%20-%20Bulletin%20trimestriel%20d%27information%20(T2%202026).pdf",
-    "Date de mise à jour": "2026-12-01T20:31:54+00:00"
+    "Date de mise à jour": "2026-12-01T20:31:54+00:00",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "NCap Régions",
@@ -2063,7 +2183,22 @@
         "probe_run_id": "42773336564"
       }
     },
-    "Frais de gestion - assiette": "recettes de toute nature encaissées HT"
+    "Frais de gestion - assiette": "recettes de toute nature encaissées HT",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Novaxia NEO",
@@ -2474,7 +2609,22 @@
         "probe_run_id": "42773336564"
       }
     },
-    "Frais de gestion - assiette": "recettes de toute nature encaissées HT (loyers et produits financiers)"
+    "Frais de gestion - assiette": "recettes de toute nature encaissées HT (loyers et produits financiers)",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Paref Hexa",
@@ -2659,7 +2809,22 @@
         "recovery_task": "RECOVERY-200",
         "probe_run_id": "42773336564"
       }
-    }
+    },
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Immorente",
@@ -3849,7 +4014,22 @@
         "probe_run_id": "42773336564"
       }
     },
-    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers et assimilés"
+    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers et assimilés",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Sofiprime",
@@ -4036,7 +4216,22 @@
         "recovery_task": "RECOVERY-200"
       }
     },
-    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets (SCPI et sociétés contrôlées)"
+    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets (SCPI et sociétés contrôlées)",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "Transitions Europe",
@@ -4866,7 +5061,22 @@
         "probe_run_id": "42773336564"
       }
     },
-    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets"
+    "Frais de gestion - assiette": "produits locatifs HT encaissés et produits financiers nets",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "NCap Continent",
@@ -5967,7 +6177,22 @@
         "probe_run_id": "42773336564"
       }
     },
-    "Frais de gestion - assiette": "produits locatifs (et autres produits listés)"
+    "Frais de gestion - assiette": "produits locatifs (et autres produits listés)",
+    "maximus_cohort_gate_previous": {
+      "status": null,
+      "reservations": null,
+      "disabled": null
+    },
+    "maximus_cohort_gate": true,
+    "maximus_publication_status": "published_with_reserves",
+    "maximus_publication_reservations": [
+      "CERTIFICATION_RENEWAL_PENDING"
+    ],
+    "maximus_disabled_features": [
+      "suitability_recommendations",
+      "uncertified_history_comparison",
+      "undated_valuation_comparison"
+    ]
   },
   {
     "Nom SCPI": "CORUM Eurion",

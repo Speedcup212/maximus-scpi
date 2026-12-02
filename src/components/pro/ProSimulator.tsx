@@ -1,7 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useProReport } from '../../contexts/ProReportContext';
 import { scpiDataExtended, SCPIExtended } from '../../data/scpiDataExtended';
-import { filterSubscribable } from '../../utils/primaryMarket';
 import { getFavoriteScpiIds } from '../../utils/proFavorites';
 import {
   LineChart,
@@ -16,9 +15,10 @@ import {
   Plus, X, Check, Calculator, TrendingUp, Percent, Euro, Clock, ArrowRight, Search,
   Landmark, Scale, Info,
 } from 'lucide-react';
+import { filterOfferable } from '../../utils/scpiOfferability';
 
-// #510 : une SCPI à souscription fermée n'est jamais proposée ni restaurée dans le simulateur.
-const subscribableScpis = filterSubscribable(scpiDataExtended);
+// #510 / #512 : ni souscription fermée, ni fiche publiée avec réserves, proposée ou restaurée ici.
+const subscribableScpis = filterOfferable(scpiDataExtended);
 
 /* ── Constantes ── */
 const TMI_OPTIONS = [
