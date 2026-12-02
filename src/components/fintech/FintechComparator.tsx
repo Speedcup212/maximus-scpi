@@ -18,6 +18,7 @@ import ComparisonWarning from '../ComparisonWarning';
 import Toast from '../Toast';
 import { getLiveScpiDataBatch } from '../../utils/scpiLiveData';
 
+import { isPrimaryMarketClosed } from '../../utils/primaryMarket';
 const SelectionSidebar = lazy(() => import('./SelectionSidebar'));
 const AnalysisDetailModal = lazy(() => import('./AnalysisDetailModal'));
 const FilterPanel = lazy(() => import('./FilterPanel'));
@@ -121,6 +122,8 @@ const FintechComparatorContent: React.FC<FintechComparatorContentProps> = ({
     if (scpi.yield < filters.minYield) return false;
 
     if (filters.priceRange !== 'all') {
+      // #510 : souscription fermée -> aucun prix de souscription à filtrer.
+      if (isPrimaryMarketClosed(scpi)) return false;
       if (filters.priceRange === 'accessible' && scpi.price >= 300) return false;
       if (filters.priceRange === 'standard' && (scpi.price < 300 || scpi.price > 1000)) return false;
       if (filters.priceRange === 'premium' && scpi.price <= 1000) return false;
@@ -192,7 +195,7 @@ const FintechComparatorContent: React.FC<FintechComparatorContentProps> = ({
         if (a.taxScore !== b.taxScore) return b.taxScore - a.taxScore;
         if (a.sectorScore !== b.sectorScore) return b.sectorScore - a.sectorScore;
         if (sortBy === 'yield') return b.scpi.yield - a.scpi.yield;
-        return a.scpi.price - b.scpi.price;
+        return (isPrimaryMarketClosed(a.scpi) ? Number.POSITIVE_INFINITY : a.scpi.price) - (isPrimaryMarketClosed(b.scpi) ? Number.POSITIVE_INFINITY : b.scpi.price) || 0;
       })
       .map(item => item.scpi);
   } else {

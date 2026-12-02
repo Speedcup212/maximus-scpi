@@ -8,6 +8,7 @@ import { SCPIExtended } from '../data/scpiDataExtended';
 import { scoreScpiBatch, ScpiInput, ScpiScores } from './scpiScoring';
 import { createSlugFromName } from './scpiSlugMapper';
 
+import { subscriptionPriceForCalculation } from './primaryMarket';
 /** Convertit une capitalisation texte ("1400M€", "121.9M€", "1,2Md€", "850 M€") en M€ numériques. */
 export function parseCapitalisationToMeur(value: string | null | undefined): number | null {
   if (!value) return null;
@@ -52,7 +53,7 @@ export function mapScpiExtendedToInput(scpi: SCPIExtended): ScpiInput {
       ? parseCapitalisationToMeur(scpi.capitalization)
       : scpi.capitalizationEuros === null ? null : scpi.capitalizationEuros / 1_000_000,
     delai_jouissance: scpi.delaiJouissance ?? null,
-    prix_souscription: Number.isFinite(scpi.price) ? scpi.price : null,
+    prix_souscription: subscriptionPriceForCalculation(scpi),
     // The *value* may be disclosed from its own official source even if
     // the derived discount is under review. Do not let a noncomparable
     // reconstruction price influence the synthetic client score.

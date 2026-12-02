@@ -14,6 +14,7 @@ import Step7OrigineFonds from './Step7OrigineFonds';
 import Step8Consentements from './Step8Consentements';
 import Step9Validation from './Step9Validation';
 
+import { filterSubscribable } from '../../utils/primaryMarket';
 interface SubscriptionFunnelProps {
   initialScpis?: SCPIExtended[];
   isOpen: boolean;
@@ -21,10 +22,12 @@ interface SubscriptionFunnelProps {
 }
 
 const SubscriptionFunnel: React.FC<SubscriptionFunnelProps> = ({ 
-  initialScpis = [], 
+  initialScpis: rawInitialScpis = [], 
   isOpen,
   onClose 
 }) => {
+  // #510 : une SCPI à souscription fermée ne peut pas entrer dans un parcours de souscription.
+  const initialScpis = React.useMemo(() => filterSubscribable(rawInitialScpis), [rawInitialScpis]);
   const { state, updateState } = useSubscription();
   const containerRef = useRef<HTMLDivElement | null>(null);
 

@@ -2,9 +2,13 @@ import certifiedScpiCohort from './certified_scpi_cohort.json';
 import { sourceBackedPortfolioDescription } from '../utils/scpiSourcePortfolioDescription';
 import { scpiData } from './scpiData';
 import type { ScpiManagementFeeDetails } from '../types/scpi';
+import { feeStateOf, type SubscriptionFeeState } from '../utils/scpiFeeState';
 
 export interface SCPIExtended {
   metricProvenance?: import('../types/scpi').Scpi['metricProvenance'];
+  // #510 : seul état de frais repris du catalogue public pour les fiches historiques,
+  // afin que la fermeture du marché primaire soit visible sur toutes les surfaces.
+  feesState?: SubscriptionFeeState;
   maximusPublicationStatus?: import('../types/scpi').Scpi['maximusPublicationStatus'];
   maximusPublicationReservations?: string[];
   maximusDisabledFeatures?: string[];
@@ -4088,7 +4092,9 @@ const historicalExtended = baseSCPIData.filter((scpi) =>
     yield: current?.yield ?? scpi.yield,
     pga: current?.pga, pgaYear: current?.pgaYear,
     pgaSourceUrl: current?.pgaSourceUrl, pgaQaStatus: current?.pgaQaStatus,
-    distributionReferencePeriod: current?.distributionReferencePeriod
+    distributionReferencePeriod: current?.distributionReferencePeriod,
+    // #510 : une souscription fermée prouvée (RECOVERY-200) doit suivre la fiche historique.
+    ...(current && feeStateOf(current) === 'not_applicable' ? { feesState: 'not_applicable' as const } : {})
   };
 });
 const historicalSlugs = new Set(historicalExtended.map((scpi) => toCertifiedScpiSlug(scpi.name)));

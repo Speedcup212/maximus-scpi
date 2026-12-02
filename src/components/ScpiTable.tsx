@@ -8,6 +8,7 @@ import { findScpiSlug, createSlugFromName } from '../utils/scpiSlugMapper';
 import {isPublishedWithReserves} from '../utils/scpiPublicationQuality';
 import { isProvenZeroFee } from '../utils/scpiFeeState';
 
+import { subscriptionPriceDisplay, isPrimaryMarketClosed, CLOSED_SUBSCRIPTION_TOOLTIP } from '../utils/primaryMarket';
 interface ScpiTableProps {
   scpiList: Scpi[];
   selectedScpi: Scpi[];
@@ -81,7 +82,7 @@ const ScpiTable: React.FC<ScpiTableProps> = ({
                   ? 'bg-green-50 dark:bg-green-900/30 border-l-4 border-green-500 dark:border-green-400'
                   : ''
               }`}
-              onClick={() => { if (!isPublishedWithReserves(scpi)) onScpiToggle(scpi); }}
+              onClick={() => { if (!isPublishedWithReserves(scpi) && !isPrimaryMarketClosed(scpi)) onScpiToggle(scpi); }}
             >
               <td className="px-2 sm:px-3 py-2">
                 <div className="flex flex-col">
@@ -162,7 +163,7 @@ const ScpiTable: React.FC<ScpiTableProps> = ({
               </td>
               <td className="px-3 py-3 text-center">
                 <span className="font-bold text-gray-900 dark:text-gray-100 text-xs whitespace-nowrap">
-                  {scpi.price}€
+                  {subscriptionPriceDisplay(scpi, (v) => `${v}€`)}
                 </span>
               </td>
               <td className="px-3 py-3 text-center">
@@ -194,10 +195,11 @@ const ScpiTable: React.FC<ScpiTableProps> = ({
                     <span className="text-xs">📊 Analyser</span>
                   </button>
                   <button
-                    disabled={isPublishedWithReserves(scpi)}
+                    disabled={isPublishedWithReserves(scpi) || isPrimaryMarketClosed(scpi)}
+                    title={isPrimaryMarketClosed(scpi) ? CLOSED_SUBSCRIPTION_TOOLTIP : undefined}
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (!isPublishedWithReserves(scpi)) onScpiToggle(scpi);
+                      if (!isPublishedWithReserves(scpi) && !isPrimaryMarketClosed(scpi)) onScpiToggle(scpi);
                     }}
                     className={`flex items-center justify-center gap-1 px-2 py-1.5 text-white text-xs font-semibold rounded transition-colors min-h-[32px] w-full ${
                       isSelected(scpi)
@@ -205,7 +207,7 @@ const ScpiTable: React.FC<ScpiTableProps> = ({
                         : 'bg-green-600 dark:bg-green-500 hover:bg-green-700 dark:hover:bg-green-600'
                     }`}
                   >
-                    {isPublishedWithReserves(scpi) ? <span className="text-xs">Non sélectionnable</span> : isSelected(scpi) ? (
+                    {isPrimaryMarketClosed(scpi) ? <span className="text-xs">Souscription fermée</span> : isPublishedWithReserves(scpi) ? <span className="text-xs">Non sélectionnable</span> : isSelected(scpi) ? (
                       <>
                         <span className="text-xs">❌ Retirer</span>
                       </>

@@ -4,6 +4,7 @@ import SemanticLinks from './components/SemanticLinks';
 import Footer from './components/Footer';
 import { scpiDataExtended, type SCPIExtended } from './data/scpiDataExtended';
 import { getSemanticLinks } from './data/semanticCocon';
+import { subscriptionPriceDisplay } from './utils/primaryMarket';
 
 const LandingPagesMenu = lazy(() => import('./components/LandingPagesMenu'));
 
@@ -269,7 +270,7 @@ const HomeBelowFold: React.FC<HomeBelowFoldProps> = ({
                         </div>
                         <div className="rounded-lg border border-slate-700 bg-slate-900/40 p-2.5">
                           <p className="text-[9px] text-slate-500">Prix de part</p>
-                          <p className="mt-1 text-sm font-bold text-white">{scpi.price.toLocaleString('fr-FR')} €</p>
+                          <p className="mt-1 text-sm font-bold text-white">{subscriptionPriceDisplay(scpi, (v) => `${v.toLocaleString('fr-FR')} €`)}</p>
                         </div>
                       </div>
                     </div>
@@ -333,7 +334,7 @@ const HomeBelowFold: React.FC<HomeBelowFoldProps> = ({
                     </div>
                     <div className="rounded-xl border border-slate-700 bg-slate-900/50 p-3">
                       <p className="text-[10px] text-slate-500">Prix de part</p>
-                      <p className="mt-1 text-lg font-bold text-white">{featuredScpi ? `${featuredScpi.price.toLocaleString('fr-FR')} €` : '—'}</p>
+                      <p className="mt-1 text-lg font-bold text-white">{featuredScpi ? subscriptionPriceDisplay(featuredScpi, (v) => `${v.toLocaleString('fr-FR')} €`) : '—'}</p>
                     </div>
                     <div className="rounded-xl border border-slate-700 bg-slate-900/50 p-3">
                       <p className="text-[10px] text-slate-500">Capitalisation</p>

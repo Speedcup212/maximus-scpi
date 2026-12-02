@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useProReport } from '../../contexts/ProReportContext';
 import { scpiDataExtended, SCPIExtended } from '../../data/scpiDataExtended';
+import { filterSubscribable } from '../../utils/primaryMarket';
 import { getFavoriteScpiIds } from '../../utils/proFavorites';
 import {
   LineChart,
@@ -15,6 +16,9 @@ import {
   Plus, X, Check, Calculator, TrendingUp, Percent, Euro, Clock, ArrowRight, Search,
   Landmark, Scale, Info,
 } from 'lucide-react';
+
+// #510 : une SCPI à souscription fermée n'est jamais proposée ni restaurée dans le simulateur.
+const subscribableScpis = filterSubscribable(scpiDataExtended);
 
 /* ── Constantes ── */
 const TMI_OPTIONS = [
@@ -241,7 +245,7 @@ export default function ProSimulator() {
     try {
       const ids: number[] = JSON.parse(stored);
       const initMontant = Number(localStorage.getItem('pro_sim_montant') || '100000');
-      const found = ids.map((id) => scpiDataExtended.find((s) => s.id === id)).filter(Boolean) as SCPIExtended[];
+      const found = ids.map((id) => subscribableScpis.find((s) => s.id === id)).filter(Boolean) as SCPIExtended[];
       if (found.length === 0) return [];
       const eq = Math.floor(initMontant / found.length / 1000) * 1000;
       return found.map((s) => ({ scpi: s, allocation: eq }));
@@ -354,7 +358,7 @@ export default function ProSimulator() {
   const addSelection = () => {
     if (selections.length >= 6) return;
     const usedIds = new Set(selections.map((s) => s.scpi.id));
-    const available = scpiDataExtended.find((s) => !usedIds.has(s.id));
+    const available = subscribableScpis.find((s) => !usedIds.has(s.id));
     if (available) setSelections((prev) => [...prev, { scpi: available, allocation: 5000 }]);
   };
   const removeSelection = (index: number) => {
@@ -414,7 +418,7 @@ export default function ProSimulator() {
     const usedIds = new Set(selections.map((s) => s.scpi.id));
     const newScpis = ids
       .filter((id) => !usedIds.has(id))
-      .map((id) => scpiDataExtended.find((s) => s.id === id))
+      .map((id) => subscribableScpis.find((s) => s.id === id))
       .filter(Boolean) as SCPIExtended[];
     if (newScpis.length === 0) return;
     const prevLen = selections.length;
@@ -447,7 +451,7 @@ export default function ProSimulator() {
 
   const availableScpis = useMemo(() => {
     const usedIds = new Set(selections.map((s) => s.scpi.id));
-    let list = scpiDataExtended.filter((s) => !usedIds.has(s.id));
+    let list = subscribableScpis.filter((s) => !usedIds.has(s.id));
     if (dropdownSearch.trim()) {
       const q = dropdownSearch.toLowerCase();
       list = list.filter((s) => s.name.toLowerCase().includes(q));
@@ -1927,7 +1931,7 @@ function ScpiSelectorPanel(props: ScpiSelectorPanelProps) {
   const favoriteIds = useMemo(() => getFavoriteScpiIds(), []);
 
   const filtered = useMemo(() => {
-    let list = scpiDataExtended;
+    let list = subscribableScpis;
     if (tab === 'favorites') {
       list = list.filter((s) => favoriteIds.has(s.id));
     }

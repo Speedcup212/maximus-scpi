@@ -9,6 +9,7 @@ import {
   type CertifiedLiquiditySnapshot,
   type LiquiditySignalGate,
 } from '../../utils/certifiedLiquidity';
+import { isClosedSubscriptionSlug } from '../../utils/closedSubscriptionCatalog';
 
 type RiskLevel = 'low' | 'medium' | 'high';
 
@@ -148,7 +149,8 @@ const buildRationale = (
   const walt = toNumber(indicator?.walt);
   const cap = toNumber(indicator?.capitalisation);
   const capM = capMillions(cap);
-  const price = toNumber(indicator?.prix_souscription);
+  // #510 : pas de comparaison prix de souscription / reconstitution si la souscription est fermée.
+  const price = isClosedSubscriptionSlug(indicator?.scpi_slug) ? null : toNumber(indicator?.prix_souscription);
   const reconstitution = toNumber(indicator?.prix_reconstitution);
   const buildings = toNumber(indicator?.nombre_immeubles);
   const tenants = toNumber(indicator?.nombre_locataires);

@@ -25,6 +25,8 @@ import LeadMagnetEmailForm from './LeadMagnetEmailForm';
 import ScpiVisualAnalysis from './ScpiVisualAnalysis';
 import ScpiDecisionHubPortal from './ScpiDecisionHubPortal';
 import ScpiPublicationQualityNotice from './ScpiPublicationQualityNotice';
+import ClosedSubscriptionNotice from './ClosedSubscriptionNotice';
+import { isPrimaryMarketClosed, lastSubscriptionPriceLabel, CLOSED_SUBSCRIPTION_LABEL } from '../utils/primaryMarket';
 import ScpiOfficialFacts from './ScpiOfficialFacts';
 import { getScpiDatedDiscount } from '../utils/scpiDatedDiscount';
 import {isPublishedWithReserves,isFeatureDisabled} from '../utils/scpiPublicationQuality';
@@ -81,7 +83,8 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
     scpi => createSlugFromName(scpi.name) === landingSlug
   );
   const [realScpiData, setRealScpiData] = useState(staticScpiData);
-  const datedDiscount = realScpiData ? getScpiDatedDiscount(realScpiData) : null;
+  const subscriptionClosed = isPrimaryMarketClosed(realScpiData);
+  const datedDiscount = realScpiData && !subscriptionClosed ? getScpiDatedDiscount(realScpiData) : null;
 
   useEffect(() => {
     let active = true;
@@ -362,6 +365,9 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                     </div>
                   </div>
 
+                  {subscriptionClosed && (
+                    <ClosedSubscriptionNotice scpi={realScpiData} className="mb-3" />
+                  )}
                   <div className="grid grid-cols-2 gap-3 mb-3">
                     <section data-testid="scpi-td-metric"
                       className="rounded-xl border border-white/15 bg-slate-950/20 p-4 min-h-[132px]">
@@ -390,12 +396,20 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                         value: formatCurrency(realScpiData.capitalization),
                         help: 'Taille de la SCPI'
                       },
-                      {
+                      subscriptionClosed ? {
+                        label: 'Prix de la part',
+                        value: CLOSED_SUBSCRIPTION_LABEL,
+                        help: lastSubscriptionPriceLabel(realScpiData, formatCurrency) ?? 'Parts échangées sur le marché secondaire'
+                      } : {
                         label: 'Prix de la part',
                         value: formatCurrency(realScpiData.price),
                         help: 'Prix de souscription'
                       },
-                      {
+                      subscriptionClosed ? {
+                        label: 'Décote / surcote',
+                        value: 'Non calculée',
+                        help: 'Souscription fermée : pas de prix de souscription actuel'
+                      } : {
                         label: datedDiscount ? datedDiscount.label : (realScpiData.discount <= 0 ? 'Décote' : 'Surcote'),
                         value: datedDiscount ? datedDiscount.formatted : realScpiData.discountQaStatus === 'publishable'
                           ? `${Math.abs(realScpiData.discount).toFixed(2).replace('.', ',')} %`
@@ -491,8 +505,8 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                         <div className={`text-sm text-${colors.secondary}-100 mt-2`}>Capitalisation</div>
                       </div>
                       <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-6 text-center">
-                        <div className="text-3xl sm:text-4xl font-bold text-yellow-400">{formatCurrency(realScpiData.price)}</div>
-                        <div className={`text-sm text-${colors.secondary}-100 mt-2`}>Prix de la part</div>
+                        <div className="text-3xl sm:text-4xl font-bold text-yellow-400">{subscriptionClosed ? 'Fermée' : formatCurrency(realScpiData.price)}</div>
+                        <div className={`text-sm text-${colors.secondary}-100 mt-2`}>{subscriptionClosed ? 'Souscription' : 'Prix de la part'}</div>
                       </div>
                     </>
                   )}
@@ -562,7 +576,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
 
       <ScpiDecisionHubPortal
         scpiSlug={landingSlug}
-        canSimulate={Boolean(landingData.simulator && !(realScpiData && isFeatureDisabled(realScpiData, 'suitability_recommendations')))}
+        canSimulate={Boolean(landingData.simulator && !subscriptionClosed && !(realScpiData && isFeatureDisabled(realScpiData, 'suitability_recommendations')))}
       />
 
       <ScpiVisualAnalysis
@@ -771,13 +785,17 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                 <ChevronRight className="w-5 h-5 text-gray-400 transition-transform group-open:rotate-90" />
               </summary>
               <div className="border-t border-slate-200 p-4 sm:p-6">
-                <ThematicSimulator
-                  defaultInvestment={landingData.simulator.defaultInvestment}
-                  defaultYield={landingData.simulator.defaultYield}
-                  title={landingData.simulator.title}
-                  subtitle={landingData.simulator.subtitle}
-                  theme={landingData.simulator.theme}
-                />
+                {subscriptionClosed ? (
+                  <ClosedSubscriptionNotice scpi={realScpiData} variant="simulation" />
+                ) : (
+                  <ThematicSimulator
+                    defaultInvestment={landingData.simulator.defaultInvestment}
+                    defaultYield={landingData.simulator.defaultYield}
+                    title={landingData.simulator.title}
+                    subtitle={landingData.simulator.subtitle}
+                    theme={landingData.simulator.theme}
+                  />
+                )}
               </div>
             </details>
           </div>

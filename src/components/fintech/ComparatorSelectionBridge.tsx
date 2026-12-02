@@ -1,14 +1,18 @@
 import React, { useEffect } from 'react';
 import { scpiDataExtended } from '../../data/scpiDataExtended';
 import { createSlugFromName } from '../../utils/scpiSlugMapper';
+import { isClosedSubscriptionName } from '../../utils/closedSubscriptionCatalog';
 
 const STORAGE_KEY = 'maximus:scpi-selection:v1';
 const MAX_SELECTION_SIZE = 6;
 
-const knownScpis = scpiDataExtended.map((scpi) => ({
-  name: scpi.name,
-  slug: createSlugFromName(scpi.name),
-}));
+// #510 : une SCPI à souscription fermée ne peut pas entrer dans une sélection de souscription.
+const knownScpis = scpiDataExtended
+  .filter((scpi) => !isClosedSubscriptionName(scpi.name))
+  .map((scpi) => ({
+    name: scpi.name,
+    slug: createSlugFromName(scpi.name),
+  }));
 
 const normalizeSelection = (values: string[]) => {
   const knownSlugs = new Set(knownScpis.map((scpi) => scpi.slug));

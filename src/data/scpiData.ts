@@ -441,7 +441,9 @@ export const scpiData: Scpi[] = mergedData.map((scpi: any, index: number) => {
     tof: scpi['TOF (%)'] || 0,
     price: scpi['Prix de souscription (€)'] || 0,
     discount: scpi['Surcote/décote (%)'] !== undefined ? scpi['Surcote/décote (%)'] : 0,
-    discountQaStatus: scpi['Décote/Surcote QA'] || undefined,
+    // #510 : souscription fermée -> aucune décote/surcote fiable calculée sur l'ancien prix.
+    discountQaStatus: subscriptionFeeState(scpi['Frais de souscription (TTC/%)'], scpi.maximus_metric_provenance?.frais_souscription) === 'not_applicable'
+      ? 'manual_review' : (scpi['Décote/Surcote QA'] || undefined),
     fees: scpi['Frais de souscription (TTC/%)'] || 0,
     feesState: subscriptionFeeState(scpi['Frais de souscription (TTC/%)'], scpi.maximus_metric_provenance?.frais_souscription),
     isr: scpi['Label ISR'] === 'Oui',

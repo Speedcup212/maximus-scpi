@@ -2,6 +2,7 @@ import { Scpi } from '../types/scpi';
 import { getMaxScpiCount } from './portfolioAdaptation';
 import { normalizeGeoLabel } from './labelNormalization';
 import { calculateScpiDiscountPremium } from './scpiDiscountPremium';
+import { filterSubscribable } from './primaryMarket';
 import { 
   GuidedJourneyAnswers, 
   PortfolioType, 
@@ -457,8 +458,9 @@ export function generateRecommendation(
   answers: GuidedJourneyAnswers,
   allScpis: Scpi[]
 ): PortfolioRecommendation {
-  // Filtrer les SCPI selon les critères stricts
-  let eligibleScpis = filterScpiByStrictCriteria(allScpis);
+  // Filtrer les SCPI selon les critères stricts.
+  // #510 : une SCPI à souscription fermée n'est jamais proposée dans un portefeuille de souscription.
+  let eligibleScpis = filterScpiByStrictCriteria(filterSubscribable(allScpis));
   
   // Déterminer le portefeuille recommandé
   const portfolioType = determineRecommendedPortfolio(answers);

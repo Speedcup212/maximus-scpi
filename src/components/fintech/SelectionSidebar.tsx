@@ -13,6 +13,7 @@ import { isVeryWellDiversified } from '../../config/diversificationDoctrine';
 import { computePortfolioDiversificationScore } from '../../utils/portfolioDiversificationScore';
 import { CALENDLY_URL } from '../../config/calendly';
 import EricAvatar from '../EricAvatar';
+import { subscribableShares, subscriptionPriceDisplay } from '../../utils/primaryMarket';
 
 interface SelectionSidebarProps {
   selectedScpis: SCPIExtended[];
@@ -145,7 +146,7 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
         monthlyIncome,
         price: scpi.price,
         minInvestment: scpi.minInvestment,
-        parts: Math.floor(amount / scpi.price)
+        parts: subscribableShares(scpi, amount)
       };
     });
     
@@ -855,7 +856,7 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-slate-500">Prix</p>
-                  <p className="text-sm font-semibold text-white">{scpi.price}€</p>
+                  <p className="text-sm font-semibold text-white">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</p>
                 </div>
               </div>
             </div>
@@ -2252,7 +2253,7 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
                                   </span>
                                 </td>
                                 <td className="py-2.5 px-2 text-right text-white font-semibold tabular-nums">
-                                  {scpi.price != null ? `${scpi.price}€` : '—'}
+                                  {scpi.price != null ? subscriptionPriceDisplay(scpi, (v) => `${v}€`) : '—'}
                                 </td>
                                 <td className="py-2.5 px-2 text-right text-slate-300 tabular-nums">
                                   {scpi.minInvestment != null

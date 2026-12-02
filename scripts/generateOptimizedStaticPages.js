@@ -181,7 +181,9 @@ const setScpiInitialShell = (baseHtml, scpi, slug) => {
   const annualYear = /^(20\d{2})-RA$/.exec(String(scpi['td_reference_period'] || ''))?.[1];
   const yieldMetricLabel=annualYear ? 'Taux de distribution '+annualYear : 'Taux de distribution';
   const cap = Number(scpi['Capitalisation (M€)']);
-  const price = Number(scpi['Prix de souscription (€)']);
+  // #510 : souscription fermée -> jamais l'ancien prix comme prix de la part.
+  const subscriptionClosed = scpi?.maximus_metric_provenance?.frais_souscription?.value_state === 'not_applicable';
+  const price = subscriptionClosed ? NaN : Number(scpi['Prix de souscription (€)']);
 
   const historyHtml = buildStaticHistory(slug, name);
 
@@ -189,7 +191,9 @@ const setScpiInitialShell = (baseHtml, scpi, slug) => {
     Number.isFinite(yieldValue)
       ? '<div class="scpi-shell-card"><span>' + escapeHtml(yieldMetricLabel) + '</span><strong>' + escapeHtml(yieldValue.toFixed(2).replace('.00', '') + '%') + '</strong></div>'
       : '',
-    Number.isFinite(price)
+    subscriptionClosed
+      ? '<div class="scpi-shell-card"><span>Prix de la part</span><strong>Souscription fermée</strong></div>'
+      : Number.isFinite(price)
       ? '<div class="scpi-shell-card"><span>Prix de la part</span><strong>' + escapeHtml(String(price) + ' €') + '</strong></div>'
       : '',
     Number.isFinite(cap)
@@ -257,16 +261,19 @@ const setSeo = (baseHtml, scpi, slug) => {
   const company = String(scpi['Société de gestion'] || '').trim();
   const yieldValue = scpi['Taux de distribution (%)'];
   const cap = scpi['Capitalisation (M€)'];
-  const price = scpi['Prix de souscription (€)'];
+  // #510 : souscription fermée -> ni prix dans la description, ni offre structurée.
+  const subscriptionClosed = scpi?.maximus_metric_provenance?.frais_souscription?.value_state === 'not_applicable';
+  const price = subscriptionClosed ? undefined : scpi['Prix de souscription (€)'];
   const canonical = 'https://maximusscpi.com/' + slug + '/';
 
   const title = 'SCPI ' + name + ' : analyse, rendement et avis | MaximusSCPI';
   const descriptionParts = [
     'Analyse de la SCPI ' + name,
     company ? 'gérée par ' + company : null,
+    subscriptionClosed ? 'souscription fermée (marché secondaire)' : null,
     Number.isFinite(Number(yieldValue)) ? 'taux de distribution ' + Number(yieldValue).toFixed(2).replace('.00', '') + '%' : null,
     Number.isFinite(Number(cap)) ? 'capitalisation ' + Math.round(Number(cap)) + ' M€' : null,
-    Number.isFinite(Number(price)) ? 'prix de souscription ' + Number(price) + ' €' : null,
+    price !== undefined && price !== null && price !== '' && Number.isFinite(Number(price)) ? 'prix de souscription ' + Number(price) + ' €' : null,
     'données, frais, patrimoine et points de vigilance'
   ].filter(Boolean);
   const description = descriptionParts.join(' · ');
@@ -292,7 +299,7 @@ const setSeo = (baseHtml, scpi, slug) => {
     description,
     url: canonical,
     provider: company ? { '@type': 'Organization', name: company } : undefined,
-    offers: Number.isFinite(Number(price))
+    offers: price !== undefined && price !== null && price !== '' && Number.isFinite(Number(price))
       ? { '@type': 'Offer', price: String(price), priceCurrency: 'EUR', url: canonical }
       : undefined
   };

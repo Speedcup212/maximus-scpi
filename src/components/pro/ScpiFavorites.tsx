@@ -11,6 +11,7 @@ import { getDiscountPremiumKind } from '../../utils/scpiDiscountPremium';
 import { computeClientScores } from '../../utils/computeClientScores';
 import { createSlugFromName } from '../../utils/scpiSlugMapper';
 import { PieChart as RechartsPie, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { CLOSED_SUBSCRIPTION_LABEL, subscriptionPriceDisplay } from '../../utils/primaryMarket';
 
 /* ──────────────────────────────────────────
    Types
@@ -283,7 +284,7 @@ function FavoriteCard({ scpi, onRemove, onNavigateToComparator, onOpenDetail, on
         <div className="grid grid-cols-2 gap-2 text-[10px] sm:text-xs">
           <div className="bg-slate-800/50 rounded-lg px-2.5 py-1.5">
             <p className="text-slate-500 mb-0.5">Prix part</p>
-            <p className="font-semibold text-white">{scpi.price}€</p>
+            <p className="font-semibold text-white">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</p>
           </div>
           <div className="bg-slate-800/50 rounded-lg px-2.5 py-1.5">
             <p className="text-slate-500 mb-0.5">Invest. min.</p>
@@ -678,7 +679,7 @@ export default function ScpiFavorites({ onNavigateToComparator, onAnalyzeScpi }:
                               </span>
                             </td>
                             <td className="py-3 px-3 text-right text-white font-semibold tabular-nums whitespace-nowrap">
-                              {scpi.price != null ? `${scpi.price}€` : '—'}
+                              {scpi.price != null ? subscriptionPriceDisplay(scpi, (v) => `${v}€`) : '—'}
                             </td>
                             <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">
                               {(() => {
@@ -936,7 +937,7 @@ export default function ScpiFavorites({ onNavigateToComparator, onAnalyzeScpi }:
 
                       {/* Prix / valorisation (ouverte par défaut) */}
                       <CollapsibleFamily label="Prix / valorisation" open={true}>
-                        <DataRow label="Prix de souscription" render={s => `${s.price} €`} />
+                        <DataRow label="Prix de souscription" render={s => subscriptionPriceDisplay(s, (v) => `${v} €`, CLOSED_SUBSCRIPTION_LABEL)} />
                         <DataRow label="Investissement minimum" render={s => `${s.minInvestment.toLocaleString('fr-FR')} €`} />
                         <DataRow label="Valeur de reconstitution" render={s => formatCurrency(s.reconstitutionValue, '€')} />
                         <DataRow label="Valeur de réalisation" render={s => formatCurrency(s.valeurRealisation, '€')} />
@@ -1067,7 +1068,7 @@ export default function ScpiFavorites({ onNavigateToComparator, onAnalyzeScpi }:
                         <td className="py-3 px-3 text-slate-400 truncate max-w-[120px]">{scpi.managementCompany}</td>
                         <td className="py-3 px-3 text-right"><span className="text-emerald-400 font-semibold">{scpi.yield.toFixed(2)}%</span></td>
                         <td className="py-3 px-3 text-right"><span className={`font-semibold ${(scpi.tof ?? 0) >= 95 ? 'text-emerald-400' : (scpi.tof ?? 0) >= 90 ? 'text-amber-400' : (scpi.tof ?? 0) > 0 ? 'text-red-400' : 'text-slate-500'}`}>{typeof scpi.tof === 'number' ? `${scpi.tof.toFixed(1)}%` : '—'}</span></td>
-                        <td className="py-3 px-3 text-right text-white font-semibold tabular-nums">{scpi.price != null ? `${scpi.price}€` : '—'}</td>
+                        <td className="py-3 px-3 text-right text-white font-semibold tabular-nums">{scpi.price != null ? subscriptionPriceDisplay(scpi, (v) => `${v}€`) : '—'}</td>
                         <td className="py-3 px-3 text-right text-slate-300 tabular-nums">{scpi.minInvestment.toLocaleString('fr-FR')}€</td>
                         <td className="py-3 px-3 text-right text-slate-300 whitespace-nowrap">{scpi.capitalization}</td>
                         <td className="py-3 px-3 text-right">{discountInfo.reliable && discountInfo.value != null && discountInfo.value !== 0 ? (<span className={`font-semibold tabular-nums ${discountInfo.colorClass}`}>{discountInfo.formatted}</span>) : (<span className="text-slate-600">—</span>)}</td>

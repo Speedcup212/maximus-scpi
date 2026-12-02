@@ -1,5 +1,6 @@
 import { SCPIExtended } from '../data/scpiDataExtended';
 
+import { isPrimaryMarketClosed } from './primaryMarket';
 export type TMIValue = 0 | 11 | 30 | 41 | 45 | null;
 
 export const isEuropeanSCPI = (scpi: SCPIExtended): boolean => {
@@ -47,7 +48,8 @@ export const sortSCPIByTaxOptimization = (
 
   sorted.sort((a, b) => {
     if (sortBy === 'yield') return b.yield - a.yield;
-    return a.price - b.price;
+    // #510 : souscription fermée -> classée après les SCPI souscriptibles.
+    return (isPrimaryMarketClosed(a) ? Number.POSITIVE_INFINITY : a.price) - (isPrimaryMarketClosed(b) ? Number.POSITIVE_INFINITY : b.price) || 0;
   });
 
   return sorted;

@@ -1,6 +1,7 @@
 import { SCPIExtended } from '../data/scpiDataExtended';
 import { AllocationAmounts } from '../types/subscription';
 
+import { subscriptionPriceForCalculation } from './primaryMarket';
 export const validateAllocation = (allocation: Record<number, number>): boolean => {
   const sum = Object.values(allocation).reduce((acc, val) => acc + val, 0);
   return Math.abs(sum - 100) < 0.01; // Tolérance 0.01%
@@ -63,7 +64,9 @@ export const calculateAllocationAmounts = (
   scpis.forEach(scpi => {
     const percentage = allocation[scpi.id] || 0;
     const amount = Math.round((percentage / 100) * totalAmount);
-    const shares = Math.floor(amount / scpi.price);
+    // #510 : souscription fermée -> aucune part calculée sur l'ancien prix (ni faux zéro).
+    const subscriptionPrice = subscriptionPriceForCalculation(scpi);
+    const shares = subscriptionPrice ? Math.floor(amount / subscriptionPrice) : 0;
     result[scpi.id] = { amount, shares };
   });
   

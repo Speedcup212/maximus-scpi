@@ -36,6 +36,7 @@ import {
   getSurveillanceStatus,
   type SurveillanceDashboardRow,
 } from '../../utils/surveillanceSignals';
+import { isClosedSubscriptionSlug } from '../../utils/closedSubscriptionCatalog';
 
 type ClientDashboardProps = {
   onNavigate: (path: string) => void;
@@ -300,7 +301,8 @@ const ClientDashboard: React.FC<ClientDashboardProps> = ({ onNavigate }) => {
       const indicator = indicatorMap.get(position.scpi_slug);
       const trajectory = trajectoryMap.get(position.scpi_slug);
       const withdrawal = numberValue(indicator?.prix_retrait);
-      const subscription = numberValue(indicator?.prix_souscription);
+      // #510 : une souscription fermée ne sert jamais de base de valorisation (marché secondaire).
+      const subscription = isClosedSubscriptionSlug(position.scpi_slug) ? null : numberValue(indicator?.prix_souscription);
       const valuationBasis = withdrawal !== null ? 'withdrawal' : subscription !== null ? 'subscription' : 'purchase';
       const currentUnitValue = withdrawal ?? subscription ?? purchaseUnitPrice;
       const td = numberValue(indicator?.td);
