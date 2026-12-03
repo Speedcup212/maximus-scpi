@@ -147,7 +147,7 @@ async function sitemap(origin:string){
     const docs=await Promise.allSettled(kids.map(u=>getText(u,4500)));for(const d of docs)if(d.status==="fulfilled")for(const u of locs(d.value))if(!/\.xml(?:$|\?)/i.test(u))out.add(u);if(out.size)return [...out];}catch{}}return [];
 }
 
-type Source={scpi_slug:string;scpi_name:string;management_company:string;official_scpi_page_url:string|null;discovered_page_url:string|null;source_domain:string|null;last_checked_at:string|null;next_check_at:string|null;error_count:number|null;bulletin_url:string|null;last_document_period:string|null;verification_status:string|null;confidence_level:string|null;issuer_source_sha256:string|null;issuer_source_period:string|null;issuer_source_url:string|null;issuer_source_verified_at:string|null};
+type Source={scpi_slug:string;scpi_name:string;management_company:string;official_scpi_page_url:string|null;discovered_page_url:string|null;source_domain:string|null;last_checked_at:string|null;next_check_at:string|null;error_count:number|null;bulletin_url:string|null;last_document_period:string|null;verification_status:string|null;confidence_level:string|null;issuer_source_sha256:string|null;issuer_source_period:string|null;issuer_source_url:string|null;issuer_source_verified_at:string|null;discovery_url?:string|null};
 type Cand={page:string;pdf:string;html:boolean;label:string;p:string|null;k:number;score:number};
 
 async function pages(s:Source){
@@ -158,6 +158,9 @@ async function pages(s:Source){
   const sr=rel(start,s.scpi_name);add(start,20);
   if(s.official_scpi_page_url&&s.official_scpi_page_url!==start)add(s.official_scpi_page_url,60000000);
   if(s.source_domain&&s.source_domain!==start)add(s.source_domain,1000);
+  // #122 : le hub documentaire du connecteur reste exploré même quand la dernière
+  // découverte mémorisée est un PDF d'un trimestre précédent.
+  if(s.discovery_url&&s.discovery_url!==start&&!PDF_URL.test(s.discovery_url))add(s.discovery_url,60000000);
 
   // Une page produit explicite contient généralement toute la documentation utile.
   // Le sitemap complet est réservé aux sources racines/génériques : cela évite des
@@ -225,7 +228,11 @@ async function findBulletin(s:Source){
       .filter(x=>pr>=45||x.r>=18)
       .sort((x,y)=>y.r-x.r)
       .slice(0,4);
-    for(const {a} of nested){try{const h=await getText(a.url,4500);const ap=period(a.url+" "+a.text+" "+((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(h)?.[1])||""))||periodFromUrlDate(a.url)||periodFromDates(a.url+" "+a.text);if(ap)cs.push({page:a.url,pdf:a.url,html:true,label:a.text,p:ap.p,k:ap.k,score:ap.k*10000+900+rel(a.url+" "+a.text,s.scpi_name)*2});for(const p of pdfs(h,a.url)){const z=p.url+" "+p.text+" "+a.text,pp=period(z)||periodFromUrlDate(p.url)||periodFromDates(z),r=rel(z,s.scpi_name);if(pr<45&&r<18)continue;cs.push({page:a.url,pdf:p.url,html:false,label:p.text+" "+a.text,p:pp?.p||null,k:pp?.k||0,score:(pp?.k||0)*10000+700+r*2-p.i});}}catch{}}
+    for(const {a} of nested){try{
+      // #122 : certains émetteurs servent le PDF sans extension .pdf (ex. /Documents/bulletin-trimestriel-x-30092026).
+      // Il doit être évalué comme PDF (octets %PDF), sinon il est rejeté comme page HTML sans indicateurs.
+      if(!BAD.test(a.url+" "+a.text)&&await remoteLooksPdf(a.url)){const z=a.url+" "+a.text,ap=period(z)||periodFromUrlDate(a.url)||periodFromDates(z);cs.push({page:d.value.page,pdf:a.url,html:false,label:a.text,p:ap?.p||null,k:ap?.k||0,score:(ap?.k||0)*10000+800+rel(z,s.scpi_name)*2});continue;}
+      const h=await getText(a.url,4500);const ap=period(a.url+" "+a.text+" "+((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(h)?.[1])||""))||periodFromUrlDate(a.url)||periodFromDates(a.url+" "+a.text);if(ap)cs.push({page:a.url,pdf:a.url,html:true,label:a.text,p:ap.p,k:ap.k,score:ap.k*10000+900+rel(a.url+" "+a.text,s.scpi_name)*2});for(const p of pdfs(h,a.url)){const z=p.url+" "+p.text+" "+a.text,pp=period(z)||periodFromUrlDate(p.url)||periodFromDates(z),r=rel(z,s.scpi_name);if(pr<45&&r<18)continue;cs.push({page:a.url,pdf:p.url,html:false,label:p.text+" "+a.text,p:pp?.p||null,k:pp?.k||0,score:(pp?.k||0)*10000+700+r*2-p.i});}}catch{}}
   }
   cs.sort((a,b)=>b.score-a.score);
   const top=cs.slice(0,8);
@@ -1030,6 +1037,9 @@ function validate(p:any,c:any,allowCorrection=false){
 }
 async function startEvent(db:any,s:Source){const {data}=await db.from("scpi_ingestion_events").insert({scpi_slug:s.scpi_slug,status:"started",step:"edge_source_selected",source_page_url:s.discovered_page_url||s.official_scpi_page_url}).select("id").single();return data?.id||null;}
 async function finish(db:any,id:string|null,x:any){if(id)await db.from("scpi_ingestion_events").update({...x,ended_at:new Date().toISOString()}).eq("id",id);}
+// #122 : la page de découverte mémorisée doit rester une page HTML. Un PDF mémorisé
+// ancrait la découverte sur le bulletin du trimestre précédent.
+function discoveryPage(c:Cand){return (!c.html&&c.page===c.pdf)||PDF_URL.test(c.page)?undefined:c.page;}
 async function reg(db:any,slug:string,x:any){const {error}=await db.from("scpi_source_registry").update({...x,updated_at:new Date().toISOString()}).eq("scpi_slug",slug);if(error)throw new Error(error.message);}
 async function next(db:any){
   const {data,error}=await db.from("scpi_source_registry").select("scpi_slug,scpi_name,management_company,official_scpi_page_url,discovered_page_url,source_domain,last_checked_at,next_check_at,error_count,bulletin_url,last_document_period,verification_status,confidence_level,issuer_source_sha256,issuer_source_period,issuer_source_url,issuer_source_verified_at").eq("automation_enabled",true).eq("ingestion_driver","generic").limit(200);if(error)throw error;const now=Date.now();
@@ -1069,6 +1079,7 @@ Deno.serve(async(req:Request)=>{
     s=data as Source;
   }else s=await next(db);
   if(!s)return Response.json({ok:true,status:"idle"});
+  {const {data:hub}=await db.from("scpi_source_connectors").select("discovery_url").eq("scpi_slug",s.scpi_slug).maybeSingle();s={...s,discovery_url:hub?.discovery_url||null};}
   if(body?.debug_extract===true){
     const cand=await findBulletin(s);
     if(!cand)return Response.json({ok:false,slug:s.scpi_slug,status:"bulletin_not_found"});
@@ -1170,7 +1181,7 @@ Deno.serve(async(req:Request)=>{
       const strong=metricCount>=5&&conf>=0.6&&!/partial|review/i.test(String(old.qa_status||""));
       const promotable=!currentKey||oldKey>=currentKey;
       if(promotable&&metricCount>=2){
-        await reg(db,s.scpi_slug,{discovered_page_url:c.page,bulletin_url:c.pdf,last_document_period:old.period,last_verified_at:new Date().toISOString(),last_success_at:new Date().toISOString(),verification_status:unchangedIndependentSourceProof?"verified":strong?"verified":"incomplete",confidence_level:unchangedIndependentSourceProof?"high":conf>=0.7?"high":conf>=0.4?"medium":"low",last_error:unchangedIndependentSourceProof?null:strong?null:"Extraction existante partielle",error_count:0,next_check_at:later(24)});
+        await reg(db,s.scpi_slug,{discovered_page_url:discoveryPage(c),bulletin_url:c.pdf,last_document_period:old.period,last_verified_at:new Date().toISOString(),last_success_at:new Date().toISOString(),verification_status:unchangedIndependentSourceProof?"verified":strong?"verified":"incomplete",confidence_level:unchangedIndependentSourceProof?"high":conf>=0.7?"high":conf>=0.4?"medium":"low",last_error:unchangedIndependentSourceProof?null:strong?null:"Extraction existante partielle",error_count:0,next_check_at:later(24)});
       }else{
         await reg(db,s.scpi_slug,{last_success_at:new Date().toISOString(),next_check_at:later(24)});
       }
@@ -1235,7 +1246,7 @@ Deno.serve(async(req:Request)=>{
     if(regression){
       const prevConf=Number(existingPeriod?.extraction_confidence||0);
       await reg(db,s.scpi_slug,{
-        discovered_page_url:c.page,
+        discovered_page_url:discoveryPage(c),
         bulletin_url:c.pdf,
         last_document_period:pp.p,
         last_success_at:new Date().toISOString(),
@@ -1267,7 +1278,7 @@ Deno.serve(async(req:Request)=>{
     }
     const st=strong?"verified":metricCount>=2?"incomplete":"manual_review_required";
     if(canPromote&&metricCount>=2){
-      await reg(db,s.scpi_slug,{discovered_page_url:c.page,bulletin_url:c.pdf,last_document_period:pp.p,last_verified_at:unchangedIndependentSourceProof||strong?new Date().toISOString():null,last_success_at:new Date().toISOString(),verification_status:unchangedIndependentSourceProof?"verified":st,confidence_level:unchangedIndependentSourceProof?"high":confidence>=.7?"high":confidence>=.4?"medium":"low",last_error:unchangedIndependentSourceProof?null:st==="verified"?null:(bad.length?"Rejets QA: "+bad.join(", "):"Extraction partielle — non promue dans les indicateurs live"),error_count:0,next_check_at:later(24)});
+      await reg(db,s.scpi_slug,{discovered_page_url:discoveryPage(c),bulletin_url:c.pdf,last_document_period:pp.p,last_verified_at:unchangedIndependentSourceProof||strong?new Date().toISOString():null,last_success_at:new Date().toISOString(),verification_status:unchangedIndependentSourceProof?"verified":st,confidence_level:unchangedIndependentSourceProof?"high":confidence>=.7?"high":confidence>=.4?"medium":"low",last_error:unchangedIndependentSourceProof?null:st==="verified"?null:(bad.length?"Rejets QA: "+bad.join(", "):"Extraction partielle — non promue dans les indicateurs live"),error_count:0,next_check_at:later(24)});
     }else{
       await reg(db,s.scpi_slug,{verification_status:unchangedIndependentSourceProof?"verified":canPromote?"manual_review_required":undefined,confidence_level:unchangedIndependentSourceProof?"high":canPromote?"low":undefined,last_error:unchangedIndependentSourceProof?null:canPromote?"Extraction insuffisante — source non mémorisée":undefined,last_success_at:new Date().toISOString(),next_check_at:later(24)});
     }
