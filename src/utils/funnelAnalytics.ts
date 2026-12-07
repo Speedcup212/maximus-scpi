@@ -21,7 +21,12 @@ export type FunnelEventName =
   | 'calendly_booking_completed'
   | 'simulation_email_viewed'
   | 'simulation_email_submitted'
-  | 'simulation_email_calendly_clicked';
+  | 'simulation_email_calendly_clicked'
+  | 'home_video_impression'
+  | 'home_video_started'
+  | 'home_video_progress'
+  | 'home_video_error'
+  | 'hero_comparator_clicked';
 
 type FunnelMetadata = Record<string, string | number | boolean | null | undefined>;
 

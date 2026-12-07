@@ -27,6 +27,12 @@ const EVENTS = new Set([
   'simulation_email_viewed',
   'simulation_email_submitted',
   'simulation_email_calendly_clicked',
+  // Vidéo de présentation de la page d'accueil (impression, lecture, paliers, erreur).
+  'home_video_impression',
+  'home_video_started',
+  'home_video_progress',
+  'home_video_error',
+  'hero_comparator_clicked',
 ]);
 const METADATA_KEYS = new Set([
   'step', 'source', 'scpi_id', 'scpi_name', 'portfolio_size',
