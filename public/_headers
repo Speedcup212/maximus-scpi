@@ -24,6 +24,13 @@
 /images/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Vidéo de présentation : fichiers versionnés (nom unique par version).
+/videos/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.vtt
+  Content-Type: text/vtt; charset=utf-8
+
 /*.webp
   Cache-Control: public, max-age=31536000, immutable
 
