@@ -28,6 +28,19 @@
 5. VideoObject : uniquement avec une miniature image réelle (`posterSrc`), une date et une description.
    La page d'accueil n'étant pas une « watch page », Google n'affichera probablement pas de résultat vidéo enrichi.
 
+## Version en ligne : presentation_v1 (enregistrement OBS du 08/12/2026)
+
+| Fichier (`public/videos/`) | Contenu | Poids |
+|---|---|---|
+| `maximusscpi-presentation-v1-1080p.mp4` | 1920×1080, H.264 CRF 29, AAC mono 64 kbit/s, faststart | 13,6 Mo |
+| `maximusscpi-presentation-v1-720p.mp4` | 1280×720, H.264 CRF 30, AAC mono 64 kbit/s, faststart | 7,5 Mo |
+| `maximusscpi-presentation-v1.fr.vtt` | 53 sous-titres, transcription Whisper relue | 5 Ko |
+| `maximusscpi-presentation-v1-poster.webp` | miniature 1280×720 tirée de la vidéo (t = 2 s) | 49 Ko |
+
+- Source : MP4 OBS de 3 min 19 s (106 Mo), coupé à 197 s (fin de la prise de parole), fondu audio de 0,6 s.
+- Le cache de `/videos/*` est immuable : toute nouvelle prise doit changer de nom (`-v2-`), jamais écraser un fichier v1.
+- Les chiffres visibles à l'écran (69 SCPI, cartes du comparateur, données 2026-T2) datent du tournage.
+
 ## Hébergement (coût)
 
 - Par défaut : fichiers dans `public/videos/` (Netlify, même origine, cache immuable via `public/_headers`).
