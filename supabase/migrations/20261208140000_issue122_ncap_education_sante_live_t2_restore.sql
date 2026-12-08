@@ -1,5 +1,7 @@
 -- #122 (08/12/2026) — NCap Education Santé : retour du live au T2 2026 certifié (méthode RECOVERY-200).
--- Exécution : claude-session (Mr Bellaiche : « fait le », 08/12/2026 14:29, après exposé du blocage).
+-- Exécution : claude-session (Mr Bellaiche : « fait le », 08/12/2026 14:34, après exposé du blocage).
+-- APPLIQUÉE EN PRODUCTION le 08/12/2026 vers 13:35 UTC. Contrôle après application : live 2026-T2
+-- (manual_verified_official_liquidity, TOF 97,4), analyse certified + comparaison certifiée, crash test 69/69.
 --
 -- Constat (certain, requêtes du 08/12) :
 --   - Depuis le 04/12 06:25 UTC, le live est passé en 2026-T3 via le pilote automatisé Norma
@@ -63,7 +65,7 @@ begin
   values (s, '2026-T3', '2026-T2', hh.id,
     'T3 automatisé Norma non certifiable (bulletin auto_partial_review, valeurs live discordantes avec la lecture double du PDF) ; '
     || 'analyse review_required bloquant toute release de production depuis le 04/12/2026.',
-    'Mr Bellaiche (accord 08/12/2026 14:29), exécution claude-session-issue122-ncap-es',
+    'Mr Bellaiche (accord 08/12/2026 14:34), exécution claude-session-issue122-ncap-es',
     to_jsonb(cur), to_jsonb(hh));
 
   update public.scpi_indicators i set
