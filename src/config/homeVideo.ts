@@ -50,7 +50,8 @@ export interface HomeVideoConfig {
 }
 
 export const HOME_VIDEO: HomeVideoConfig = {
-  enabled: false,
+  // Activée le 08/12/2026 après validation du propriétaire (vidéo, vignette, textes).
+  enabled: true,
   version: 'presentation_v1',
   title: 'Découvrez MaximusSCPI en 3 minutes',
   subtitle: 'Comprendre, comparer et décider avant d’investir.',
@@ -69,8 +70,9 @@ export const HOME_VIDEO: HomeVideoConfig = {
   posterSrc: '/videos/maximusscpi-presentation-v1-vignette.webp',
   posterDesigned: true,
   structuredData: {
-    enabled: false,
-    description: null,
-    uploadDate: null,
+    enabled: true,
+    description:
+      'Présentation de MaximusSCPI par Eric Bellaiche, conseiller en investissements financiers : comparateur de 69 SCPI, analyse et surveillance, simulateurs, actualités et guides pour choisir ses SCPI avant d’investir.',
+    uploadDate: '2026-12-08',
   },
 };

@@ -103,8 +103,20 @@ describe('home hero video progress milestones', () => {
 });
 
 describe('home hero VideoObject structured data', () => {
-  it('is absent from the committed configuration', () => {
-    expect(buildHomeVideoObject(HOME_VIDEO)).toBeNull();
+  it('describes the committed video with its real files only when it is switched on', () => {
+    const schema = buildHomeVideoObject(HOME_VIDEO);
+    if (!HOME_VIDEO.enabled || !HOME_VIDEO.structuredData.enabled) {
+      expect(schema).toBeNull();
+      return;
+    }
+    expect(schema).toMatchObject({
+      '@type': 'VideoObject',
+      name: HOME_VIDEO.title,
+      duration: 'PT3M17S',
+      uploadDate: '2026-12-08',
+      thumbnailUrl: ['https://maximusscpi.com/videos/maximusscpi-presentation-v1-vignette.webp'],
+      contentUrl: 'https://maximusscpi.com/videos/maximusscpi-presentation-v1-1080p.mp4',
+    });
   });
 
   it('is absent when any required real field is missing', () => {
