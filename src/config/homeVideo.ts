@@ -47,12 +47,21 @@ export interface HomeVideoConfig {
 export const HOME_VIDEO: HomeVideoConfig = {
   enabled: false,
   version: 'presentation_v1',
-  title: 'Découvrez MaximusSCPI en 2 minutes',
+  title: 'Découvrez MaximusSCPI en 3 minutes',
   subtitle: 'Comprendre, comparer et décider avant d’investir.',
-  sources: { hd: null, sd: null },
-  captions: null,
-  durationSeconds: null,
-  posterSrc: null,
+  // Enregistrement OBS du 08/12/2026 (3 min 19 s), coupé à 197 s, encodé H.264 faststart.
+  sources: {
+    hd: '/videos/maximusscpi-presentation-v1-1080p.mp4',
+    sd: '/videos/maximusscpi-presentation-v1-720p.mp4',
+  },
+  captions: {
+    kind: 'vtt',
+    src: '/videos/maximusscpi-presentation-v1.fr.vtt',
+    srclang: 'fr',
+    label: 'Français',
+  },
+  durationSeconds: 197,
+  posterSrc: '/videos/maximusscpi-presentation-v1-poster.webp',
   structuredData: {
     enabled: false,
     description: null,

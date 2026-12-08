@@ -5,7 +5,7 @@
 | Interrupteur (`src/config/homeVideo.ts`) | Hero, colonne droite | Sous le hero |
 |---|---|---|
 | OFF (état actuel, aucune vidéo fournie) | 4 blocs outils, rendu identique à la production | rien |
-| ON (fichier + sous-titres déclarés) | Vidéo « Découvrez MaximusSCPI en 2 minutes » | Section « Nos outils d'analyse » : les 4 mêmes blocs, cliquables |
+| ON (fichier + sous-titres déclarés) | Vidéo « Découvrez MaximusSCPI en 3 minutes » | Section « Nos outils d'analyse » : les 4 mêmes blocs, cliquables |
 
 - Un seul composant pour les 4 blocs : `src/components/home/HomeToolsShowcase.tsx` (variantes `hero` et `section`).
 - Lecteur : `src/components/home/HomeHeroVideo.tsx`. Miniature composée en CSS/SVG (aucune image lourde),

@@ -23,16 +23,20 @@ const ready = (overrides: Partial<HomeVideoConfig> = {}): HomeVideoConfig => ({
 describe('home hero video switch keeps the current four blocks until a real file exists', () => {
   it('committed configuration never exposes a video without real files and captions', () => {
     const publicFile = (url: string) => new URL(`../../public${url}`, import.meta.url);
+    // Tout fichier déclaré doit exister, même interrupteur coupé (l'aperçu ?apercu-video=1 l'expose).
+    for (const url of [HOME_VIDEO.sources.hd, HOME_VIDEO.sources.sd, HOME_VIDEO.posterSrc]) {
+      if (url && url.startsWith('/')) expect(existsSync(publicFile(url)), url).toBe(true);
+    }
+    if (HOME_VIDEO.captions?.kind === 'vtt') {
+      expect(existsSync(publicFile(HOME_VIDEO.captions.src)), HOME_VIDEO.captions.src).toBe(true);
+      expect(readFileSync(publicFile(HOME_VIDEO.captions.src), 'utf8').startsWith('WEBVTT')).toBe(true);
+    }
     const mode = resolveHomeHeroMode(HOME_VIDEO, '');
     if (!HOME_VIDEO.enabled) {
       expect(mode.mode).toBe('tools');
       return;
     }
-    for (const url of [HOME_VIDEO.sources.hd, HOME_VIDEO.sources.sd]) {
-      if (url && url.startsWith('/')) expect(existsSync(publicFile(url)), url).toBe(true);
-    }
     expect(HOME_VIDEO.captions).not.toBeNull();
-    if (HOME_VIDEO.captions?.kind === 'vtt') expect(existsSync(publicFile(HOME_VIDEO.captions.src))).toBe(true);
   });
 
   it('shows the four blocks without a source, even with the preview parameter', () => {
@@ -115,7 +119,7 @@ describe('home hero VideoObject structured data', () => {
   it('describes the real file with absolute URLs once everything is provided', () => {
     expect(buildHomeVideoObject(ready())).toMatchObject({
       '@type': 'VideoObject',
-      name: 'Découvrez MaximusSCPI en 2 minutes',
+      name: HOME_VIDEO.title,
       duration: 'PT1M47S',
       uploadDate: '2026-12-15',
       thumbnailUrl: ['https://maximusscpi.com/videos/presentation-v1-poster.webp'],

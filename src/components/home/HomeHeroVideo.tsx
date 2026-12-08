@@ -204,9 +204,9 @@ const HomeHeroVideo: React.FC<HomeHeroVideoProps> = ({
 
   const chapters = [
     `Comparateur ${scpiCount} SCPI`,
-    'Radar & trajectoire',
-    'Simulation 50 000 €',
-    'Sélection multi-SCPI',
+    'Simulateurs',
+    'Analyse & surveillance',
+    'Actualités & guides',
   ];
 
   return (
