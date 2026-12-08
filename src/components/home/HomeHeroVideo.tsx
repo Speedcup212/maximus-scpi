@@ -202,6 +202,9 @@ const HomeHeroVideo: React.FC<HomeHeroVideoProps> = ({
     onFailure();
   };
 
+  // Vignette conçue (titre, photo, nom déjà dans l'image) : le lecteur n'ajoute que lecture, CC et durée.
+  const designedPoster = Boolean(config.posterSrc && config.posterDesigned);
+
   const chapters = [
     `Comparateur ${scpiCount} SCPI`,
     'Simulateurs',
@@ -215,7 +218,36 @@ const HomeHeroVideo: React.FC<HomeHeroVideoProps> = ({
       <p className="mt-1.5 text-sm leading-relaxed text-slate-300 sm:text-base">{config.subtitle}</p>
 
       <div className="relative mt-4 aspect-video w-full overflow-hidden rounded-2xl border border-slate-700 bg-[#0B1220] shadow-2xl shadow-black/40 ring-1 ring-emerald-400/10">
-        {status === 'idle' && (
+        {status === 'idle' && designedPoster && config.posterSrc && (
+          <button
+            type="button"
+            onClick={start}
+            aria-label={`Lire la vidéo : ${config.title}${duration ? ` (${duration})` : ''}`}
+            className="group absolute inset-0 block h-full w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-emerald-400"
+          >
+            <img
+              src={config.posterSrc}
+              alt=""
+              width={1280}
+              height={720}
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            <span className="absolute right-2 top-2 rounded-md border border-slate-500/60 bg-slate-950/70 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 backdrop-blur sm:right-3 sm:top-3 sm:text-xs">
+              CC <span className="sr-only">Sous-titrée</span>
+            </span>
+            <span className="absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow-[0_0_0_8px_rgba(16,185,129,0.18),0_18px_40px_rgba(0,0,0,0.5)] transition duration-200 group-hover:scale-105 group-hover:bg-emerald-400 motion-reduce:transition-none sm:h-16 sm:w-16">
+              <PlayIcon />
+            </span>
+            {duration && (
+              <span className="absolute bottom-2 right-2 rounded-md bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-100 sm:bottom-3 sm:right-3 sm:text-xs">
+                {duration}
+              </span>
+            )}
+          </button>
+        )}
+
+        {status === 'idle' && !designedPoster && (
           <button
             type="button"
             onClick={start}

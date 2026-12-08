@@ -35,7 +35,7 @@
 | `maximusscpi-presentation-v1-1080p.mp4` | 1920×1080, H.264 CRF 29, AAC mono 64 kbit/s, faststart | 13,6 Mo |
 | `maximusscpi-presentation-v1-720p.mp4` | 1280×720, H.264 CRF 30, AAC mono 64 kbit/s, faststart | 7,5 Mo |
 | `maximusscpi-presentation-v1.fr.vtt` | 53 sous-titres, transcription Whisper relue | 5 Ko |
-| `maximusscpi-presentation-v1-poster.webp` | miniature 1280×720 tirée de la vidéo (t = 2 s) | 49 Ko |
+| `maximusscpi-presentation-v1-vignette.webp` | vignette conçue 1280×720 (titre, photo studio, logo ; aucun chiffre de performance), `posterDesigned: true` | 43 Ko |
 
 - Source : MP4 OBS de 3 min 19 s (106 Mo), coupé à 197 s (fin de la prise de parole), fondu audio de 0,6 s.
 - Le cache de `/videos/*` est immuable : toute nouvelle prise doit changer de nom (`-v2-`), jamais écraser un fichier v1.

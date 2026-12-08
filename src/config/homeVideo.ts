@@ -35,6 +35,11 @@ export interface HomeVideoConfig {
   durationSeconds: number | null;
   /** Miniature image optionnelle (WebP ≤ 60 Ko, 1280×720). Sans elle, miniature composée en CSS. */
   posterSrc: string | null;
+  /**
+   * true quand la miniature est une vignette conçue (titre, photo et nom intégrés à l'image) :
+   * le lecteur n'affiche alors que le bouton lecture, le badge CC et la durée.
+   */
+  posterDesigned: boolean;
   /** Données structurées VideoObject : activées seulement si tous les champs requis sont réels. */
   structuredData: {
     enabled: boolean;
@@ -61,7 +66,8 @@ export const HOME_VIDEO: HomeVideoConfig = {
     label: 'Français',
   },
   durationSeconds: 197,
-  posterSrc: '/videos/maximusscpi-presentation-v1-poster.webp',
+  posterSrc: '/videos/maximusscpi-presentation-v1-vignette.webp',
+  posterDesigned: true,
   structuredData: {
     enabled: false,
     description: null,
