@@ -3,11 +3,13 @@ import Header from './components/Header';
 import SEOHead from './components/SEOHead';
 import InvestorQuiz from './components/InvestorQuiz';
 import { CookieConsent } from './components/CookieConsent';
-import { scpiDataExtended } from './data/scpiDataExtended';
 import certifiedScpiCohort from './data/certified_scpi_cohort.json';
 import { trackFunnelEvent } from './utils/funnelAnalytics';
 import type { QuizData } from './types/quiz';
-import { subscriptionPriceDisplay } from './utils/primaryMarket';
+import HomeHeroVideo from './components/home/HomeHeroVideo';
+import HomeToolsShowcase from './components/home/HomeToolsShowcase';
+import { HOME_VIDEO } from './config/homeVideo';
+import { buildHomeVideoObject, resolveHomeHeroMode } from './utils/homeVideo';
 
 const loadHomeBelowFold = () => import('./HomeBelowFold');
 const HomeBelowFold = lazy(loadHomeBelowFold);
@@ -17,59 +19,6 @@ const RdvModal = lazy(() => import('./components/RdvModal'));
 const go = (path: string) => {
   window.location.href = path;
 };
-
-const ToolIcon = ({ type }: { type: 'compare' | 'analysis' | 'trend' | 'simulation' }) => {
-  if (type === 'compare') {
-    return (
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <path d="M4 19V9M10 19V5M16 19v-7M22 19V3" />
-      </svg>
-    );
-  }
-  if (type === 'analysis') {
-    return (
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <path d="M3 3v18h18" /><path d="m7 16 4-5 4 3 4-7" />
-      </svg>
-    );
-  }
-  if (type === 'trend') {
-    return (
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <path d="M3 18 9 12l4 4 8-10" /><path d="M15 6h6v6" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <rect x="4" y="2" width="16" height="20" rx="2" /><path d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h2M14 18h2" />
-    </svg>
-  );
-};
-
-const MiniRadar = () => (
-  <svg viewBox="0 0 180 150" className="h-32 w-full" aria-hidden="true">
-    <polygon points="90,12 160,58 134,132 46,132 20,58" fill="rgba(15,23,42,.55)" stroke="#475569" strokeWidth="1.5" />
-    <polygon points="90,34 137,66 118,113 58,112 40,68" fill="rgba(16,185,129,.18)" stroke="#34d399" strokeWidth="2.5" />
-    <line x1="90" y1="12" x2="90" y2="132" stroke="#334155" />
-    <line x1="20" y1="58" x2="134" y2="132" stroke="#334155" />
-    <line x1="160" y1="58" x2="46" y2="132" stroke="#334155" />
-    {[[90,34],[137,66],[118,113],[58,112],[40,68]].map(([cx, cy]) => (
-      <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="3.5" fill="#34d399" />
-    ))}
-  </svg>
-);
-
-const MiniTrend = () => (
-  <svg viewBox="0 0 320 120" className="h-28 w-full" aria-hidden="true">
-    {[26, 54, 82].map(y => <line key={y} x1="10" x2="310" y1={y} y2={y} stroke="#334155" strokeWidth="1" />)}
-    <path d="M16 91 C54 82 82 76 112 72 C146 68 160 59 192 58 C224 57 255 48 302 35" fill="none" stroke="#34d399" strokeWidth="3" strokeLinecap="round" />
-    <path d="M16 91 C54 82 82 76 112 72 C146 68 160 59 192 58 C224 57 255 48 302 35 L302 108 L16 108 Z" fill="rgba(16,185,129,.08)" />
-    {[[16,91],[76,78],[136,66],[196,58],[252,49],[302,35]].map(([cx, cy]) => (
-      <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="4" fill="#34d399" />
-    ))}
-  </svg>
-);
 
 const HomeApp: React.FC = () => {
   const [isDarkMode, setIsDarkMode] = useState(() => {
@@ -82,8 +31,14 @@ const HomeApp: React.FC = () => {
   const [quizCompleted, setQuizCompleted] = useState(false);
   const [isAnalysisModalOpen, setIsAnalysisModalOpen] = useState(false);
 
-  const previewScpis = useMemo(() => scpiDataExtended.slice(0, 3), []);
-  const featuredScpi = previewScpis[0];
+  // Vidéo de présentation : les quatre blocs restent affichés tant que la vidéo
+  // n'est ni fournie ni activée, et reviennent automatiquement si le fichier échoue.
+  const [heroMode] = useState(() =>
+    resolveHomeHeroMode(HOME_VIDEO, typeof window === 'undefined' ? '' : window.location.search),
+  );
+  const [heroVideoFailed, setHeroVideoFailed] = useState(false);
+  const showHeroVideo = heroMode.mode === 'video' && !heroVideoFailed;
+  const heroVideoSchema = useMemo(() => buildHomeVideoObject(HOME_VIDEO), []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDarkMode);
@@ -201,9 +156,18 @@ const HomeApp: React.FC = () => {
     setIsAnalysisModalOpen(true);
   };
 
-  const scrollToPortfolioBuilder = () => {
-    trackFunnelEvent('hero_portfolio_clicked', { source: 'home_hero' });
+  const scrollToPortfolioBuilder = (source = 'home_hero') => {
+    trackFunnelEvent('hero_portfolio_clicked', { source });
     document.getElementById('quiz-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const trackComparatorClick = (source: string) => {
+    trackFunnelEvent('hero_comparator_clicked', { source });
+  };
+
+  const openRdv = (source: string) => {
+    trackFunnelEvent('rdv_click', { source });
+    setIsRdvModalOpen(true);
   };
 
   const openRdvFromQuiz = () => {
@@ -223,12 +187,13 @@ const HomeApp: React.FC = () => {
         title="Comparateur SCPI : analyse, rendements et risques | MaximusSCPI"
         description="Analysez et comparez les SCPI avant d'investir : rendement, frais, risques, liquidité et trajectoire. Consultez les fiches et simulez votre investissement."
         canonical="https://maximusscpi.com/"
+        schemaData={heroVideoSchema ?? undefined}
       />
 
       <Header
         isDarkMode={isDarkMode}
         toggleTheme={() => setIsDarkMode(v => !v)}
-        onContactClick={() => setIsRdvModalOpen(true)}
+        onContactClick={() => openRdv('home_header')}
         onAboutClick={() => go('/qui-sommes-nous/')}
         onLogoClick={() => go('/')}
         onScpiPageClick={(slug) => go(`/${slug}/`)}
@@ -280,6 +245,7 @@ const HomeApp: React.FC = () => {
 
                 <a
                   href="/comparateur-scpi/"
+                  onClick={() => trackComparatorClick('home_hero_count')}
                   aria-label={`Voir les ${certifiedScpiCohort.count} SCPI analysées dans le comparateur`}
                   className="mt-6 inline-flex w-full max-w-xl flex-col gap-3 rounded-xl border border-emerald-400/25 bg-slate-900/50 px-4 py-3.5 text-left transition-colors hover:border-emerald-400/60 hover:bg-slate-900/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 sm:w-auto"
                 >
@@ -307,13 +273,14 @@ const HomeApp: React.FC = () => {
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
                   <a
                     href="/comparateur-scpi/"
+                    onClick={() => trackComparatorClick('home_hero')}
                     className="inline-flex items-center justify-center rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-2xl shadow-emerald-500/20 transition hover:-translate-y-0.5 hover:bg-emerald-400"
                   >
                     Comparer les SCPI
                   </a>
                   <button
                     type="button"
-                    onClick={scrollToPortfolioBuilder}
+                    onClick={() => scrollToPortfolioBuilder('home_hero')}
                     className="inline-flex items-center justify-center rounded-xl border border-slate-600 bg-slate-800/70 px-6 py-3.5 text-sm font-bold text-slate-100 transition hover:border-emerald-500/50 hover:bg-slate-800"
                   >
                     Construire mon portefeuille
@@ -324,103 +291,48 @@ const HomeApp: React.FC = () => {
                 </p>
               </div>
 
-              <div className="relative mx-auto min-h-[550px] w-full max-w-2xl lg:mx-0">
-                <div className="absolute left-0 top-6 z-10 w-[60%] overflow-hidden rounded-2xl border-2 border-slate-700 bg-slate-800 shadow-2xl shadow-black/30">
-                  <div className="border-b border-slate-700 bg-slate-900/70 p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 text-emerald-400">
-                        <ToolIcon type="compare" />
-                        <p className="text-sm font-bold text-white">Comparateur SCPI</p>
-                      </div>
-                      <span className="rounded-lg border border-slate-600 bg-slate-700 px-2 py-1 text-[9px] font-semibold text-slate-300">Grille</span>
-                    </div>
-                    <p className="mt-1 text-[10px] text-slate-400">Même logique visuelle que le comparateur MaximusSCPI.</p>
-                  </div>
-                  <div className="grid grid-cols-4 border-b border-slate-700 bg-slate-900/40 px-3 py-2 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
-                    <span>SCPI</span><span>TD</span><span>TOF</span><span>Prix</span>
-                  </div>
-                  {previewScpis.map((scpi) => (
-                    <div key={scpi.id} className="grid grid-cols-4 items-center border-b border-slate-700/70 px-3 py-2.5 text-[10px] last:border-b-0">
-                      <span className="truncate font-semibold text-white">{scpi.name}</span>
-                      <span className="font-bold text-emerald-400">{scpi.yield.toFixed(2)}%</span>
-                      <span className="text-slate-300">{scpi.tof}%</span>
-                      <span className="text-slate-300">{subscriptionPriceDisplay(scpi, (v) => `${v}€`)}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="absolute right-0 top-20 z-20 w-[47%] rounded-2xl border border-slate-700 bg-slate-800 p-4 shadow-2xl shadow-black/30">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2 text-cyan-400">
-                        <ToolIcon type="analysis" />
-                        <p className="text-sm font-bold text-white">Analyse détaillée</p>
-                      </div>
-                      <p className="mt-1 text-[10px] text-slate-400">Radar, chiffres clés et points de vigilance.</p>
-                    </div>
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                  </div>
-                  <MiniRadar />
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-lg border border-slate-700 bg-slate-900/50 p-2">
-                      <p className="text-[9px] text-slate-500">TD brut</p>
-                      <p className="mt-0.5 text-sm font-bold text-emerald-400">{featuredScpi ? `${featuredScpi.yield.toFixed(2)}%` : '—'}</p>
-                    </div>
-                    <div className="rounded-lg border border-slate-700 bg-slate-900/50 p-2">
-                      <p className="text-[9px] text-slate-500">TOF</p>
-                      <p className="mt-0.5 text-sm font-bold text-blue-400">{featuredScpi ? `${featuredScpi.tof}%` : '—'}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="absolute bottom-10 left-3 z-10 w-[57%] rounded-2xl border border-slate-700 bg-slate-800 p-4 shadow-2xl shadow-black/30">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2 text-emerald-400">
-                        <ToolIcon type="trend" />
-                        <p className="text-sm font-bold text-white">Évolution & signaux</p>
-                      </div>
-                      <p className="mt-1 text-[10px] text-slate-400">Visualisez les indicateurs trimestre après trimestre.</p>
-                    </div>
-                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[9px] font-bold text-amber-300">À surveiller</span>
-                  </div>
-                  <div className="mt-3 flex gap-1.5 text-[9px] font-semibold">
-                    <span className="rounded-lg bg-emerald-600 px-2 py-1 text-white">TOF</span>
-                    <span className="rounded-lg bg-slate-700 px-2 py-1 text-slate-300">Prix</span>
-                    <span className="rounded-lg bg-slate-700 px-2 py-1 text-slate-300">Dette</span>
-                    <span className="rounded-lg bg-slate-700 px-2 py-1 text-slate-300">Liquidité</span>
-                  </div>
-                  <MiniTrend />
-                </div>
-
-                <div className="absolute bottom-0 right-1 z-20 w-[42%] rounded-2xl border border-slate-700 bg-slate-800 p-4 shadow-2xl shadow-black/30">
-                  <div className="flex items-center gap-2 text-orange-400">
-                    <ToolIcon type="simulation" />
-                    <p className="text-sm font-bold text-white">Simulateurs</p>
-                  </div>
-                  <p className="mt-1 text-[10px] leading-relaxed text-slate-400">Testez votre projet avec les outils MaximusSCPI.</p>
-                  <div className="mt-4 space-y-2.5">
-                    {['Montant investi', 'Durée', 'Hypothèses fiscales'].map((label, index) => (
-                      <div key={label} className="rounded-lg border border-slate-700 bg-slate-900/50 px-3 py-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[9px] text-slate-400">{label}</span>
-                          <span className={`h-1.5 rounded-full ${index === 0 ? 'w-14 bg-emerald-500' : index === 1 ? 'w-10 bg-blue-500' : 'w-12 bg-orange-500'}`} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <a href="/simulateurs/" className="mt-4 inline-flex text-[10px] font-semibold text-emerald-400 hover:text-emerald-300">
-                    Voir les simulateurs →
-                  </a>
-                </div>
-
-                <p className="absolute -bottom-7 left-3 text-[10px] text-slate-500">
-                  Aperçus construits à partir des composants et données du site.
-                </p>
-              </div>
+              {showHeroVideo ? (
+                <HomeHeroVideo
+                  config={HOME_VIDEO}
+                  scpiCount={certifiedScpiCohort.count}
+                  trackingEnabled={heroMode.mode === 'video' && !heroMode.preview}
+                  onFailure={() => setHeroVideoFailed(true)}
+                  onCompareClick={trackComparatorClick}
+                  onPortfolioClick={scrollToPortfolioBuilder}
+                  onRdvClick={openRdv}
+                />
+              ) : (
+                <HomeToolsShowcase variant="hero" />
+              )}
             </div>
           </div>
         </section>
+
+        {showHeroVideo && (
+          <section
+            id="outils-analyse"
+            aria-labelledby="outils-analyse-title"
+            className="border-b border-slate-800 bg-[#0D1117] py-10 sm:py-12"
+          >
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+              <div className="max-w-3xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-400">Nos outils d’analyse</p>
+                <h2 id="outils-analyse-title" className="mt-3 text-3xl font-bold text-white sm:text-4xl">
+                  Allez au-delà du rendement.
+                </h2>
+                <p className="mt-3 text-base leading-relaxed text-slate-400">
+                  Comparez, analysez et simulez vos investissements en SCPI grâce à des outils d’aide à la décision.
+                </p>
+              </div>
+              <div className="mt-7">
+                <HomeToolsShowcase
+                  variant="section"
+                  onComparatorClick={() => trackComparatorClick('home_tools_section')}
+                />
+              </div>
+            </div>
+          </section>
+        )}
 
         <section id="quiz-section" className="border-b border-slate-800 bg-slate-900 py-12 sm:py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -529,7 +441,7 @@ const HomeApp: React.FC = () => {
         <Suspense fallback={<div className="min-h-[240px] bg-slate-900" aria-hidden="true" />}>
           <HomeBelowFold
             isDarkMode={isDarkMode}
-            onContactClick={() => setIsRdvModalOpen(true)}
+            onContactClick={() => openRdv('home_below_fold')}
             onNavigate={go}
           />
         </Suspense>
@@ -539,7 +451,7 @@ const HomeApp: React.FC = () => {
         <Suspense fallback={null}>
           <FloatingButton
             isVisible={showFloatingButton}
-            onClick={() => setIsRdvModalOpen(true)}
+            onClick={() => openRdv('home_floating')}
           />
         </Suspense>
       )}

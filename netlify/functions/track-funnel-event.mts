@@ -19,6 +19,11 @@ const ALLOWED_EVENTS = new Set([
   'lead_form_submitted',
   'calendly_opened',
   'calendly_booking_completed',
+  'home_video_impression',
+  'home_video_started',
+  'home_video_progress',
+  'home_video_error',
+  'hero_comparator_clicked',
 ]);
 
 const ALLOWED_METADATA_KEYS = new Set([
