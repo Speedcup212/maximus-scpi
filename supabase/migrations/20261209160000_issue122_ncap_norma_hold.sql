@@ -1,6 +1,9 @@
 -- #122 (09/12/2026) — NCap Education Santé : rechute du 09/12 et garde-fou durable sur le pilote Norma.
 -- Exécution : claude-session (Mr Bellaiche : « travaille sur ce qui coince sur netlify, supabase et autres »,
--- 09/12/2026 16:36 Paris).
+-- 09/12/2026 16:36 Paris ; accord explicite d'application « ok », 09/12/2026 18:42 Paris).
+-- APPLIQUÉE EN PRODUCTION le 09/12/2026 à 17:42 UTC (schema_migrations 20261209174240, issue122_ncap_norma_hold).
+-- Contrôle après application : live 2026-T2 (manual_verified_official_liquidity), analyse certified + source
+-- courante certifiée en 2026-T2, crash test 69/69 PASS_100, cron 67 gardé (25 6 * * *, actif).
 --
 -- Constat (certain, requêtes du 09/12) :
 --   - La correction du 08/12 (20261208140000, live remis en 2026-T2 certifié) a été annulée le 09/12 à
@@ -78,7 +81,7 @@ begin
   values (s, '2026-T3', '2026-T2', hh.id,
     'Rechute du 09/12/2026 06:25 UTC : la tâche cron 67 (pilote Norma) a republié le T3 automatisé non certifiable '
     || '(bulletin auto_partial_review) malgré la décision du 08/12. Retour au T2 certifié et garde-fou cron.',
-    'Mr Bellaiche (instruction 09/12/2026 16:36), exécution claude-session-issue122-ncap-norma-hold',
+    'Mr Bellaiche (accord 09/12/2026 18:42), exécution claude-session-issue122-ncap-norma-hold',
     to_jsonb(cur), to_jsonb(hh));
 
   update public.scpi_indicators i set
