@@ -1,0 +1,26 @@
+name: Isolated HTML release access check
+on:
+  push:
+    branches: [ops/529-isolated-html-release]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check existing release access without changing production
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          const token=process.env.NETLIFY_AUTH_TOKEN;
+          if(!token) throw new Error('NETLIFY_AUTH_TOKEN_UNAVAILABLE');
+          const base='https://api.netlify.com/api/v1';
+          const get=async p=>{const r=await fetch(base+p,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw new Error('NETLIFY_HTTP_'+r.status);return r.json();};
+          const site=await get('/sites/e4f16f87-663d-4965-8de8-00f6840f1aa7');
+          const id=site.published_deploy?.id;
+          if(id!=='6b1808e47c4b3e0c6fbd4b89')throw new Error('PRODUCTION_CHANGED');
+          const d=await get('/deploys/'+id);
+          const files=await get('/sites/e4f16f87-663d-4965-8de8-00f6840f1aa7/files');
+          console.log(JSON.stringify({deploy:id,commit:d.commit_ref,files:files.length,index:files.find(f=>f.path.replace(/^\//,'')==='index.html'),functionCount:d.available_functions?.length,functionKeys:Object.keys(d.available_functions?.[0]||{}),schedules:d.function_schedules,server:d.server,edge:d.edge_functions_present}));
+          JS
