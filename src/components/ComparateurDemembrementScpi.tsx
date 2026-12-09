@@ -1,1281 +1,363 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { TrendingUp, Building2, PieChart as PieChartIcon, Info, ArrowRight } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Info, Scale, Wallet } from 'lucide-react';
+import {
+  areKeysComplementary,
+  computeComparison,
+  DEFAULT_INPUTS,
+  formatEuro,
+  formatPct,
+  INCOME_ORIGIN_LABELS,
+  INPUT_BOUNDS,
+  TMI_OPTIONS,
+  type ComparatorInputs,
+  type ComparisonMode,
+  type IncomeOrigin,
+} from '../utils/demembrementComparatorEngine';
+import StrategyCards from './demembrementComparator/StrategyCards';
+import ComparisonTable from './demembrementComparator/ComparisonTable';
+import ComparisonCharts from './demembrementComparator/ComparisonCharts';
+import HypothesesPanel from './demembrementComparator/HypothesesPanel';
+import { REGULATORY_DISCLAIMER } from './demembrementComparator/theme';
 
 // ============================================================================
-// TYPES
+// CHAMPS DE SAISIE
 // ============================================================================
 
-type DemembrementScenario = "pleine_propriete" | "nue_propriete" | "usufruit";
+type NumericKey = keyof typeof INPUT_BOUNDS;
 
-type OrigineLoyers = "100_france" | "100_europe" | "50_50" | "70_30" | "30_70";
+const inputCls =
+  'w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-orange-500/70 focus:border-orange-500';
 
-interface DemembrementInputs {
-  // Profil fiscal
-  tmi: number;
-  ps: number;
-  needsIncome: boolean;
+const formatInput = (v: number) => (Number.isFinite(v) ? v.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) : '');
+const parseInput = (raw: string): number | null => {
+  const cleaned = raw.replace(/\s/g, '').replace(',', '.');
+  if (cleaned === '' || cleaned === '-' || cleaned === '.') return null;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : null;
+};
 
-  // Paramètres SCPI communs
-  montantBase: number;
-  horizonTotal: number;
-  rendementBrut: number;
-  revalorisation: number;
-  origineLoyers: OrigineLoyers;
-  fraisEntree: number;
-  delaiJouissanceMois: number;
-
-  // Pleine propriété
-  montantPleinePropriete: number;
-
-  // Nue-propriété
-  dureeDemembrement: number;
-  decoteNuePro: number;
-  montantNuePro: number;
-
-  // Usufruit
-  dureeUsufruit: number;
-  prixUsufruit: number;
-  montantUsufruit: number;
-  enableUsufruit: boolean;
-}
-
-interface DemembrementScenarioResult {
-  scenario: DemembrementScenario;
+/** Champ numérique tolérant à la saisie (virgule décimale, champ vide temporaire). */
+const NumberField: React.FC<{
+  id: string;
   label: string;
-  capitalInitialDebourse: number;
-  revenusNetsAnnuelsMoyens: number;
-  revenusNetsCumules: number;
-  capitalFinalNet: number;
-  gainNetGlobal: number;
-  tri: number | null;
-  profil: "Revenus" | "Capitalisation" | "Mixte";
-  details: string;
-  revenusNetsPhaseAn?: number;
-  nbAnneesFlux?: number;
-  showTaxWarning?: boolean;
-  fiscalite?: {
-    revenusBrutsAnnuelsMoyens: number;
-    impotIRAnnuelMoyen: number;
-    impotPSAnnuelMoyen: number;
-    impotTotalAnnuelMoyen: number;
-    tauxImpositionEffectif: number;
-  };
-  capitalBreakdown?: {
-    montantInvesti: number;
-    valeurBruteHorizon: number;
-    ecartSouscriptionRetrait: number;
-    ecartAmount: number;
-    capitalNetRecupere: number;
-  };
-}
-
-interface DemembrementComparisonResult {
-  pleinePropriete: DemembrementScenarioResult;
-  nuePropriete: DemembrementScenarioResult;
-  usufruit?: DemembrementScenarioResult;
-}
-
-// ============================================================================
-// FONCTION UTILITAIRE : VALEUR PLEINE PROPRIÉTÉ À L'HORIZON
-// ============================================================================
-
-/**
- * Calcule la valeur de la pleine propriété à un horizon donné,
- * en appliquant la revalorisation annuelle du prix de part et l'écart souscription/retrait.
- *
- * Cette fonction garantit que la revalorisation est appliquée de manière identique
- * pour tous les scénarios (PP, NP, Usufruit), car le sous-jacent SCPI est le même.
- *
- * @param baseAmount - Montant de référence en pleine propriété (ex: 100 000 €)
- * @param ecartSouscription - Écart souscription/retrait en décimal (ex: 0.10 pour 10%)
- * @param revalAnnuelle - Taux de revalorisation annuel en décimal (ex: 0.01 pour 1%)
- * @param years - Nombre d'années
- * @returns Valeur de retrait nette après revalorisation et frais
- */
-function computeFullOwnershipValueAtHorizon(
-  baseAmount: number,
-  ecartSouscription: number,
-  revalAnnuelle: number,
-  years: number
-): number {
-  // Valeur de marché de la pleine propriété après revalorisation
-  const fullOwnershipMarketValue = baseAmount * Math.pow(1 + revalAnnuelle, years);
-
-  // Valeur de retrait après application de l'écart souscription/retrait
-  const withdrawalValue = fullOwnershipMarketValue * (1 - ecartSouscription);
-
-  return withdrawalValue;
-}
-
-/**
- * Calcule la valeur brute de la pleine propriété à l'horizon (avant écart souscription/retrait).
- *
- * @param baseAmount - Montant investi initialement (ex: 100 000 €)
- * @param revalAnnuelle - Taux de revalorisation annuel en décimal (ex: 0.01 pour 1%)
- * @param years - Nombre d'années
- * @returns Valeur brute théorique avant frais de sortie
- */
-function computeFullOwnershipGrossAtHorizon(
-  baseAmount: number,
-  revalAnnuelle: number,
-  years: number
-): number {
-  return baseAmount * Math.pow(1 + revalAnnuelle, years);
-}
-
-/**
- * Calcule la décomposition du capital pour l'affichage (brut, écart, net).
- *
- * @param baseAmount - Montant investi (base de calcul des revenus)
- * @param ecartSouscription - Écart souscription/retrait en décimal (ex: 0.10)
- * @param revalAnnuelle - Taux de revalorisation annuel en décimal
- * @param years - Nombre d'années
- * @returns Objet avec valeur brute, montant écart, et valeur nette
- */
-function computeCapitalBreakdown(
-  baseAmount: number,
-  ecartSouscription: number,
-  revalAnnuelle: number,
-  years: number
-): {
-  grossValue: number;
-  ecartAmount: number;
-  netValue: number;
-} {
-  const grossValue = computeFullOwnershipGrossAtHorizon(baseAmount, revalAnnuelle, years);
-  const netValue = grossValue * (1 - ecartSouscription);
-  const ecartAmount = grossValue - netValue;
-
-  return {
-    grossValue,
-    ecartAmount,
-    netValue
-  };
-}
+  value: number;
+  onChange: (v: number) => void;
+  unit: string;
+  step?: number;
+  bounds: { min: number; max: number };
+  help?: string;
+}> = ({ id, label, value, onChange, unit, step = 1, bounds, help }) => {
+  const [text, setText] = useState(formatInput(value));
+  useEffect(() => {
+    if (parseInput(text) !== value) setText(formatInput(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return (
+    <div className="flex flex-col">
+      <label htmlFor={id} className="block text-sm font-medium text-gray-300 mb-1.5">
+        {label}
+      </label>
+      <div className="relative mt-auto">
+        <input
+          id={id}
+          inputMode="decimal"
+          type="text"
+          value={text}
+          onChange={(e) => {
+            const raw = e.target.value;
+            setText(raw);
+            const parsed = parseInput(raw);
+            if (parsed !== null) onChange(parsed);
+          }}
+          onBlur={() => setText(formatInput(value))}
+          aria-describedby={help ? `${id}-help` : undefined}
+          className={`${inputCls} pr-12`}
+          data-step={step}
+        />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">{unit}</span>
+      </div>
+      {help && (
+        <p id={`${id}-help`} className="mt-1 text-[11px] text-gray-500">
+          {help} (de {bounds.min.toLocaleString('fr-FR')} à {bounds.max.toLocaleString('fr-FR')} {unit})
+        </p>
+      )}
+    </div>
+  );
+};
 
 // ============================================================================
-// CALCUL DU TRI
+// SÉLECTEUR DE MODE
 // ============================================================================
 
-function computeIRR(cashflows: number[]): number | null {
-  if (cashflows.length < 2) return null;
+const MODES: Array<{ id: ComparisonMode; title: string; desc: string; Icon: React.ComponentType<{ className?: string }> }> = [
+  {
+    id: 'capital_identique',
+    title: 'À capital investi identique',
+    desc: 'Même budget pour les trois stratégies : la décote donne accès à davantage de parts en équivalent pleine propriété.',
+    Icon: Wallet,
+  },
+  {
+    id: 'valeur_pp_identique',
+    title: 'À valeur de pleine propriété identique',
+    desc: 'Même valeur de parts pour les trois stratégies : le capital réellement investi diffère.',
+    Icon: Scale,
+  },
+];
 
-  const maxIterations = 100;
-  const tolerance = 0.0001;
-  let rate = 0.1;
-
-  for (let i = 0; i < maxIterations; i++) {
-    let npv = 0;
-    let dnpv = 0;
-
-    for (let t = 0; t < cashflows.length; t++) {
-      npv += cashflows[t] / Math.pow(1 + rate, t);
-      dnpv -= t * cashflows[t] / Math.pow(1 + rate, t + 1);
-    }
-
-    if (Math.abs(npv) < tolerance) {
-      return rate * 100;
-    }
-
-    if (Math.abs(dnpv) < 1e-10) break;
-    rate = rate - npv / dnpv;
-
-    if (rate < -0.99 || rate > 10) break;
-  }
-
-  return null;
-}
-
-// ============================================================================
-// CALCUL PLEINE PROPRIÉTÉ
-// ============================================================================
-
-function computePleinePropriete(inputs: DemembrementInputs): DemembrementScenarioResult {
-  const {
-    montantPleinePropriete,
-    horizonTotal,
-    rendementBrut,
-    revalorisation,
-    tmi,
-    ps,
-    origineLoyers,
-    fraisEntree,
-    delaiJouissanceMois
-  } = inputs;
-
-  // Capital productif initial pour générer des revenus
-  // Note: On ne déduit PAS les frais d'entrée du capital productif car
-  // les frais d'entrée impactent uniquement la revente, pas la génération de revenus
-  const capitalProductif = montantPleinePropriete;
-
-  // Part France pour calcul des PS
-  const partFrance = origineLoyers === "100_france" ? 1.0 :
-                     origineLoyers === "100_europe" ? 0.0 :
-                     origineLoyers === "50_50" ? 0.5 :
-                     origineLoyers === "70_30" ? 0.7 : 0.3;
-
-  const cashflows: number[] = [-montantPleinePropriete];
-  let capitalActuel = capitalProductif;
-  let revenusNetsCumules = 0;
-  let revenusBrutsCumules = 0;
-  let impotIRCumule = 0;
-  let impotPSCumule = 0;
-
-  for (let year = 1; year <= horizonTotal; year++) {
-    // Délai de jouissance la première année
-    const facteurDelai = year === 1 ? (1 - delaiJouissanceMois / 12) : 1;
-
-    // Revenus bruts (calculés sur le capital productif, pas sur capitalActuel qui évolue)
-    const revenusBruts = capitalProductif * (rendementBrut / 100) * facteurDelai;
-
-    // Fiscalité: TMI sur tout + PS sur part France uniquement
-    const impotIR = revenusBruts * (tmi / 100);
-    const impotPS = revenusBruts * partFrance * (ps / 100);
-    const impotTotal = impotIR + impotPS;
-
-    const revenusNets = revenusBruts - impotTotal;
-    revenusNetsCumules += revenusNets;
-    revenusBrutsCumules += revenusBruts;
-    impotIRCumule += impotIR;
-    impotPSCumule += impotPS;
-
-    // Cashflow de l'année
-    if (year < horizonTotal) {
-      cashflows.push(revenusNets);
-    } else {
-      // Dernière année: revenu + capital final
-      // Utilise la fonction commune pour calculer la valeur finale
-      const capitalFinalNet = computeFullOwnershipValueAtHorizon(
-        montantPleinePropriete,
-        fraisEntree / 100,
-        revalorisation / 100,
-        horizonTotal
+const ModeSelector: React.FC<{ mode: ComparisonMode; onChange: (m: ComparisonMode) => void }> = ({ mode, onChange }) => (
+  <div role="radiogroup" aria-label="Mode de comparaison" className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-2xl bg-gray-950/70 p-1.5 ring-1 ring-gray-700" data-testid="mode-selector">
+    {MODES.map(({ id, title, desc, Icon }) => {
+      const active = mode === id;
+      return (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={active}
+          onClick={() => onChange(id)}
+          data-testid={`mode-${id}`}
+          className={`text-left rounded-xl px-4 py-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${
+            active ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20' : 'text-gray-300 hover:bg-gray-800'
+          }`}
+        >
+          <span className="flex items-center gap-2 font-semibold">
+            <Icon className="w-4 h-4" aria-hidden />
+            {title}
+            {id === 'capital_identique' && <span className={`text-[10px] font-normal ${active ? 'text-orange-100' : 'text-gray-500'}`}>(par défaut)</span>}
+          </span>
+          <span className={`block text-xs mt-1 ${active ? 'text-orange-50' : 'text-gray-500'}`}>{desc}</span>
+        </button>
       );
-      cashflows.push(revenusNets + capitalFinalNet);
-    }
-  }
-
-  // Capital final calculé avec la fonction commune
-  const capitalFinalNet = computeFullOwnershipValueAtHorizon(
-    montantPleinePropriete,
-    fraisEntree / 100,
-    revalorisation / 100,
-    horizonTotal
-  );
-  const gainNetGlobal = revenusNetsCumules + capitalFinalNet - montantPleinePropriete;
-  const tri = computeIRR(cashflows);
-
-  // Déterminer le profil
-  const ratioRevenus = revenusNetsCumules / (revenusNetsCumules + capitalFinalNet);
-  const profil = ratioRevenus > 0.6 ? "Revenus" : ratioRevenus > 0.35 ? "Mixte" : "Capitalisation";
-
-  // Calcul fiscalité détaillée
-  const revenusBrutsAnnuelsMoyens = revenusBrutsCumules / horizonTotal;
-  const impotIRAnnuelMoyen = impotIRCumule / horizonTotal;
-  const impotPSAnnuelMoyen = impotPSCumule / horizonTotal;
-  const impotTotalAnnuelMoyen = impotIRAnnuelMoyen + impotPSAnnuelMoyen;
-  const tauxImpositionEffectif = revenusBrutsAnnuelsMoyens > 0
-    ? (impotTotalAnnuelMoyen / revenusBrutsAnnuelsMoyens) * 100
-    : 0;
-
-  // Calcul décomposition capital (brut, écart, net)
-  const breakdown = computeCapitalBreakdown(
-    montantPleinePropriete,
-    fraisEntree / 100,
-    revalorisation / 100,
-    horizonTotal
-  );
-
-  return {
-    scenario: "pleine_propriete",
-    label: "SCPI Classique (Pleine propriété)",
-    capitalInitialDebourse: montantPleinePropriete,
-    revenusNetsAnnuelsMoyens: revenusNetsCumules / horizonTotal,
-    revenusNetsCumules,
-    capitalFinalNet,
-    gainNetGlobal,
-    tri,
-    profil,
-    details: `Revenus réguliers + capital. Fiscalité: TMI ${tmi}% + PS ${ps}% (part France).`,
-    fiscalite: {
-      revenusBrutsAnnuelsMoyens,
-      impotIRAnnuelMoyen,
-      impotPSAnnuelMoyen,
-      impotTotalAnnuelMoyen,
-      tauxImpositionEffectif
-    },
-    capitalBreakdown: {
-      montantInvesti: montantPleinePropriete,
-      valeurBruteHorizon: breakdown.grossValue,
-      ecartSouscriptionRetrait: fraisEntree,
-      ecartAmount: breakdown.ecartAmount,
-      capitalNetRecupere: breakdown.netValue
-    }
-  };
-}
-
-// ============================================================================
-// CALCUL NUE-PROPRIÉTÉ
-// ============================================================================
-
-function computeNuePropriete(inputs: DemembrementInputs): DemembrementScenarioResult {
-  const {
-    montantNuePro,
-    decoteNuePro,
-    horizonTotal,
-    dureeDemembrement,
-    rendementBrut,
-    revalorisation,
-    tmi,
-    ps,
-    origineLoyers,
-    fraisEntree,
-    delaiJouissanceMois
-  } = inputs;
-
-  // Prix payé (avec décote)
-  const capitalInitialDebourse = montantNuePro * (decoteNuePro / 100);
-
-  // Part France pour calcul des PS
-  const partFrance = origineLoyers === "100_france" ? 1.0 :
-                     origineLoyers === "100_europe" ? 0.0 :
-                     origineLoyers === "50_50" ? 0.5 :
-                     origineLoyers === "70_30" ? 0.7 : 0.3;
-
-  const cashflows: number[] = [-capitalInitialDebourse];
-  let revenusNetsCumules = 0;
-  let revenusBrutsCumules = 0;
-  let impotIRCumule = 0;
-  let impotPSCumule = 0;
-
-  // Valeur de la pleine propriété (évolue pendant le démembrement)
-  let valeurPP = montantNuePro;
-
-  // Phase 1: Pendant le démembrement (0 revenu)
-  for (let year = 1; year <= Math.min(dureeDemembrement, horizonTotal); year++) {
-    cashflows.push(0); // Pas de revenus
-  }
-
-  // Nombre d'années avec flux de revenus
-  const nbAnneesFlux = Math.max(0, horizonTotal - dureeDemembrement);
-
-  // Phase 2: Après remembrement (si horizon > durée démembrement)
-  if (horizonTotal > dureeDemembrement) {
-    // Capital productif après remembrement pour générer revenus
-    // (on utilise directement montantNuePro car la revalo est appliquée à la fin via la fonction commune)
-    const capitalProductif = montantNuePro;
-
-    for (let year = dureeDemembrement + 1; year <= horizonTotal; year++) {
-      // Délai de jouissance seulement la première année post-remembrement
-      const facteurDelai = year === dureeDemembrement + 1 ? (1 - delaiJouissanceMois / 12) : 1;
-
-      // Revenus bruts (calculés sur le capital de base, pas revalorisé)
-      const revenusBruts = capitalProductif * (rendementBrut / 100) * facteurDelai;
-
-      // Fiscalité
-      const impotIR = revenusBruts * (tmi / 100);
-      const impotPS = revenusBruts * partFrance * (ps / 100);
-      const impotTotal = impotIR + impotPS;
-
-      const revenusNets = revenusBruts - impotTotal;
-      revenusNetsCumules += revenusNets;
-      revenusBrutsCumules += revenusBruts;
-      impotIRCumule += impotIR;
-      impotPSCumule += impotPS;
-
-      // Cashflow
-      if (year < horizonTotal) {
-        cashflows.push(revenusNets);
-      } else {
-        // Capital final calculé avec la fonction commune
-        const capitalFinalNet = computeFullOwnershipValueAtHorizon(
-          montantNuePro,
-          fraisEntree / 100,
-          revalorisation / 100,
-          horizonTotal
-        );
-        cashflows.push(revenusNets + capitalFinalNet);
-      }
-    }
-  }
-
-  // Capital final calculé avec la fonction commune (même formule que PP)
-  const capitalFinalNet = computeFullOwnershipValueAtHorizon(
-    montantNuePro,
-    fraisEntree / 100,
-    revalorisation / 100,
-    horizonTotal
-  );
-  const gainNetGlobal = revenusNetsCumules + capitalFinalNet - capitalInitialDebourse;
-  const tri = computeIRR(cashflows);
-
-  const profil = "Capitalisation";
-
-  // Calcul des revenus pendant la phase de flux
-  const revenusNetsPhaseAn = nbAnneesFlux > 0 ? revenusNetsCumules / nbAnneesFlux : 0;
-
-  // Texte descriptif mis à jour
-  let details = `Aucun revenu pendant la période de démembrement (${dureeDemembrement} ans).`;
-  if (nbAnneesFlux > 0) {
-    details += ` Les revenus n'apparaissent qu'après la reconstitution de la pleine propriété, sur les ${nbAnneesFlux} dernières années dans cet exemple.`;
-  } else {
-    details += ` Récupération automatique pleine propriété à l'échéance.`;
-  }
-
-  // Calcul fiscalité détaillée (seulement sur la phase de revenus)
-  const revenusBrutsAnnuelsMoyens = nbAnneesFlux > 0 ? revenusBrutsCumules / nbAnneesFlux : 0;
-  const impotIRAnnuelMoyen = nbAnneesFlux > 0 ? impotIRCumule / nbAnneesFlux : 0;
-  const impotPSAnnuelMoyen = nbAnneesFlux > 0 ? impotPSCumule / nbAnneesFlux : 0;
-  const impotTotalAnnuelMoyen = impotIRAnnuelMoyen + impotPSAnnuelMoyen;
-  const tauxImpositionEffectif = revenusBrutsAnnuelsMoyens > 0
-    ? (impotTotalAnnuelMoyen / revenusBrutsAnnuelsMoyens) * 100
-    : 0;
-
-  return {
-    scenario: "nue_propriete",
-    label: "Nue-propriété (Démembrement temporaire)",
-    capitalInitialDebourse,
-    revenusNetsAnnuelsMoyens: revenusNetsCumules / horizonTotal,
-    revenusNetsCumules,
-    capitalFinalNet,
-    gainNetGlobal,
-    tri,
-    profil,
-    details,
-    revenusNetsPhaseAn,
-    nbAnneesFlux,
-    fiscalite: nbAnneesFlux > 0 ? {
-      revenusBrutsAnnuelsMoyens,
-      impotIRAnnuelMoyen,
-      impotPSAnnuelMoyen,
-      impotTotalAnnuelMoyen,
-      tauxImpositionEffectif
-    } : undefined
-  };
-}
-
-// ============================================================================
-// CALCUL USUFRUIT
-// ============================================================================
-
-function computeUsufruit(inputs: DemembrementInputs): DemembrementScenarioResult {
-  const {
-    montantUsufruit,
-    prixUsufruit,
-    dureeUsufruit,
-    horizonTotal,
-    rendementBrut,
-    tmi,
-    ps,
-    origineLoyers,
-    delaiJouissanceMois
-  } = inputs;
-
-  // Prix payé
-  const capitalInitialDebourse = montantUsufruit * (prixUsufruit / 100);
-
-  // Part France
-  const partFrance = origineLoyers === "100_france" ? 1.0 :
-                     origineLoyers === "100_europe" ? 0.0 :
-                     origineLoyers === "50_50" ? 0.5 :
-                     origineLoyers === "70_30" ? 0.7 : 0.3;
-
-  const cashflows: number[] = [-capitalInitialDebourse];
-  let revenusNetsCumules = 0;
-  let revenusBrutsCumules = 0;
-  let impotIRCumule = 0;
-  let impotPSCumule = 0;
-
-  // Phase 1: Pendant la durée d'usufruit
-  for (let year = 1; year <= Math.min(dureeUsufruit, horizonTotal); year++) {
-    const facteurDelai = year === 1 ? (1 - delaiJouissanceMois / 12) : 1;
-
-    const revenusBruts = montantUsufruit * (rendementBrut / 100) * facteurDelai;
-
-    const impotIR = revenusBruts * (tmi / 100);
-    const impotPS = revenusBruts * partFrance * (ps / 100);
-    const impotTotal = impotIR + impotPS;
-
-    const revenusNets = revenusBruts - impotTotal;
-    revenusNetsCumules += revenusNets;
-    revenusBrutsCumules += revenusBruts;
-    impotIRCumule += impotIR;
-    impotPSCumule += impotPS;
-
-    cashflows.push(revenusNets);
-  }
-
-  // Phase 2: Après extinction usufruit (0 revenu, 0 capital)
-  for (let year = dureeUsufruit + 1; year <= horizonTotal; year++) {
-    cashflows.push(0);
-  }
-
-  const capitalFinalNet = 0; // L'usufruit s'éteint
-  const gainNetGlobal = revenusNetsCumules - capitalInitialDebourse;
-  const tri = computeIRR(cashflows);
-
-  const profil = "Revenus";
-
-  // Nombre d'années avec flux de revenus
-  const nbAnneesFlux = Math.min(dureeUsufruit, horizonTotal);
-  const revenusNetsPhaseAn = nbAnneesFlux > 0 ? revenusNetsCumules / nbAnneesFlux : 0;
-
-  // Avertissement si TMI élevé
-  const showTaxWarning = tmi >= 30;
-
-  let details = `Revenus uniquement pendant ${dureeUsufruit} ans. Capital nul à l'extinction. Prix d'entrée réduit.`;
-  if (showTaxWarning) {
-    details = `Revenus pendant ${dureeUsufruit} ans. Capital nul à l'extinction. ⚠️ À TMI ${tmi}%, la fiscalité pénalise fortement ce montage.`;
-  }
-
-  // Calcul fiscalité détaillée
-  const revenusBrutsAnnuelsMoyens = nbAnneesFlux > 0 ? revenusBrutsCumules / nbAnneesFlux : 0;
-  const impotIRAnnuelMoyen = nbAnneesFlux > 0 ? impotIRCumule / nbAnneesFlux : 0;
-  const impotPSAnnuelMoyen = nbAnneesFlux > 0 ? impotPSCumule / nbAnneesFlux : 0;
-  const impotTotalAnnuelMoyen = impotIRAnnuelMoyen + impotPSAnnuelMoyen;
-  const tauxImpositionEffectif = revenusBrutsAnnuelsMoyens > 0
-    ? (impotTotalAnnuelMoyen / revenusBrutsAnnuelsMoyens) * 100
-    : 0;
-
-  return {
-    scenario: "usufruit",
-    label: "Usufruit (Démembrement temporaire)",
-    capitalInitialDebourse,
-    revenusNetsAnnuelsMoyens: revenusNetsCumules / horizonTotal,
-    revenusNetsCumules,
-    capitalFinalNet,
-    gainNetGlobal,
-    tri,
-    profil,
-    details,
-    revenusNetsPhaseAn,
-    nbAnneesFlux,
-    showTaxWarning,
-    fiscalite: {
-      revenusBrutsAnnuelsMoyens,
-      impotIRAnnuelMoyen,
-      impotPSAnnuelMoyen,
-      impotTotalAnnuelMoyen,
-      tauxImpositionEffectif
-    }
-  };
-}
+    })}
+  </div>
+);
 
 // ============================================================================
 // COMPOSANT PRINCIPAL
 // ============================================================================
 
+const SectionTitle: React.FC<{ n: number; children: React.ReactNode }> = ({ n, children }) => (
+  <h2 className="text-xl sm:text-2xl font-bold text-white mb-5 flex items-center">
+    <span className="w-9 h-9 shrink-0 bg-orange-500 text-white rounded-full flex items-center justify-center mr-3 text-base">{n}</span>
+    {children}
+  </h2>
+);
+
 const ComparateurDemembrementScpi: React.FC = () => {
-  const [inputs, setInputs] = useState<DemembrementInputs>({
-    tmi: 30,
-    ps: 17.2,
-    needsIncome: false,
-
-    montantBase: 100000,
-    horizonTotal: 15,
-    rendementBrut: 5.0,
-    revalorisation: 0,
-    origineLoyers: "100_france",
-    fraisEntree: 10,
-    delaiJouissanceMois: 6,
-
-    montantPleinePropriete: 100000,
-
-    dureeDemembrement: 10,
-    decoteNuePro: 60,
-    montantNuePro: 100000,
-
-    dureeUsufruit: 10,
-    prixUsufruit: 40,
-    montantUsufruit: 100000,
-    enableUsufruit: true
-  });
-
+  const [inputs, setInputs] = useState<ComparatorInputs>(DEFAULT_INPUTS);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  // Synchronisation automatique des montants dérivés quand montantBase change
-  useEffect(() => {
-    setInputs(prev => ({
-      ...prev,
-      montantPleinePropriete: prev.montantBase,
-      montantNuePro: prev.montantBase,
-      montantUsufruit: prev.montantBase
-    }));
-  }, [inputs.montantBase]);
+  const result = useMemo(() => computeComparison(inputs), [inputs]);
+  const eff = result.inputs; // entrées normalisées réellement utilisées
+  const hasEurope = eff.origineLoyers !== '100_france';
 
-  const results = useMemo<DemembrementComparisonResult>(() => {
-    const pleinePropriete = computePleinePropriete(inputs);
-    const nuePropriete = computeNuePropriete(inputs);
-    const usufruit = inputs.enableUsufruit ? computeUsufruit(inputs) : undefined;
+  const set = <K extends keyof ComparatorInputs>(key: K, value: ComparatorInputs[K]) =>
+    setInputs((prev) => ({ ...prev, [key]: value }));
 
-    return {
-      pleinePropriete,
-      nuePropriete,
-      usufruit
-    };
-  }, [inputs]);
+  const num = (key: NumericKey) => (v: number) => set(key, v as ComparatorInputs[typeof key]);
 
-  const handleInputChange = (field: keyof DemembrementInputs, value: number | boolean | string) => {
-    setInputs(prev => ({ ...prev, [field]: value }));
-  };
+  const montantLabel = eff.mode === 'capital_identique' ? 'Capital disponible à investir' : 'Valeur de référence en pleine propriété';
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      {/* HEADER */}
-      <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold text-white mb-4">
-          Comparateur SCPI : Pleine Propriété vs Démembrement
-        </h1>
-        <p className="text-lg text-gray-300 max-w-3xl mx-auto mb-3">
-          Comparez trois stratégies à partir d'une même base de {inputs.montantBase.toLocaleString('fr-FR')} € de pleine propriété :
-        </p>
-        <div className="text-base text-gray-400 max-w-3xl mx-auto space-y-1">
-          <p>• Achat classique (revenus + capital)</p>
-          <p>• Achat de la nue-propriété avec décote (capitalisation long terme)</p>
-          <p>• Achat de l'usufruit (recherche de revenus sur une durée limitée)</p>
+    <div className="bg-gray-900 text-gray-100">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+        {/* EN-TÊTE */}
+        <div className="text-center mb-8">
+          <h1 className="text-3xl sm:text-4xl font-bold text-white mb-3">Comparateur SCPI : Pleine Propriété vs Démembrement</h1>
+          <p className="text-base sm:text-lg text-gray-300 max-w-3xl mx-auto">
+            Pleine propriété, nue-propriété ou usufruit temporaire : combien vous investissez, quelle valeur de parts cela représente, quand vous percevez des revenus et ce que vous pourriez détenir au terme.
+          </p>
+          <p className="text-xs text-gray-500 max-w-3xl mx-auto mt-3">
+            Outil pédagogique · fiscalité d’une personne physique résidente de France détenant ses parts en direct · hypothèses modifiables
+          </p>
         </div>
-        <p className="text-sm text-gray-500 max-w-3xl mx-auto mt-4">
-          Outil professionnel pour CGP avec modélisation fiscale simplifiée.
-        </p>
-      </div>
 
-      {/* BLOC 1: PARAMÈTRES COMMUNS */}
-      <div className="bg-gray-800 rounded-2xl shadow-xl p-8 mb-8 border border-gray-700">
-        <h2 className="text-2xl font-bold text-white mb-6 flex items-center">
-          <span className="w-10 h-10 bg-orange-500 text-white rounded-full flex items-center justify-center mr-3">1</span>
-          Paramètres communs
-        </h2>
+        {/* SÉLECTEUR DE MODE — au-dessus des paramètres communs */}
+        <div className="mb-6">
+          <ModeSelector mode={eff.mode} onChange={(m) => set('mode', m)} />
+        </div>
 
-        {/* Profil fiscal */}
-        <div className="mb-8">
-          <h3 className="text-lg font-semibold text-gray-200 mb-4">Profil fiscal de l'investisseur</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                Tranche marginale d'imposition (TMI)
-              </label>
-              <select
-                value={inputs.tmi}
-                onChange={(e) => handleInputChange('tmi', Number(e.target.value))}
-                className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white"
-              >
-                <option value="0">0% - Non imposable</option>
-                <option value="11">11% - 1ère tranche</option>
-                <option value="30">30% - 2ème tranche</option>
-                <option value="41">41% - 3ème tranche</option>
-                <option value="45">45% - 4ème tranche</option>
-              </select>
+        {/* BLOC 1 : PARAMÈTRES */}
+        <section className="bg-gray-800 rounded-2xl shadow-xl p-5 sm:p-8 mb-8 border border-gray-700" aria-labelledby="params-title">
+          <SectionTitle n={1}>
+            <span id="params-title">Paramètres communs</span>
+          </SectionTitle>
+
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5">
+            <div className="col-span-2 lg:col-span-1">
+              <NumberField id="montant" label={montantLabel} value={inputs.montant} onChange={num('montant')} unit="€" step={1000} bounds={INPUT_BOUNDS.montant} />
             </div>
+            <NumberField id="horizon" label="Horizon d’analyse" value={inputs.horizon} onChange={num('horizon')} unit="ans" bounds={INPUT_BOUNDS.horizon} />
+            <NumberField id="distribution" label="Taux de distribution" value={inputs.tauxDistributionPct} onChange={num('tauxDistributionPct')} unit="%/an" step={0.01} bounds={INPUT_BOUNDS.tauxDistributionPct} />
+            <NumberField id="revalorisation" label="Revalorisation des parts" value={inputs.revalorisationPct} onChange={num('revalorisationPct')} unit="%/an" step={0.1} bounds={INPUT_BOUNDS.revalorisationPct} />
+            <NumberField id="ecart" label="Écart souscription/retrait" value={inputs.ecartSouscriptionRetraitPct} onChange={num('ecartSouscriptionRetraitPct')} unit="%" step={0.5} bounds={INPUT_BOUNDS.ecartSouscriptionRetraitPct} />
+          </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                Prélèvements sociaux (PS)
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                value={inputs.ps}
-                onChange={(e) => handleInputChange('ps', Number(e.target.value))}
-                className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                Besoin de revenus pendant la période ?
-              </label>
-              <div className="flex gap-4 mt-3">
-                <label className="flex items-center cursor-pointer">
-                  <input
-                    type="radio"
-                    checked={inputs.needsIncome === true}
-                    onChange={() => handleInputChange('needsIncome', true)}
-                    className="w-4 h-4 text-orange-500"
-                  />
-                  <span className="ml-2 text-gray-200">Oui</span>
-                </label>
-                <label className="flex items-center cursor-pointer">
-                  <input
-                    type="radio"
-                    checked={inputs.needsIncome === false}
-                    onChange={() => handleInputChange('needsIncome', false)}
-                    className="w-4 h-4 text-orange-500"
-                  />
-                  <span className="ml-2 text-gray-200">Non</span>
-                </label>
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-400 mt-8 mb-3">Démembrement temporaire</h3>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            <NumberField id="duree" label="Durée du démembrement" value={inputs.dureeDemembrement} onChange={num('dureeDemembrement')} unit="ans" bounds={INPUT_BOUNDS.dureeDemembrement} />
+            <NumberField id="cle-np" label="Clé de nue-propriété" value={inputs.cleNueProprietePct} onChange={num('cleNueProprietePct')} unit="%" step={0.5} bounds={INPUT_BOUNDS.cleNueProprietePct} />
+            <div className="col-span-2 sm:col-span-1">
+              <div className="block text-sm font-medium text-gray-300 mb-1.5">Clé d’usufruit</div>
+              <div className="rounded-lg border border-gray-700 bg-gray-900/60 px-3 py-2 text-white tabular-nums">
+                {formatPct(eff.cleUsufruitPct, eff.cleUsufruitPct % 1 ? 2 : 0)}
+                <span className="ml-2 text-xs text-gray-400">
+                  {eff.usufruitLie ? 'complémentaire (même opération)' : `sur ${eff.dureeUsufruit} ans (paramétrée séparément)`}
+                </span>
               </div>
             </div>
+            <label className="col-span-2 sm:col-span-1 flex items-center gap-3 self-end rounded-lg border border-gray-700 bg-gray-900/60 px-3 py-2 cursor-pointer">
+              <input type="checkbox" checked={eff.usufruitActive} onChange={(e) => set('usufruitActive', e.target.checked)} className="w-4 h-4 accent-purple-500" />
+              <span className="text-sm text-gray-200">Afficher l’usufruit</span>
+            </label>
           </div>
-        </div>
 
-        {/* Paramètres SCPI */}
-        <div>
-          <h3 className="text-lg font-semibold text-gray-200 mb-4">Caractéristiques de la SCPI</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-400 mt-8 mb-3">Profil fiscal</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                Montant de référence (€)
+              <label htmlFor="tmi" className="block text-sm font-medium text-gray-300 mb-1.5">
+                Tranche marginale d’imposition (TMI)
               </label>
-              <input
-                type="number"
-                step="1000"
-                value={inputs.montantBase}
-                onChange={(e) => handleInputChange('montantBase', Number(e.target.value))}
-                className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                Horizon de projection (années)
-              </label>
-              <input
-                type="number"
-                min={inputs.dureeDemembrement}
-                max="30"
-                value={inputs.horizonTotal}
-                onChange={(e) => handleInputChange('horizonTotal', Number(e.target.value))}
-                className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                Rendement brut (%)
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                value={inputs.rendementBrut}
-                onChange={(e) => handleInputChange('rendementBrut', Number(e.target.value))}
-                className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                Revalorisation prix de part (%/an)
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                min="-1"
-                max="3"
-                value={inputs.revalorisation}
-                onChange={(e) => handleInputChange('revalorisation', Number(e.target.value))}
-                className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                Origine des loyers
-              </label>
-              <select
-                value={inputs.origineLoyers}
-                onChange={(e) => handleInputChange('origineLoyers', e.target.value)}
-                className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white"
-              >
-                <option value="100_france">100% France</option>
-                <option value="100_europe">100% Europe</option>
-                <option value="50_50">50/50 France/Europe</option>
-                <option value="70_30">70/30 France/Europe</option>
-                <option value="30_70">30/70 France/Europe</option>
+              <select id="tmi" value={eff.tmiPct} onChange={(e) => set('tmiPct', Number(e.target.value))} className={inputCls}>
+                {TMI_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
               </select>
             </div>
-
-            {showAdvanced && (
-              <>
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Frais entrée/sortie (%)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={inputs.fraisEntree}
-                    onChange={(e) => handleInputChange('fraisEntree', Number(e.target.value))}
-                    className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    Délai de jouissance (mois)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="12"
-                    value={inputs.delaiJouissanceMois}
-                    onChange={(e) => handleInputChange('delaiJouissanceMois', Number(e.target.value))}
-                    className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white"
-                  />
-                </div>
-              </>
+            <div>
+              <label htmlFor="origine" className="block text-sm font-medium text-gray-300 mb-1.5">
+                Origine des loyers
+              </label>
+              <select id="origine" value={eff.origineLoyers} onChange={(e) => set('origineLoyers', e.target.value as IncomeOrigin)} className={inputCls}>
+                {(Object.keys(INCOME_ORIGIN_LABELS) as IncomeOrigin[]).map((k) => (
+                  <option key={k} value={k}>
+                    {INCOME_ORIGIN_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {hasEurope && (
+              <NumberField
+                id="impot-etranger"
+                label="Impôt prélevé à l’étranger"
+                value={inputs.impotEtrangerPct}
+                onChange={num('impotEtrangerPct')}
+                unit="%"
+                step={0.5}
+                bounds={INPUT_BOUNDS.impotEtrangerPct}
+                help="En % des revenus européens, selon le rapport annuel de la SCPI"
+              />
             )}
           </div>
+          {hasEurope && eff.impotEtrangerPct === 0 && (
+            <p className="mt-3 text-xs text-amber-200 flex gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden />
+              Impôt étranger non renseigné : les revenus européens sont présentés avant l’impôt payé dans le pays de situation des immeubles, qui varie selon le pays et la SCPI.
+            </p>
+          )}
 
           <button
-            onClick={() => setShowAdvanced(!showAdvanced)}
-            className="mt-4 text-sm text-orange-400 hover:text-orange-300 flex items-center gap-2"
+            type="button"
+            onClick={() => setShowAdvanced((v) => !v)}
+            aria-expanded={showAdvanced}
+            className="mt-6 text-sm text-orange-400 hover:text-orange-300"
           >
             {showAdvanced ? '▼ Masquer' : '▶ Afficher'} les paramètres avancés
           </button>
-        </div>
-      </div>
-
-      {/* BLOC 2: PARAMÈTRES DES SCÉNARIOS */}
-      <div className="bg-gray-800 rounded-2xl shadow-xl p-8 mb-8 border border-gray-700">
-        <h2 className="text-2xl font-bold text-white mb-6 flex items-center">
-          <span className="w-10 h-10 bg-orange-500 text-white rounded-full flex items-center justify-center mr-3">2</span>
-          Paramètres des scénarios
-        </h2>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* PLEINE PROPRIÉTÉ */}
-          <div className="bg-blue-900/20 border-2 border-blue-500 rounded-xl p-6">
-            <h3 className="text-lg font-bold text-blue-400 mb-4 flex items-center gap-2">
-              <Building2 className="w-5 h-5" />
-              Pleine Propriété
-            </h3>
-            <p className="text-sm text-gray-300 mb-4">SCPI classique : revenus + capital</p>
-            <div className="text-xs text-gray-400 bg-gray-900/50 p-3 rounded">
-              Utilise le montant de référence: <strong className="text-white">{inputs.montantBase.toLocaleString('fr-FR')} €</strong>
-            </div>
-          </div>
-
-          {/* NUE-PROPRIÉTÉ */}
-          <div className="bg-green-900/20 border-2 border-green-500 rounded-xl p-6">
-            <h3 className="text-lg font-bold text-green-400 mb-4 flex items-center gap-2">
-              <TrendingUp className="w-5 h-5" />
-              Nue-Propriété
-            </h3>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-gray-300 mb-1">
-                  Durée démembrement (années)
-                </label>
-                <input
-                  type="number"
-                  min="5"
-                  max={inputs.horizonTotal}
-                  value={inputs.dureeDemembrement}
-                  onChange={(e) => handleInputChange('dureeDemembrement', Number(e.target.value))}
-                  className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded text-white text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-300 mb-1">
-                  Clé nue-propriété (%)
-                </label>
-                <input
-                  type="number"
-                  min="30"
-                  max="90"
-                  value={inputs.decoteNuePro}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
-                    handleInputChange('decoteNuePro', val);
-                    handleInputChange('prixUsufruit', 100 - val);
-                  }}
-                  className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded text-white text-sm"
-                />
-              </div>
-              <div className="text-xs text-gray-400 bg-gray-900/50 p-2 rounded">
-                Prix payé: <strong className="text-green-400">
-                  {(inputs.montantNuePro * inputs.decoteNuePro / 100).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                </strong>
-              </div>
-            </div>
-          </div>
-
-          {/* USUFRUIT */}
-          <div className={`border-2 rounded-xl p-6 ${inputs.enableUsufruit ? 'bg-purple-900/20 border-purple-500' : 'bg-gray-900/50 border-gray-600 opacity-50'}`}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-purple-400 flex items-center gap-2">
-                <PieChartIcon className="w-5 h-5" />
-                Usufruit
-              </h3>
-              <label className="flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={inputs.enableUsufruit}
-                  onChange={(e) => handleInputChange('enableUsufruit', e.target.checked)}
-                  className="w-4 h-4"
-                />
-                <span className="ml-2 text-xs text-gray-300">Activer</span>
+          {showAdvanced && (
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 rounded-xl border border-gray-700 bg-gray-900/40 p-4">
+              <NumberField id="delai" label="Délai de jouissance" value={inputs.delaiJouissanceMois} onChange={num('delaiJouissanceMois')} unit="mois" bounds={INPUT_BOUNDS.delaiJouissanceMois} />
+              <NumberField id="ps" label="Prélèvements sociaux (revenus fonciers)" value={inputs.prelevementsSociauxPct} onChange={num('prelevementsSociauxPct')} unit="%" step={0.1} bounds={INPUT_BOUNDS.prelevementsSociauxPct} />
+              <label className="flex items-start gap-3 sm:col-span-2 rounded-lg border border-gray-700 bg-gray-900/60 px-3 py-2 cursor-pointer">
+                <input type="checkbox" checked={!eff.usufruitLie} onChange={(e) =>
+                    setInputs((prev) => ({
+                      ...prev,
+                      usufruitLie: !e.target.checked,
+                      dureeUsufruit: eff.dureeUsufruit,
+                      cleUsufruitPct: eff.cleUsufruitPct,
+                    }))
+                  } className="mt-1 w-4 h-4 accent-purple-500" />
+                <span className="text-sm text-gray-200">
+                  Paramétrer l’usufruit séparément
+                  <span className="block text-xs text-gray-500">Autre opération : durée et clé d’usufruit indépendantes de la nue-propriété.</span>
+                </span>
               </label>
-            </div>
-
-            {inputs.enableUsufruit && (
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-medium text-gray-300 mb-1">
-                    Durée usufruit (années)
-                  </label>
-                  <input
-                    type="number"
-                    min="5"
-                    max={inputs.horizonTotal}
-                    value={inputs.dureeUsufruit}
-                    onChange={(e) => handleInputChange('dureeUsufruit', Number(e.target.value))}
-                    className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded text-white text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-300 mb-1">
-                    Clé usufruit (%)
-                  </label>
-                  <input
-                    type="number"
-                    min="10"
-                    max="70"
-                    value={inputs.prixUsufruit}
-                    onChange={(e) => handleInputChange('prixUsufruit', Number(e.target.value))}
-                    className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded text-white text-sm"
-                  />
-                </div>
-                <div className="text-xs text-gray-400 bg-gray-900/50 p-2 rounded">
-                  Prix payé: <strong className="text-purple-400">
-                    {(inputs.montantUsufruit * inputs.prixUsufruit / 100).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                  </strong>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* BLOC 3: RÉSULTATS */}
-      <div className="bg-gray-800 rounded-2xl shadow-xl p-8 mb-8 border border-gray-700">
-        <h2 className="text-2xl font-bold text-white mb-4 flex items-center">
-          <span className="w-10 h-10 bg-orange-500 text-white rounded-full flex items-center justify-center mr-3">3</span>
-          Résultats comparatifs
-        </h2>
-
-        <div className="bg-blue-900/20 border border-blue-500/30 rounded-lg p-4 mb-6">
-          <p className="text-sm text-gray-300">
-            Les trois scénarios sont calculés à partir d'un même montant de pleine propriété de référence ({inputs.montantBase.toLocaleString('fr-FR')} €).
-            La nue-propriété et l'usufruit bénéficient d'une décote : le capital réellement déboursé est respectivement de{' '}
-            <strong className="text-white">{(inputs.montantNuePro * inputs.decoteNuePro / 100).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €</strong> et{' '}
-            <strong className="text-white">{(inputs.montantUsufruit * inputs.prixUsufruit / 100).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €</strong> dans cet exemple.
-          </p>
-        </div>
-
-        {/* Cartes synthétiques */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          {/* Pleine propriété */}
-          <ResultCard result={results.pleinePropriete} needsIncome={inputs.needsIncome} />
-
-          {/* Nue-propriété */}
-          <ResultCard result={results.nuePropriete} needsIncome={inputs.needsIncome} />
-
-          {/* Usufruit */}
-          {results.usufruit && (
-            <ResultCard result={results.usufruit} needsIncome={inputs.needsIncome} />
-          )}
-        </div>
-
-        {/* Tableau comparatif */}
-        <ComparisonTable results={results} />
-      </div>
-
-      {/* DISCLAIMERS */}
-      <div className="bg-blue-900/20 border border-blue-500 rounded-xl p-6">
-        <h3 className="text-lg font-bold text-blue-400 mb-3 flex items-center gap-2">
-          <Info className="w-5 h-5" />
-          Informations importantes
-        </h3>
-        <div className="text-sm text-gray-300 space-y-2">
-          <p>
-            <strong>Modélisation simplifiée :</strong> Cette simulation utilise une fiscalité simplifiée (revenus fonciers = TMI + PS sur la part France).
-            Elle ne prend pas en compte le déficit foncier, les charges déductibles détaillées, ni la fiscalité sur plus-value à la revente.
-          </p>
-          <p>
-            <strong>Principes du démembrement :</strong>
-          </p>
-          <ul className="list-disc list-inside ml-4 space-y-1">
-            <li><strong>Pleine propriété :</strong> Achat classique, perception des revenus + conservation du capital.</li>
-            <li><strong>Nue-propriété :</strong> Achat des murs avec décote, aucun revenu pendant la durée du démembrement, récupération automatique de la pleine propriété à l'échéance (remembrement).</li>
-            <li><strong>Usufruit :</strong> Achat des revenus sur une durée déterminée, capital nul à l'extinction de l'usufruit.</li>
-          </ul>
-          <p>
-            <strong>Clés de démembrement :</strong> Les pourcentages de nue-propriété et d'usufruit sont paramétrables et doivent être alignés sur les grilles fiscales ou barèmes viagers de la SCPI.
-          </p>
-          <p className="text-blue-400 font-semibold">
-            Outil à vocation pédagogique pour professionnels CGP. Ne constitue pas un conseil en investissement.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// ============================================================================
-// COMPOSANTS D'AFFICHAGE
-// ============================================================================
-
-interface ResultCardProps {
-  result: DemembrementScenarioResult;
-  needsIncome: boolean;
-}
-
-const ResultCard: React.FC<ResultCardProps> = ({ result, needsIncome }) => {
-  const isRecommended =
-    (needsIncome && (result.scenario === "pleine_propriete" || result.scenario === "usufruit")) ||
-    (!needsIncome && result.scenario === "nue_propriete");
-
-  const bgColor = result.scenario === "pleine_propriete" ? "blue" :
-                  result.scenario === "nue_propriete" ? "green" : "purple";
-
-  return (
-    <div className={`bg-${bgColor}-900/30 border-2 border-${bgColor}-500 rounded-xl p-6 relative`}>
-      {isRecommended && (
-        <div className="absolute -top-3 -right-3 bg-orange-500 text-white text-xs font-bold px-3 py-1 rounded-full">
-          ✨ Aligné avec vos besoins
-        </div>
-      )}
-
-      <h3 className={`text-xl font-bold text-${bgColor}-400 mb-2`}>{result.label}</h3>
-      <p className="text-xs text-gray-400 mb-4">{result.details}</p>
-
-      <div className="space-y-3">
-        {result.capitalBreakdown ? (
-          <div className="bg-gray-900/50 -mx-6 px-6 py-4 space-y-3">
-            <div className="text-sm font-semibold text-gray-200 mb-3">💰 Investissement & capital</div>
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-400">Montant investi (base de calcul des revenus)</span>
-                <span className="text-white font-bold text-base">
-                  {result.capitalBreakdown.montantInvesti.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-400">Valeur brute théorique à l'horizon</span>
-                <span className="text-white font-semibold">
-                  {result.capitalBreakdown.valeurBruteHorizon.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-400">
-                  Écart souscription/retrait ({result.capitalBreakdown.ecartSouscriptionRetrait}%)
-                </span>
-                <span className="text-red-400 font-semibold">
-                  −{result.capitalBreakdown.ecartAmount.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                </span>
-              </div>
-              <div className="flex justify-between items-center pt-2 border-t border-gray-700">
-                <span className="text-gray-300 font-medium">Capital net récupéré en cas de revente</span>
-                <span className="text-green-400 font-bold text-base">
-                  {result.capitalBreakdown.capitalNetRecupere.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                </span>
-              </div>
-            </div>
-            <div className="text-xs text-gray-500 italic pt-2 border-t border-gray-700">
-              Les {result.capitalBreakdown.montantInvesti.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} € sont intégralement investis et servent de base au calcul des loyers.
-              L'écart souscription/retrait n'impacte pas les revenus annuels mais uniquement le capital net récupéré en cas de revente.
-            </div>
-          </div>
-        ) : (
-          <div>
-            <div className="text-xs text-gray-400">Capital initial déboursé</div>
-            <div className="text-2xl font-bold text-white">
-              {result.capitalInitialDebourse.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-            </div>
-          </div>
-        )}
-
-        <div className="pt-3 border-t border-gray-700 space-y-2">
-          {result.revenusNetsPhaseAn !== undefined && result.nbAnneesFlux !== undefined && result.nbAnneesFlux > 0 && (
-            <div>
-              <div className="text-xs text-gray-400">Revenus nets/an (pendant phase de revenus)</div>
-              <div className="text-base font-semibold text-white">
-                {result.revenusNetsPhaseAn.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                <span className="text-xs text-gray-500 ml-1">sur {result.nbAnneesFlux} ans</span>
-              </div>
+              {!eff.usufruitLie && (
+                <>
+                  <NumberField id="duree-us" label="Durée de l’usufruit" value={inputs.dureeUsufruit} onChange={num('dureeUsufruit')} unit="ans" bounds={INPUT_BOUNDS.dureeUsufruit} />
+                  <NumberField id="cle-us" label="Clé d’usufruit" value={inputs.cleUsufruitPct} onChange={num('cleUsufruitPct')} unit="%" step={0.5} bounds={INPUT_BOUNDS.cleUsufruitPct} />
+                  {!areKeysComplementary(eff) && (
+                    <p className="sm:col-span-2 text-xs text-amber-200 flex gap-2 items-start">
+                      <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden />
+                      Clés non complémentaires ({formatPct(eff.cleNueProprietePct, 0)} + {formatPct(eff.cleUsufruitPct, 0)}) : l’usufruit simulé ne correspond plus à la contrepartie de la même opération.
+                    </p>
+                  )}
+                </>
+              )}
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <div className="text-xs text-gray-400">Revenus nets/an (moyenne)</div>
-              <div className="text-lg font-semibold text-white">
-                {result.revenusNetsAnnuelsMoyens.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-              </div>
+
+          {result.corrections.length > 0 && (
+            <div className="mt-5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100" role="status">
+              <div className="font-semibold mb-1">Saisie ajustée pour le calcul :</div>
+              <ul className="list-disc pl-5 space-y-0.5">
+                {result.corrections.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
             </div>
-            {!result.capitalBreakdown && (
-              <div>
-                <div className="text-xs text-gray-400">Capital final</div>
-                <div className="text-lg font-semibold text-white">
-                  {result.capitalFinalNet.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                </div>
-              </div>
+          )}
+        </section>
+
+        {/* BLOC 2 : RÉSULTATS */}
+        <section className="bg-gray-800 rounded-2xl shadow-xl p-5 sm:p-8 mb-8 border border-gray-700" aria-labelledby="results-title">
+          <SectionTitle n={2}>
+            <span id="results-title">Résultats comparatifs</span>
+          </SectionTitle>
+
+          <p className="text-sm text-gray-300 mb-4" data-testid="mode-summary">
+            {eff.mode === 'capital_identique' ? (
+              <>
+                Les trois stratégies mobilisent le même capital de <strong className="text-white">{formatEuro(eff.montant)}</strong> pendant{' '}
+                {eff.horizon} an{eff.horizon > 1 ? 's' : ''}. La nue-propriété et l’usufruit portent sur davantage de parts en équivalent pleine propriété.
+              </>
+            ) : (
+              <>
+                Les trois stratégies portent sur la même valeur de parts de <strong className="text-white">{formatEuro(eff.montant)}</strong> en pleine propriété. Le capital réellement investi diffère :{' '}
+                {result.strategies.map((s, i) => (
+                  <span key={s.strategy}>
+                    {i > 0 && (i === result.strategies.length - 1 ? ' et ' : ', ')}
+                    <strong className="text-white">{formatEuro(s.capitalInvesti)}</strong> en {s.label.toLowerCase()}
+                  </span>
+                ))}
+                .
+              </>
             )}
-          </div>
-        </div>
+          </p>
 
-        {result.fiscalite && (
-          <div className="pt-3 border-t border-gray-700 bg-gray-900/50 -mx-6 px-6 py-3 space-y-2">
-            <div className="text-xs font-semibold text-gray-300 mb-2">📊 Fiscalité annuelle moyenne</div>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div>
-                <div className="text-gray-500">Revenus bruts</div>
-                <div className="text-white font-semibold">
-                  {result.fiscalite.revenusBrutsAnnuelsMoyens.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                </div>
-              </div>
-              <div>
-                <div className="text-gray-500">Impôt IR</div>
-                <div className="text-red-400 font-semibold">
-                  -{result.fiscalite.impotIRAnnuelMoyen.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                </div>
-              </div>
-              <div>
-                <div className="text-gray-500">Prélèvements sociaux</div>
-                <div className="text-red-400 font-semibold">
-                  -{result.fiscalite.impotPSAnnuelMoyen.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-                </div>
-              </div>
-              <div>
-                <div className="text-gray-500">Taux effectif</div>
-                <div className="text-orange-400 font-bold">
-                  {result.fiscalite.tauxImpositionEffectif.toFixed(1)}%
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+          {/* Mention réglementaire à proximité immédiate des résultats */}
+          <p className="mb-6 rounded-lg border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-xs leading-relaxed text-blue-100 flex gap-2" data-testid="regulatory-disclaimer">
+            <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+            <span>{REGULATORY_DISCLAIMER}</span>
+          </p>
 
-        <div className="pt-3 border-t border-gray-700">
-          <div className="text-xs text-gray-400">Gain net global</div>
-          <div className={`text-xl font-bold ${result.gainNetGlobal > 0 ? 'text-green-400' : 'text-red-400'}`}>
-            {result.gainNetGlobal > 0 ? '+' : ''}{result.gainNetGlobal.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-          </div>
-        </div>
+          <StrategyCards result={result} />
 
-        <div className="flex items-center justify-between pt-2">
-          <span className="text-xs text-gray-400">TRI</span>
-          <span className="text-lg font-bold text-white">
-            {result.tri !== null ? `${result.tri.toFixed(2)}%` : 'N/A'}
-          </span>
-        </div>
+          <h3 className="text-lg font-semibold text-white mt-10 mb-4">Visualisation comparative</h3>
+          <ComparisonCharts result={result} />
 
-        <div className="pt-2">
-          <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${
-            result.profil === "Revenus" ? 'bg-blue-500 text-white' :
-            result.profil === "Capitalisation" ? 'bg-green-500 text-white' :
-            'bg-purple-500 text-white'
-          }`}>
-            Profil {result.profil}
-          </span>
-        </div>
+          <h3 className="text-lg font-semibold text-white mt-10 mb-4">Tableau comparatif</h3>
+          <ComparisonTable result={result} />
+          <p className="mt-3 text-xs text-gray-400">
+            Valeur patrimoniale théorique ≠ valeur de retrait ≠ capital effectivement récupérable : la valeur au remembrement n’est pas une somme d’argent disponible ; une revente dépend de la liquidité de la SCPI et n’est pas garantie.
+          </p>
+        </section>
 
-        {result.showTaxWarning && (
-          <div className="mt-4 pt-4 border-t border-gray-700 bg-yellow-900/20 -mx-6 -mb-6 px-6 py-4 rounded-b-xl">
-            <div className="flex items-start gap-2">
-              <span className="text-yellow-500 text-lg">⚠️</span>
-              <div className="flex-1">
-                <div className="text-xs font-semibold text-yellow-400 mb-1">Avertissement fiscal</div>
-                <div className="text-xs text-gray-300">
-                  À ce niveau de fiscalité, l'usufruit en direct est fortement pénalisé par l'impôt.
-                  Ce type de montage est souvent plus adapté à des structures soumises à l'IS ou à des investisseurs faiblement imposés.
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* BLOC 3 : HYPOTHÈSES */}
+        <HypothesesPanel result={result} />
       </div>
-    </div>
-  );
-};
-
-interface ComparisonTableProps {
-  results: DemembrementComparisonResult;
-}
-
-const ComparisonTable: React.FC<ComparisonTableProps> = ({ results }) => {
-  const scenarios = [
-    results.pleinePropriete,
-    results.nuePropriete,
-    results.usufruit
-  ].filter(Boolean) as DemembrementScenarioResult[];
-
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b-2 border-gray-600">
-            <th className="text-left py-3 px-4 font-semibold text-gray-300">Critère</th>
-            {scenarios.map(s => (
-              <th key={s.scenario} className="text-center py-3 px-4 font-semibold text-gray-300">
-                {s.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr className="border-b border-gray-700">
-            <td className="py-3 px-4 text-gray-300 font-medium">Capital initial déboursé</td>
-            {scenarios.map(s => (
-              <td key={s.scenario} className="text-center py-3 px-4 text-white font-semibold">
-                {s.capitalInitialDebourse.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-              </td>
-            ))}
-          </tr>
-
-          <tr className="border-b border-gray-700 bg-gray-900/50">
-            <td className="py-3 px-4 text-gray-300 font-medium">Revenus nets cumulés</td>
-            {scenarios.map(s => (
-              <td key={s.scenario} className="text-center py-3 px-4 text-white font-semibold">
-                {s.revenusNetsCumules.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-              </td>
-            ))}
-          </tr>
-
-          <tr className="border-b border-gray-700">
-            <td className="py-3 px-4 text-gray-300 font-medium">Capital final net</td>
-            {scenarios.map(s => (
-              <td key={s.scenario} className="text-center py-3 px-4 text-white font-semibold">
-                {s.capitalFinalNet.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-              </td>
-            ))}
-          </tr>
-
-          <tr className="border-b border-gray-700 bg-gray-900/50">
-            <td className="py-3 px-4 text-gray-300 font-medium">Gain net global</td>
-            {scenarios.map(s => (
-              <td key={s.scenario} className={`text-center py-3 px-4 font-bold ${s.gainNetGlobal > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                {s.gainNetGlobal > 0 ? '+' : ''}{s.gainNetGlobal.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} €
-              </td>
-            ))}
-          </tr>
-
-          <tr className="border-b border-gray-700">
-            <td className="py-3 px-4 text-gray-300 font-medium">TRI</td>
-            {scenarios.map(s => (
-              <td key={s.scenario} className="text-center py-3 px-4 text-white font-bold text-lg">
-                {s.tri !== null ? `${s.tri.toFixed(2)}%` : 'N/A'}
-              </td>
-            ))}
-          </tr>
-
-          <tr className="bg-gray-900/50">
-            <td className="py-3 px-4 text-gray-300 font-medium">Profil</td>
-            {scenarios.map(s => (
-              <td key={s.scenario} className="text-center py-3 px-4">
-                <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${
-                  s.profil === "Revenus" ? 'bg-blue-500 text-white' :
-                  s.profil === "Capitalisation" ? 'bg-green-500 text-white' :
-                  'bg-purple-500 text-white'
-                }`}>
-                  {s.profil}
-                </span>
-              </td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
     </div>
   );
 };
