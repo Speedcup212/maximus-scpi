@@ -1,0 +1,200 @@
+.loc {
+  max-width: 1220px;
+  margin: auto;
+  padding: 100px 4% 48px;
+  color: #172e47;
+  font:
+    15px/1.55 system-ui,
+    sans-serif;
+  --line: #d8e2ed;
+  --paper: white;
+  --ink: #172e47;
+}
+.dark .loc {
+  background: #101a2d;
+  --paper: #172337;
+  --ink: #eef5ff;
+  --line: #445673;
+  color: var(--ink);
+}
+.loc * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.loc header {
+  background:
+    radial-gradient(ellipse at top right, #176974, transparent 58%), #0c2543;
+  border-radius: 22px;
+  padding: clamp(22px, 4vw, 48px);
+  color: white;
+}
+.loc h1 {
+  font-size: clamp(25px, 3vw, 39px);
+  line-height: 1.13;
+  letter-spacing: -0.035em;
+  font-weight: 720;
+  max-width: 810px;
+  margin: 15px 0;
+}
+.loc h2 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin: 4px 0;
+}
+.loc small {
+  display: block;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin: 14px 0 2px;
+  font-size: 11px;
+}
+.loc header small {
+  color: #7eeed8;
+  margin: 0;
+}
+.loc p {
+  margin: 10px 0;
+  font-size: 14px;
+}
+.loc header p {
+  font-size: 16px;
+  margin: 4px 0;
+}
+.loc section {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(14px, 2vw, 24px);
+  margin: 18px 0;
+  box-shadow: 0 6px 25px #0f274308;
+}
+.loc .fields,
+.loc .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+  gap: 16px;
+  align-items: end;
+  margin: 14px 0;
+}
+.loc .cards {
+  grid-template-columns: repeat(3, 1fr);
+  align-items: stretch;
+}
+.loc .cards section {
+  margin: 0;
+  padding: 16px;
+}
+.loc .bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.loc .cards .bar {
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  padding: 4px 0;
+}
+.loc label {
+  font-size: 13px;
+  font-weight: 550;
+  display: block;
+}
+.loc input,
+.loc select,
+.loc button {
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: var(--ink);
+  background: var(--paper);
+  max-width: 100%;
+  margin: 4px 0;
+}
+.loc input,
+.loc label select,
+.loc .fields select {
+  width: 100%;
+  display: block;
+  height: 44px;
+  font-weight: 600;
+}
+.loc input:invalid,
+.loc [role="alert"] {
+  color: #ce4828;
+  border-color: #ce4828;
+}
+.loc button {
+  cursor: pointer;
+  font-weight: 600;
+  margin-right: 5px;
+}
+.loc button:hover,
+.loc button[aria-pressed="true"] {
+  color: white;
+  background: #06665b;
+}
+.loc details,
+.loc article {
+  border-top: 1px solid var(--line);
+  padding: 11px 0;
+}
+.loc summary,
+.loc a {
+  cursor: pointer;
+  color: #008675;
+  font-weight: 650;
+}
+.loc strong {
+  font-size: 30px;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+.loc .scroll {
+  overflow: auto;
+  max-height: 340px;
+}
+.loc td,
+.loc th {
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  font-size: 13px;
+  background: var(--paper);
+}
+.loc th {
+  position: sticky;
+  top: 0;
+}
+.loc td:first-child {
+  position: sticky;
+  left: 0;
+}
+.dark .loc :is(strong, h2, b, summary, a) {
+  filter: brightness(1.6);
+}
+.loc .recharts-tooltip-wrapper {
+  color: #182c45;
+}
+@media (max-width: 850px) {
+  .loc .cards {
+    grid-template-columns: 1fr;
+  }
+  .loc .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .loc {
+    padding: 86px 12px 30px;
+  }
+  .loc input,
+  .loc select {
+    font-size: 16px;
+    padding: 7px;
+  }
+}

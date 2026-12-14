@@ -1,0 +1,731 @@
+import { useState } from "react";
+import {
+  LineChart,
+  Line,
+  ResponsiveContainer,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+} from "recharts";
+import { TMISelector } from "../components/simulators/TMISelector";
+import { scpiData } from "../data/scpiData";
+import { defaults, finance, names, project, type Inputs } from "./engine";
+import { law } from "./fiscal";
+import "./locatif.css";
+
+type Key = keyof Inputs;
+type Result = ReturnType<typeof project>;
+const fmt = (x: number) => Math.round(x).toLocaleString("fr-FR") + " €";
+const pct = (x: number | null) =>
+  x === null ? "Indéterminé" : x.toFixed(2).replace(".", ",") + " %";
+const colors = ["#2563eb", "#8246cd", "#00856b"];
+const graphs = [
+  "Net",
+  "Patrimoine",
+  "Dette",
+  "Effort",
+  "Fiscalité",
+  "Récupérable",
+] as const;
+const titles = [
+  "Revenus nets annuels",
+  "Patrimoine net de dette",
+  "Capital restant dû",
+  "Effort cumulé",
+  "Fiscalité cumulée hors vente",
+  "Revente nette de dette et d’impôts",
+];
+const catalog = scpiData.map((s) => {
+  const geo = s.repartitionGeo || [];
+  const sum = geo.reduce((a, x) => a + x.value, 0);
+  const reason =
+    s.maximusPublicationStatus === "published_with_reserves"
+      ? "réserves de publication"
+      : s.maximusLifecycleStatus && s.maximusLifecycleStatus !== "normal"
+        ? "situation exceptionnelle"
+        : s.liquidityRegimeChanged ||
+            s.liquidityBasis === "secondary_market_order_book"
+          ? "liquidité à vérifier"
+          : !(
+                s.price > 0 &&
+                Number(s.valeurRetrait) > 0 &&
+                Number.isFinite(s.delaiJouissance) &&
+                Math.abs(sum - 100) <= 1
+              )
+            ? "données incomplètes"
+            : "";
+  return {
+    s,
+    reason,
+    france:
+      (100 *
+        geo
+          .filter((g) => g.name === "France")
+          .reduce((a, x) => a + x.value, 0)) /
+      sum,
+  };
+});
+function download(r: Result, k: number) {
+  const rows = [
+    Object.keys(r.last).join(";"),
+    ...r.rows.map((row) =>
+      Object.values(row)
+        .map((x) => x.toFixed(2).replace(".", ","))
+        .join(";"),
+    ),
+  ];
+  const url = URL.createObjectURL(
+    new Blob(["\uFEFF" + rows.join("\r\n")], {
+      type: "text/csv;charset=utf-8",
+    }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = names[k] + ".csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+export default function Locatif({ onContact }: { onContact: () => void }) {
+  const [p, set] = useState(defaults),
+    [expert, show] = useState(false),
+    [graph, choose] = useState(0);
+  const [ids, pick] = useState<number[]>([]),
+    [weights, weight] = useState<number[]>([]);
+  const [real, toggle] = useState(false);
+  const selected = ids.map((id) => catalog.find((x) => x.s.id === id)!);
+  function select(next: number[]) {
+    pick(next);
+    weight(next.map(() => 100 / next.length));
+  }
+  const change = (key: Key, x: number) => set((old) => ({ ...old, [key]: x }));
+  function field(
+    key: Key,
+    label: string,
+    max = 100000000,
+    min = 0,
+    step = 0.01,
+  ) {
+    return (
+      <label key={key}>
+        {label}
+        <input
+          type="number"
+          min={min}
+          max={max}
+          step={step}
+          value={Number.isFinite(p[key]) ? p[key] : ""}
+          onChange={(e) => change(key, e.target.valueAsNumber)}
+        />
+      </label>
+    );
+  }
+  const percent = (key: Key, label: string, min = 0) =>
+    field(key, label + " (%)", 100, min);
+  function mode(key: Key, label: string, zero: string, one: string) {
+    return (
+      <label>
+        {label}
+        <select value={p[key]} onChange={(e) => change(key, +e.target.value)}>
+          <option value={0}>{zero}</option>
+          <option value={1}>{one}</option>
+        </select>
+      </label>
+    );
+  }
+  const quote = (k: number) => finance(p, k).price;
+  function amount(k: number) {
+    const kind =
+      k === 2 ? "Souscription SCPI" : k ? "Achat meublé" : "Achat nu";
+    return (
+      <label>
+        {kind} hors frais (€)
+        <input
+          type="number"
+          step="any"
+          min={1}
+          value={
+            Number.isFinite(quote(k)) ? Math.round(quote(k) * 100) / 100 : ""
+          }
+          onChange={(e) => {
+            const target = e.target.valueAsNumber;
+            const cost =
+              target * (k === 2 ? 1 : 1 + p.notary / 100) +
+              (k === 2 ? 0 : p.agency + p.works + (k === 1 ? p.furniture : 0)) +
+              finance(p, k).fees;
+            change(
+              p.credit ? "total" : "capital",
+              Math.round(cost * 100) / 100,
+            );
+          }}
+        />
+      </label>
+    );
+  }
+  function monthly(k: number, key: Key) {
+    return (
+      <label>
+        Loyer {k ? "meublé" : "nu"} HC / mois (€)
+        <input
+          type="number"
+          min="0"
+          step="any"
+          value={
+            Number.isFinite(p[key]) && quote(k) > 0
+              ? Number(((quote(k) * p[key]) / 1200).toFixed(2))
+              : ""
+          }
+          onChange={(e) =>
+            change(key, (e.target.valueAsNumber * 1200) / quote(k))
+          }
+        />
+      </label>
+    );
+  }
+  const funds = selected.map(({ s, france }, i) => ({
+    name: s.name,
+    price: s.price,
+    withdraw: s.valeurRetrait!,
+    delay: s.delaiJouissance!,
+    france,
+    weight: weights[i],
+    minimum: s.minInvest,
+  }));
+  const invalid =
+    Object.entries(p).some(
+      ([key, x]) =>
+        !Number.isFinite(x) ||
+        x > 1e8 ||
+        x <
+          ([
+            "growth",
+            "appreciation",
+            "divGrowth",
+            "priceGrowth",
+            "alternative",
+          ].includes(key)
+            ? -50
+            : 0) ||
+        ("bare furnished distribution insurance rate notary vacancy unpaid gli management growth appreciation exit land structure priceGrowth divGrowth spread fee france local residual effective creditShare alternative"
+          .split(" ")
+          .includes(key) &&
+          x > 100) ||
+        ("years term life long short workLife wait".split(" ").includes(key) &&
+          (!Number.isInteger(x) || x > 100 || (key !== "wait" && x < 1))),
+    ) ||
+    p.years < 5 ||
+    p.years > 30 ||
+    p.capital < 1 ||
+    p.term > 40 ||
+    p.wait > 36 ||
+    p.management + p.gli > 100;
+  const results = names.map((_, k) => {
+    try {
+      if (invalid)
+        throw Error("Corrigez les valeurs hors limites ou incomplètes.");
+      if (
+        k === 2 &&
+        real &&
+        (!funds.length || weights.some((x) => !Number.isFinite(x) || x <= 0))
+      )
+        throw Error("Sélectionnez des SCPI et renseignez leurs poids.");
+      return project(p, k, real ? funds : []);
+    } catch (e) {
+      return String((e as Error).message);
+    }
+  });
+  const first = results.find((r): r is Result => typeof r !== "string");
+  const data = first?.rows.map((row, i) =>
+    Object.fromEntries([
+      ["an", row.Année],
+      ...results.map((r, j) => [
+        names[j],
+        typeof r === "string" ? null : r.rows[i][graphs[graph]],
+      ]),
+    ]),
+  );
+  return (
+    <main className="loc">
+      <header>
+        <small>MAXIMUSSCPI　 /　 SIMULATEUR IMMOBILIER</small>
+        <h1>Immobilier locatif ou SCPI : comparez votre rentabilité réelle</h1>
+        <p>
+          Appartement locatif, LMNP ou SCPI : quelle stratégie pourrait être la
+          plus adaptée à vos objectifs ?
+        </p>
+        <p>
+          Comparez vos revenus nets, votre effort d'épargne, votre fiscalité et
+          votre enrichissement à long terme.
+        </p>
+      </header>
+      <section>
+        <div className="bar">
+          <h2>Votre projet</h2>
+          <div>
+            {["Rapide", "Expert"].map((m, i) => (
+              <button
+                key={m}
+                aria-pressed={expert === !!i}
+                onClick={() => show(!!i)}
+              >
+                {m}
+              </button>
+            ))}
+            <button
+              onClick={() => {
+                set(defaults);
+                select([]);
+                toggle(false);
+                choose(0);
+              }}
+            >
+              Réinitialiser
+            </button>
+          </div>
+        </div>
+        <p>
+          Hypothèses modifiables, sans prévision de performance. Les réglages
+          experts restent actifs en mode rapide. Capital et liquidité non
+          garantis.
+        </p>
+        <div className="fields">
+          {field("capital", "Apport disponible (€)", 1e8, 1)}
+          {mode("credit", "Financement", "Comptant", "À crédit")}
+          {!!p.credit && (
+            <>
+              {field("total", "Projet frais inclus (€)")}
+              {percent("rate", "Taux nominal")}
+              {field("term", "Crédit (ans)", 40, 1, 1)}
+            </>
+          )}
+          {field("years", "Horizon (5 à 30 ans)", 30, 5, 1)}
+          <TMISelector value={p.tmi} onChange={(x) => change("tmi", x)} />
+          {percent("bare", "Rendement brut nu")}
+          {percent("furnished", "Rendement brut meublé")}
+          {percent("distribution", "Distribution SCPI projetée")}
+          {mode("equal", "Comparaison", "A · Même apport", "B · Même budget")}
+          {!!p.equal && (
+            <>
+              {field("budget", "Épargne par mois (€)")}
+              {percent("alternative", "Placement net annuel", -50)}
+            </>
+          )}
+        </div>
+        <p>
+          {p.equal
+            ? "B • Les excédents et le budget non consommé sont placés en fin d’année. Le TRI inclut les versements annuels du budget et le placement final."
+            : "A • Les excédents sont encaissés. Les besoins supplémentaires sont financés par votre épargne."}{" "}
+          Même enveloppe globale, dette initiale de {fmt(finance(p, 0).debt)}{" "}
+          par stratégie. Les frais réduisent le montant investi.
+        </p>
+        <div hidden={!expert}>
+          <details>
+            <summary>Acquisition et crédit</summary>
+            <div className="fields">
+              {amount(0)}
+              {amount(1)}
+              {amount(2)}
+              {percent("notary", "Frais de notaire")}
+              {field("agency", "Agence à l’achat (€)")}
+              {field("works", "Travaux initiaux (€)")}
+              {percent("exit", "Frais de revente")}
+              {!!p.credit && (
+                <>
+                  {percent("insurance", "Assurance / an sur capital initial")}
+                  {field("file", "Dossier (€)")}
+                  {field("guarantee", "Garantie non restituée (€)")}
+                </>
+              )}
+            </div>
+            <p>
+              Prix hors frais calculés selon le budget • Nu {fmt(quote(0))} ·
+              Meublé {fmt(quote(1))} · Parts {fmt(quote(2))}. Modifier un prix
+              recalcule le budget commun des trois stratégies, et donc les deux
+              autres prix.
+            </p>
+          </details>
+          <details>
+            <summary>Loyers et dépenses annuelles</summary>
+            <div className="fields">
+              {monthly(0, "bare")}
+              {monthly(1, "furnished")}
+              {percent("vacancy", "Vacance")}
+              {percent("unpaid", "Impayés résiduels après garantie")}
+              {percent("management", "Gestion")}
+              {percent("gli", "Garantie loyers impayés")}
+              {field("pno", "Assurance PNO (€)")}
+              {field("tax", "Taxe foncière nette (€)")}
+              {field("condo", "Copropriété non récupérable (€)")}
+              {field("maintenance", "Entretien déductible (€)")}
+              {field("reserve", "Réserve travaux non dépensée (€)")}
+              {percent("growth", "Hausse annuelle des loyers", -50)}
+              {percent("appreciation", "Variation annuelle du prix", -50)}
+            </div>
+          </details>
+          <details>
+            <summary>Location nue · déficit foncier</summary>
+            <div className="fields">
+              {field("deduct", "Dont travaux déductibles (€)")}
+              {field("energy", "Dont rénovation éligible 2026 (€)")}
+              {field("global", "Revenu global imputable (€)")}
+              {field("otherRent", "Autres loyers pour le seuil (€)")}
+            </div>
+            <p>
+              Seules les dépenses fiscalement admissibles sont à saisir.
+              Majoration sous conditions de travaux, justificatifs et passage de
+              E–G à A–D avant fin 2027.
+            </p>
+          </details>
+          <details>
+            <summary>LMNP · mobilier, charges et amortissement</summary>
+            <div className="fields">
+              {field("furniture", "Mobilier initial (€)")}
+              {field("renew", "Renouvellement (€)")}
+              {field("life", "Cycle mobilier (ans)", 100, 1, 1)}
+              {field("cfe", "CFE à partir de l’an 2 (€)")}
+              {field("accountant", "Comptabilité (€)")}
+              {field("extra", "Autres charges déductibles (€)")}
+              {percent("land", "Terrain exclu")}
+              {percent("structure", "Gros œuvre hors terrain")}
+              {field("long", "Gros œuvre (ans)", 100, 1, 1)}
+              {field("short", "Autres composants (ans)", 100, 1, 1)}
+              {field("workLife", "Travaux immobilisés (ans)", 100, 1, 1)}
+              {field(
+                "otherBic",
+                "Autres recettes meublées et charges refacturées (€)",
+              )}
+              {field("professional", "Revenus du foyer pour le test LMP (€)")}
+              {field("previous", "Recettes meublées N−1 (€)")}
+              {field("prior", "Recettes meublées N−2 (€)")}
+            </div>
+          </details>
+          <details open={real}>
+            <summary>SCPI · portefeuille et fiscalité internationale</summary>
+            <button aria-pressed={!real} onClick={() => toggle(false)}>
+              Agrégé
+            </button>
+            <button aria-pressed={real} onClick={() => toggle(true)}>
+              Catalogue ({catalog.length})
+            </button>
+            {real && (
+              <>
+                <p>
+                  {catalog.filter((x) => !x.reason).length} lignes utilisables.
+                  Les lignes grisées restent hors projection. Les taux
+                  historiques ne remplacent jamais le taux projeté commun. Toute
+                  nouvelle sélection rééquilibre les poids.
+                </p>
+                <select
+                  aria-label="Ajouter une SCPI"
+                  value=""
+                  onChange={(e) => select([...ids, +e.target.value])}
+                >
+                  <option value="">Ajouter une SCPI…</option>
+                  {catalog.map(({ s, reason }) => (
+                    <option
+                      key={s.id}
+                      disabled={!!reason || ids.includes(s.id)}
+                      value={s.id}
+                    >
+                      {s.name} {reason && " · " + reason}
+                    </option>
+                  ))}
+                </select>
+                {selected.map(({ s, france }, i) => (
+                  <article key={s.id}>
+                    <b>{s.name}</b> • {s.price} € / retrait {s.valeurRetrait} €
+                    · {s.delaiJouissance} mois · France {pct(france)}
+                    <p>
+                      Historique • TD{" "}
+                      {s.distributionReferencePeriod && s.yield > 0
+                        ? s.distributionReferencePeriod + " " + pct(s.yield)
+                        : "indisponible"}{" "}
+                      · PGA{" "}
+                      {s.pgaYear && s.pga != null
+                        ? s.pgaYear + " " + pct(s.pga)
+                        : "indisponible"}{" "}
+                      · Souscription{" "}
+                      {["value", "zero"].includes(s.feesState || "")
+                        ? pct(s.fees)
+                        : "non renseignée"}{" "}
+                      · Risque{" "}
+                      {s.profilRisque ? s.profilRisque + "/7" : "indisponible"}{" "}
+                      · {s.liquidite || "Liquidité à vérifier"}
+                    </p>
+                    <p>
+                      {s.repartitionGeo
+                        ?.map((g) => g.name + " " + g.value + " %")
+                        .join(" · ")}
+                    </p>
+                    <label>
+                      Poids (%)
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="any"
+                        value={Number(weights[i].toFixed(6))}
+                        onChange={(e) =>
+                          weight(
+                            weights.map((x, j) =>
+                              j === i ? +e.target.value : x,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                    <button
+                      onClick={() => select(ids.filter((id) => id !== s.id))}
+                    >
+                      Retirer
+                    </button>
+                  </article>
+                ))}
+              </>
+            )}
+            <div className="fields">
+              {!real && (
+                <>
+                  {percent("france", "France (solde Europe)")}
+                  {percent("spread", "Écart souscription / retrait")}
+                  {field("wait", "Jouissance différée (mois)", 36, 0, 1)}
+                </>
+              )}
+              {percent("priceGrowth", "Variation du prix / an", -50)}
+              {percent("divGrowth", "Variation des distributions / an", -50)}
+              {percent("fee", "Frais de sortie additionnels")}
+              {percent("local", "Impôt étranger sur brut")}
+              {percent("creditShare", "Part étrangère avec crédit d’impôt")}
+              {percent("residual", "Surcoût français après crédit")}
+              {percent(
+                "effective",
+                "Surcoût français du solde au taux effectif",
+              )}
+            </div>
+            <p>
+              Approximation à ajuster aux conventions et à l’IFU de chaque
+              fonds. La répartition des actifs sert à estimer celle des revenus.
+              Les deux surcoûts français représentent des taux marginaux
+              résiduels à estimer, après mécanisme conventionnel.
+            </p>
+          </details>
+        </div>
+      </section>
+      <div className="bar">
+        <h2>Vos trois scénarios</h2>
+        <span>Mensuel moyen de l’an 1 · Sortie à {p.years} ans</span>
+      </div>
+      <div className="cards">
+        {results.map((r, k) => (
+          <section key={k} style={{ borderTop: "4px solid " + colors[k] }}>
+            <h2 style={{ color: colors[k] }}>{names[k]}</h2>
+            {k === 2 ? (
+              <p>
+                Détention directe ·{" "}
+                {real ? "Catalogue" : "Agrégé · " + p.france + " % France"}
+              </p>
+            ) : (
+              mode(
+                k ? "bicMicro" : "bareMicro",
+                "Régime",
+                "Réel",
+                k ? "Micro-BIC" : "Micro-foncier",
+              )
+            )}
+            {typeof r === "string" ? (
+              <p role="alert">{r}</p>
+            ) : (
+              <>
+                <small>FLUX APRÈS CRÉDIT / MOIS</small>
+                <strong style={{ color: colors[k] }}>
+                  {fmt(r.rows[0].Mensuel)}
+                </strong>
+                {Object.entries({
+                  Apport: fmt(p.capital),
+                  "Prix investi": fmt(r.invested),
+                  "Revenu net / mois": fmt(r.rows[0].Net / 12),
+                  "Effort / mois": fmt(Math.max(0, -r.rows[0].Mensuel)),
+                  "Effort cumulé": fmt(r.last.Effort),
+                  "Revente nette¹": fmt(r.last.Récupérable),
+                  ...(p.equal ? { Placement: fmt(r.last.Placement) } : {}),
+                  "Capital à terme": fmt(r.last.Total),
+                  Enrichissement: fmt(r.last.Gain),
+                  "TRI net annuel": pct(r.tri),
+                  "Gain / apports": pct(r.roi),
+                }).map(([a, b]) => (
+                  <div className="bar" key={a}>
+                    <span>{a}</span>
+                    <b>{b}</b>
+                  </div>
+                ))}
+                {r.lots.map((f) => (
+                  <p key={f.name}>
+                    {f.units} parts · {f.name}
+                  </p>
+                ))}
+                {r.unused > 0 && <p>Solde conservé {fmt(r.unused)}</p>}
+                <details>
+                  <summary>Tableau annuel</summary>
+                  <div className="scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          {Object.keys(r.last).map((x) => (
+                            <th key={x}>{x}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {r.rows.map((row) => (
+                          <tr key={row.Année}>
+                            {Object.values(row).map((x, i) => (
+                              <td key={i}>{x.toFixed(i ? 2 : 0)}</td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+                <button onClick={() => download(r, k)}>Exporter en CSV</button>
+              </>
+            )}
+          </section>
+        ))}
+      </div>
+      <p>
+        ¹ Réserves non dépensées et solde inclus. Le revenu net précède le
+        financement. Le flux déduit aussi le crédit, le renouvellement et la
+        réserve. Le gain tient compte de tous les flux. Un capital récupérable
+        négatif indique un solde à financer.
+      </p>
+      {data && (
+        <section>
+          <div className="bar">
+            <h2>Évolution sur {p.years} ans</h2>
+            <select
+              aria-label="Indicateur"
+              value={graph}
+              onChange={(e) => choose(+e.target.value)}
+            >
+              {titles.map((t, i) => (
+                <option value={i} key={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="bar">
+            {names.map(
+              (n, i) =>
+                typeof results[i] !== "string" && (
+                  <b key={n} style={{ color: colors[i] }}>
+                    {n}
+                  </b>
+                ),
+            )}
+          </div>
+          <ResponsiveContainer width="100%" height={280}>
+            <LineChart data={data} margin={{ right: 20, top: 15 }}>
+              <CartesianGrid vertical={false} strokeDasharray="4 4" />
+              <XAxis dataKey="an" />
+              <YAxis
+                width={72}
+                tickFormatter={(x) =>
+                  Intl.NumberFormat("fr", { notation: "compact" }).format(x)
+                }
+              />
+              <Tooltip
+                formatter={(v) => fmt(Number(v))}
+                labelFormatter={(x) => "Année " + x}
+              />
+              {names.map((name, i) => (
+                <Line
+                  key={name}
+                  dataKey={name}
+                  stroke={colors[i]}
+                  strokeWidth={3}
+                  strokeDasharray={i === 1 ? "6 3" : undefined}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
+          <p>
+            Pour un revenu immédiat, comparez les flux après crédit. Pour
+            préserver votre budget, examinez l’effort cumulé et les années de
+            renouvellement. Pour préparer une sortie, vérifiez le capital
+            récupérable et les délais de vente.
+          </p>
+        </section>
+      )}
+      <section>
+        <h2>À vérifier avant d’investir</h2>
+        <p>
+          Hypothèses pédagogiques. Capital, revenus et liquidité non garantis.
+          La vente des parts peut être retardée, voire impossible. Le crédit
+          reste dû. Les performances passées ne préjugent pas des performances
+          futures.
+        </p>
+        <details>
+          <summary>Méthode et limites fiscales · {law.version}</summary>
+          <p>
+            Résident français affilié en France, année entière, fiscalité
+            constante et TMI fixe. Pas de calcul du barème complet, de CSG
+            déductible ni d’IFI. Hors location saisonnière, LMP, sociétés,
+            démembrement et dispositifs spéciaux.
+          </p>
+          <p>
+            Foncier français au réel ou micro sous 15 000 € inclus (30 %). PS
+            17,2 %. Déficit hors intérêts imputé dans la limite de 10 700 €,
+            majoration énergétique éventuelle à 21 400 €. Reprise simplifiée des
+            trois dernières économies en cas de vente anticipée.
+          </p>
+          <p>
+            LMNP longue durée • micro-BIC à 50 % si N−1 ou N−2 ne dépasse pas 83
+            600 €. PS 18,6 %. Test LMP au-delà de 23 000 € et des revenus
+            comparables du foyer. Autres recettes utilisées uniquement pour les
+            seuils. Déficits reportés dix ans. Au réel, amortissements linéaires
+            plafonnés au résultat, immobilier avant mobilier, reliquat reporté.
+          </p>
+          <p>
+            Cession estimée pour un propriétaire, 19 % et 17,2 % avant
+            abattements, surtaxe éventuelle. Frais d’achat au plus élevé entre
+            réel et 7,5 % et forfait travaux de 15 % après cinq ans pour le
+            logement. Amortissements immobiliers déduits en LMNP réintégrés hors
+            exceptions. Taux sur cession de parts à confirmer avant décision.
+          </p>
+          <p>
+            SCPI • distributions supposées nettes de gestion et brutes de
+            fiscalité. Écart de retrait appliqué une fois. Le résultat fiscal
+            réel peut différer des distributions. Fiscalité étrangère
+            indicative, sans calcul automatique par pays. Pas de délai de
+            revente simulé.
+          </p>
+          <p>
+            Les frais de prêt sont supposés déductibles en totalité au réel, à
+            vérifier sur justificatifs. Les mensualités sont lissées sur
+            l’année. Le TRI actualise les flux annuels, sortie comprise. Une
+            réserve non consommée est restituée à la sortie. Les charges fixes
+            ne sont pas indexées.
+          </p>
+          <a href="https://www.impots.gouv.fr/particulier/questions/je-donne-un-bien-en-location-dois-je-payer-des-prelevements-sociaux">
+            DGFiP · prélèvements sociaux
+          </a>{" "}
+          ·{" "}
+          <a href="https://www.impots.gouv.fr/particulier/les-regimes-dimposition">
+            Régimes fiscaux
+          </a>{" "}
+          ·{" "}
+          <a href="https://www.legifrance.gouv.fr/jorf/article_jo/JORFARTI000051168884">
+            Réforme LMNP
+          </a>
+        </details>
+        <button aria-pressed="true" onClick={onContact}>
+          Faire vérifier mes hypothèses avec un conseiller
+        </button>
+      </section>
+    </main>
+  );
+}
