@@ -1013,14 +1013,18 @@ const generateLLMsTxt = (articles) => {
   // Grouper par catégorie
   const byCategory = {};
   articles.forEach(a => {
-    const cat = a.category || 'guides';
+    // Une édition approuvée peut porter un libellé français au lieu du slug de catégorie.
+    const approvedGuide = approvedEditorial.articles?.some(item => item.slug === a.slug);
+    const cat = approvedGuide && !categoryOrder.includes(a.category) ? 'guides' : (a.category || 'guides');
     if (!byCategory[cat]) byCategory[cat] = [];
     byCategory[cat].push(a);
   });
 
-  let txt = '# MaximusSCPI — Index des articles éditoriaux\n';
-  txt += '# CGP-CIF : Eric Bellaiche, immatriculé à l’ORIAS n°13001580\n';
-  txt += '# Source : https://maximusscpi.com/articles/\n\n';
+  // Conserver les outils et les ressources du site avant l’index dynamique.
+  let txt = fs.readFileSync(path.join(__dirname, '..', 'public', 'llms.txt'), 'utf8').trimEnd();
+  txt += '\n\n## Index des articles éditoriaux\n';
+  txt += 'CGP-CIF : Eric Bellaiche, immatriculé à l’ORIAS n°13001580\n';
+  txt += 'Source : https://maximusscpi.com/articles/\n\n';
 
   categoryOrder.forEach(cat => {
     const arts = byCategory[cat];
