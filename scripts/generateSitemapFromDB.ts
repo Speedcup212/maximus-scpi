@@ -233,6 +233,7 @@ async function generateSitemap() {
   // ── Priority 0.8: Simulators ──
   const simulators = [
     'simulateurs',
+    'simulateur-immobilier-locatif-vs-scpi',
     'simulateur-revenus-nets-scpi',
     'simulateur-marche-secondaire-scpi',
     'simulateur-credit-scpi',

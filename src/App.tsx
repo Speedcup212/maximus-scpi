@@ -9,6 +9,7 @@ import {
 
 // Core components loaded immediately for faster initial render
 import Header from './components/Header';
+import * as locatifSeo from './locatif/seo.mjs';
 import SEOHead from './components/SEOHead';
 import Footer from './components/Footer';
 import LoadingSpinner from './components/LoadingSpinner';
@@ -2498,7 +2499,7 @@ const App: React.FC = () => {
   if (currentView === 'simulateur-immobilier-locatif-vs-scpi') {
     return (
       <div className={`min-h-screen bg-slate-50 dark:bg-gray-900 transition-colors duration-300 ${isDarkMode ? 'dark' : ''}`}>
-        <SEOHead title="Immobilier locatif ou SCPI : comparez votre rentabilité réelle" description="Simulez les revenus, la fiscalité et le capital à la revente en location nue, en LMNP longue durée et en SCPI, à crédit ou au comptant." canonical="https://maximusscpi.com/simulateur-immobilier-locatif-vs-scpi/" />
+        <SEOHead title={locatifSeo.title} description={locatifSeo.description} canonical={locatifSeo.url} schemaData={locatifSeo.schema} keywords={['immobilier locatif ou SCPI', 'gestion déléguée', 'location nue', 'LMNP']} />
         <Header
           isDarkMode={isDarkMode}
           toggleTheme={toggleTheme}

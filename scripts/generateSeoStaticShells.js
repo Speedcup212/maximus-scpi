@@ -1,3 +1,4 @@
+import * as locatif from '../src/locatif/seo.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -15,7 +16,7 @@ if (!fs.existsSync(sourcePath)) {
 
 const SIMS = [
   ['simulateur-scpi','Simulateur SCPI 2026 : revenus & fiscalité | MaximusSCPI','Simulez un investissement SCPI : revenus, fiscalité, délai de jouissance et projection avec un traitement international explicite.','Simulateur SCPI 2026','Estimez les revenus potentiels d’un investissement SCPI. La fiscalité française est modélisée de façon pédagogique ; pour l’international, aucun taux standard n’est inventé.','Simulateur SCPI MaximusSCPI'],
-  ['simulateurs','Simulateurs SCPI 2026 : Revenus, Crédit, Démembrement | MaximusSCPI','Outils SCPI gratuits : revenus nets, crédit, démembrement, enveloppes, impact fiscal, profil investisseur.','Simulateurs SCPI','Testez plusieurs scénarios avant d’investir : revenus nets, crédit, démembrement, fiscalité, enveloppes et liquidité.',null],
+  ['simulateurs','Simulateurs SCPI 2026 : Revenus, Crédit, Démembrement | MaximusSCPI','Comparez immobilier locatif et SCPI, simulez vos revenus nets et testez le crédit, le démembrement et les modes de détention avec les outils MaximusSCPI.','Simulateurs SCPI','Comparez immobilier locatif et SCPI, simulez vos revenus nets et testez le crédit, le démembrement et les modes de détention avec les outils MaximusSCPI.',null],
   ['simulateur-marche-secondaire-scpi','Diagnostic revente SCPI 2026 | Liquidité, prix & sources | MaximusSCPI','Sélectionnez votre SCPI : Maximus analyse son mode de sortie, sa liquidité, ses valeurs patrimoniales et la fraîcheur des sources.','Diagnostic revente SCPI','Analysez le mécanisme de sortie, la liquidité, les prix réellement applicables et la fraîcheur des sources avant de vendre ou d’attendre.','Diagnostic de revente SCPI'],
   ['simulateur-credit-scpi','Simulateur Crédit SCPI 2026 | Effet de Levier | MaximusSCPI','Simulez votre investissement SCPI à crédit : mensualité, cash-flow et effet de levier.','Simulateur crédit SCPI','Projetez mensualité, effort d’épargne, revenus et coût du financement pour tester un investissement en SCPI à crédit.','Simulateur Crédit SCPI'],
   ['simulateur-demembrement-scpi','Simulateur Démembrement SCPI 2026 | Nue Propriété | MaximusSCPI','Calculez le rendement indicatif d’une SCPI en démembrement temporaire.','Simulateur démembrement SCPI','Testez une acquisition en nue-propriété ou en usufruit selon la durée et la clé de démembrement.','Simulateur Démembrement SCPI'],
@@ -36,6 +37,7 @@ const SECTORS = [
 ];
 
 const PAGES = [
+  locatif,
   {
     slug:'analyses',
     title:'Analyse SCPI 360° : Radar et Trajectoire | MaximusSCPI',
@@ -61,7 +63,7 @@ const PAGES = [
       ['Lire le résultat net','Frais, fiscalité, horizon et liquidité peuvent modifier sensiblement le résultat économique.'],
       ['Garder les risques visibles','Une simulation ne garantit ni le rendement, ni la valeur des parts, ni le délai de revente.']
     ],
-    links: [['/comparateur-scpi/','Comparer les SCPI'],['/avertissements-risques-scpi/','Risques des SCPI']]
+    links: [...(slug === "simulateurs" ? [[`/${locatif.slug}/`, "Immobilier locatif ou SCPI ? Comparer les trois solutions"]] : []), ["/comparateur-scpi/","Comparer les SCPI"],["/avertissements-risques-scpi/","Risques des SCPI"]]
   })),
   ...SECTORS.map(([slug,label,criteria]) => ({
     slug,
@@ -178,6 +180,7 @@ function replaceRoot(html, root) {
 }
 
 function schema(page) {
+  if (page === locatif) return locatif.schema;
   const url = canonical(page.slug);
   const crumbs = [{name:'Accueil',url:`${SITE}/`}];
   if (page.slug.startsWith('articles/')) crumbs.push({name:'Articles',url:`${SITE}/articles/`});

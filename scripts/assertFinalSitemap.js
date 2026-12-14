@@ -13,6 +13,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const sitemapPath = join(__dirname, '..', 'dist', 'sitemap.xml');
 
 const REQUIRED_URLS = [
+  'https://maximusscpi.com/simulateur-immobilier-locatif-vs-scpi/',
   'https://maximusscpi.com/articles/construire-portefeuille-scpi/',
   'https://maximusscpi.com/scpi-expatrie-fiscalite/',
   'https://maximusscpi.com/articles/declaration-revenus-scpi-erreurs/',
@@ -60,3 +61,12 @@ for (const url of FORBIDDEN_ALIAS_URLS) {
 }
 
 console.log(`✅ DIST SITEMAP FINAL OK : ${urls.length} URLs uniques et politique canonique respectée.`);
+
+const locatifSlug = 'simulateur-immobilier-locatif-vs-scpi';
+const readPage = slug => readFileSync(join(__dirname,'..','dist',slug,'index.html'),'utf8');
+if (!readPage('simulateurs').includes('href="/' + locatifSlug + '/"')) throw new Error('Lien locatif absent du hub statique');
+const page = readPage(locatifSlug);
+const canonical = 'https://maximusscpi.com/' + locatifSlug + '/';
+if (!page.includes('rel="canonical" href="' + canonical + '"') || /<meta[^>]+name="robots"[^>]+noindex/i.test(page) || (page.match(/<h1\b/gi)||[]).length !== 1) throw new Error('Indexabilité locatif');
+const graph = [...page.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)].flatMap(m => { const data=JSON.parse(m[1]); return data['@graph'] || [data]; });
+for (const type of ['WebApplication','FAQPage','BreadcrumbList']) if (!graph.some(n=>n['@type']===type)) throw new Error('Schéma locatif manquant '+type);

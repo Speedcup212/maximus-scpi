@@ -1,5 +1,5 @@
 import React from 'react';
-import { UserCheck, Sparkles, Calculator, Scale, BarChart3, ArrowRight, Info, Landmark, Wallet, Layers, RefreshCw, Coins } from 'lucide-react';
+import { Home, UserCheck, Sparkles, Calculator, Scale, BarChart3, ArrowRight, Info, Landmark, Wallet, Layers, RefreshCw, Coins } from 'lucide-react';
 
 interface ToolCard {
   title: string;
@@ -48,6 +48,14 @@ const SIMULATEURS: ToolCard[] = [
     cta: 'Lancer le simulateur',
     badge: 'Nouveau',
     Icon: Calculator,
+  },
+  {
+    title: 'Immobilier locatif ou SCPI ?',
+    description: 'Comparez les revenus nets, le temps de gestion et la revente en gestion directe, en agence ou conciergerie longue durée et en SCPI.',
+    path: '/simulateur-immobilier-locatif-vs-scpi/',
+    cta: 'Comparer les trois solutions',
+    badge: 'Nouveau',
+    Icon: Home,
   },
   {
     title: 'Diagnostic revente SCPI',
@@ -127,12 +135,6 @@ const COMPARATEURS: ToolCard[] = [
 ];
 
 const SimulateursHub: React.FC = () => {
-  const navigateTo = (path: string) => {
-    // Navigation complète : garantit que App.tsx résout la bonne vue au chargement.
-    // Le pushState seul modifiait l'URL sans changer currentView depuis le hub.
-    window.location.assign(path);
-  };
-
   const renderCard = (tool: ToolCard) => (
     <div
       key={tool.path + tool.title}
@@ -150,14 +152,13 @@ const SimulateursHub: React.FC = () => {
       </div>
       <h3 className="mt-4 text-lg font-semibold">{tool.title}</h3>
       <p className="mt-2 text-sm text-gray-600 dark:text-gray-300 flex-1">{tool.description}</p>
-      <button
-        type="button"
-        onClick={() => navigateTo(tool.path)}
+      <a
+        href={tool.path}
         className="mt-5 inline-flex items-center gap-2 self-start rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-400"
       >
         {tool.cta}
         <ArrowRight className="w-4 h-4" />
-      </button>
+      </a>
     </div>
   );
 
