@@ -609,7 +609,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
   }, [!!first]);
   return (
     <main className="loc" onChangeCapture={begin}>
-      <header>
+      <div className="loc-intro">
         <small><a href="/">MaximusSCPI</a> / <a href="/simulateurs/">Simulateurs</a> / Immobilier locatif</small>
         <h1>{seo.h1}</h1>
         <p>
@@ -617,7 +617,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
           en SCPI ?
         </p>
         <p>{seo.intro}</p>
-      </header>
+      </div>
       <section className="project">
         {issue && <p role="alert">{issue}</p>}
         <div className="bar">
