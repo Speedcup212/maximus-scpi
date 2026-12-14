@@ -177,3 +177,61 @@ test("Taxe récurrente en micro et réel, avec et sans placement", () => {
         assert.ok(r.tri < ref.tri);
       }
 });
+import { indicator, median, preset } from "./scenarios.ts";
+test("Médiane paire, impaire ou absente", () => {
+  assert.equal(median([3, 5, 4, 8]), 4.5);
+  assert.equal(median([8, 2, 4]), 4);
+  assert.equal(median([]), null);
+});
+test("Scénarios réversibles et sens du risque", () => {
+  const custom = { ...defaults, bare: 4.7, housingBare: 400 };
+  assert.equal(preset(custom, 3).bare, 4.7);
+  for (let i = 0; i < 3; i++) {
+    const p = preset(custom, i);
+    assert.equal(p.housingBare, 400);
+    assert.equal(indicator("vacancy", p.vacancy).level, i);
+    assert.equal(indicator("bare", p.bare).level, i);
+  }
+  assert.equal(indicator("bare", 12).level, 3);
+});
+test("Stress persistant sans composition, frais et dette", () => {
+  const p = {
+    ...defaults,
+    management: 0,
+    gli: 0,
+    housingBare: 300,
+    housingFurnished: 300,
+  };
+  for (let k = 0; k < 3; k++) {
+    const ref = project(p, k),
+      r = project(p, k, [], true);
+    for (const i of [0, 14]) {
+      const a = ref.rows[i],
+        b = r.rows[i];
+      close(b.Valeur, 0.85 * a.Valeur);
+      close(a.Dette, b.Dette);
+      close(b.Brut, a.Brut * (k === 2 ? 0.8 : (0.9 * 0.92) / 0.96));
+      if (k === 2) close(b.Sortie, a.Sortie * 0.85);
+      else close(b.Charges, (a.Charges - (i ? 0 : 300)) * 1.2 + (i ? 0 : 300));
+    }
+    assert.ok(r.last.Gain < ref.last.Gain);
+  }
+});
+test("Stress sur portefeuille réel et vacance plafonnée", () => {
+  const funds = [
+    {
+      price: 300,
+      withdraw: 270,
+      minimum: 600,
+      weight: 100,
+      france: 50,
+      delay: 4,
+      name: "Test",
+    },
+  ];
+  const r = project(defaults, 2, funds, true),
+    ref = project(defaults, 2, funds);
+  close(r.last.Sortie, ref.last.Sortie * 0.85);
+  close(r.last.Brut, ref.last.Brut * 0.8);
+  close(project({ ...defaults, vacancy: 70 }, 0, [], true).last.Brut, 0);
+});

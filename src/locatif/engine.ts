@@ -106,7 +106,15 @@ export function finance(p: Inputs, k: number) {
         (1 + p.notary / 100);
   return { price, debt, fees };
 }
-export function project(p: Inputs, k: number, funds: Fund[] = []) {
+export function project(
+  p: Inputs,
+  k: number,
+  funds: Fund[] = [],
+  stress = false,
+) {
+  // Chocs de niveau uniques maintenus sur tout l’horizon, sans cumul annuel.
+  const marketFactor = stress ? 0.85 : 1;
+  const vacancy = stress ? Math.min(100, p.vacancy * 2) : p.vacancy;
   const lm = k === 1,
     sc = k === 2,
     micro = lm ? p.bicMicro : !sc && p.bareMicro;
@@ -179,8 +187,12 @@ export function project(p: Inputs, k: number, funds: Fund[] = []) {
     const rent =
       ((price * (lm ? p.furnished : p.bare)) / 100) *
       (1 + p.growth / 100) ** (y - 1);
-    const collected = rent * (1 - p.vacancy / 100) * (1 - p.unpaid / 100);
-    const dist = (p.distribution / 100) * (1 + p.divGrowth / 100) ** (y - 1);
+    const collected =
+      rent * (stress ? 0.9 : 1) * (1 - vacancy / 100) * (1 - p.unpaid / 100);
+    const dist =
+      (stress ? 0.8 : 1) *
+      (p.distribution / 100) *
+      (1 + p.divGrowth / 100) ** (y - 1);
     const active = (delay: number) => Math.max(0, Math.min(1, y - delay / 12));
     const payout = lots.length
       ? lots.reduce((a, f) => a + f.amount * active(f.delay) * dist, 0)
@@ -197,12 +209,13 @@ export function project(p: Inputs, k: number, funds: Fund[] = []) {
       : 0;
     const expenses = sc
       ? 0
-      : p.pno +
-        p.tax +
-        p.condo +
-        p.maintenance +
-        (gross * (p.management + p.gli)) / 100 +
-        (lm ? (y > 1 ? p.cfe : 0) + p.accountant + p.extra : 0);
+      : (stress ? 1.2 : 1) *
+        (p.pno +
+          p.tax +
+          p.condo +
+          p.maintenance +
+          (gross * (p.management + p.gli)) / 100 +
+          (lm ? (y > 1 ? p.cfe : 0) + p.accountant + p.extra : 0));
     const provision = sc ? 0 : p.reserve;
     held += provision;
     const replacement = lm && y % p.life === 0 && y < p.years ? p.renew : 0;
@@ -308,8 +321,12 @@ export function project(p: Inputs, k: number, funds: Fund[] = []) {
     if (p.equal) side = side * (1 + p.alternative / 100) + cash + budget;
     flows.push(p.equal ? -budget : cash);
     const value =
-      invested * (1 + (sc ? p.priceGrowth : p.appreciation) / 100) ** y;
-    const selling = sc ? withdrawal * (1 + p.priceGrowth / 100) ** y : value;
+      invested *
+      marketFactor *
+      (1 + (sc ? p.priceGrowth : p.appreciation) / 100) ** y;
+    const selling = sc
+      ? withdrawal * marketFactor * (1 + p.priceGrowth / 100) ** y
+      : value;
     const exitCost = value - selling + (selling * (sc ? p.fee : p.exit)) / 100;
     const basis = sc
       ? invested

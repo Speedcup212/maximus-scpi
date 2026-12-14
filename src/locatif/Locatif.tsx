@@ -11,6 +11,7 @@ import {
 import { TMISelector } from "../components/simulators/TMISelector";
 import { scpiData } from "../data/scpiData";
 import { defaults, finance, names, project, type Inputs } from "./engine";
+import { profiles, preset, indicator, median, ranges } from "./scenarios";
 import { law } from "./fiscal";
 import "./locatif.css";
 
@@ -66,7 +67,17 @@ const catalog = scpiData.map((s) => {
       sum,
   };
 });
-function download(r: Result, k: number) {
+const sample = scpiData
+  .filter(
+    (s) =>
+      s.maximusPublicationStatus !== "published_with_reserves" &&
+      /^2025(-RA)?$/.test(s.distributionReferencePeriod || "") &&
+      s.distributionReferenceUrl?.startsWith("https://") &&
+      Number.isFinite(s.yield),
+  )
+  .map((s) => s.yield);
+const historical = median(sample);
+function download(r: Result, k: number, tag: string) {
   const rows = [
     Object.keys(r.last).join(";"),
     ...r.rows.map((row) =>
@@ -82,13 +93,16 @@ function download(r: Result, k: number) {
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = names[k] + ".csv";
+  a.download = names[k] + "-" + tag + ".csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 export default function Locatif({ onContact }: { onContact: () => void }) {
-  const [p, set] = useState(defaults),
-    [expert, show] = useState(false),
+  const [personal, set] = useState(defaults);
+  const [profile, switchTo] = useState(1);
+  const [stress, shock] = useState(false);
+  const p = preset(personal, profile);
+  const [expert, show] = useState(false),
     [graph, choose] = useState(0);
   const [ids, pick] = useState<number[]>([]),
     [weights, weight] = useState<number[]>([]);
@@ -98,7 +112,12 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
     pick(next);
     weight(next.map(() => 100 / next.length));
   }
-  const change = (key: Key, x: number) => set((old) => ({ ...old, [key]: x }));
+  const change = (key: Key, x: number) => {
+    if (key in ranges) {
+      set({ ...p, [key]: x });
+      switchTo(3);
+    } else set((old) => ({ ...old, [key]: x }));
+  };
   function field(
     key: Key,
     label: string,
@@ -106,18 +125,53 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
     min = 0,
     step = 0.01,
   ) {
+    const signal = indicator(key, p[key]);
+    const guide =
+      key === "distribution" && historical !== null
+        ? "Médiane TD 2025 · " +
+          pct(historical) +
+          " (" +
+          sample.length +
+          " SCPI)"
+        : key === "rate"
+          ? "Moyenne habitat · 3,37 % · oct. 2026"
+          : key === "notary"
+            ? "Ancien · environ 7 à 8 %"
+            : key === "management" || key === "gli"
+              ? "Selon votre contrat"
+              : key === "tax" || key === "cfe"
+                ? "Selon votre avis d’imposition"
+                : key === "condo"
+                  ? "Selon le décompte du syndic"
+                  : null;
     return (
-      <label key={key}>
-        {label}
-        <input
-          type="number"
-          min={min}
-          max={max}
-          step={step}
-          value={Number.isFinite(p[key]) ? p[key] : ""}
-          onChange={(e) => change(key, e.target.valueAsNumber)}
-        />
-      </label>
+      <div key={key}>
+        <label>
+          {label}
+          <input
+            type="number"
+            min={min}
+            max={max}
+            step={step}
+            value={Number.isFinite(p[key]) ? p[key] : ""}
+            onChange={(e) => change(key, e.target.valueAsNumber)}
+          />
+        </label>
+        {expert && guide && <div className="guide">{guide}</div>}
+        {expert && signal && (
+          <details className="signal" data-level={signal.level}>
+            <summary title="Afficher les seuils du modèle">
+              {signal.label} · modèle ⓘ
+            </summary>
+            <p>
+              Prudent / central / optimiste ·{" "}
+              {signal.range.map((x) => x + " %").join(" / ")}. Hypothèses
+              fictives MaximusSCPI du 14/12/2026. Hors de cet intervalle,
+              vérifiez la saisie.
+            </p>
+          </details>
+        )}
+      </div>
     );
   }
   const percent = (key: Key, label: string, min = 0) =>
@@ -219,21 +273,25 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
     p.term > 40 ||
     p.wait > 36 ||
     p.management + p.gli > 100;
-  const results = names.map((_, k) => {
-    try {
-      if (invalid)
-        throw Error("Corrigez les valeurs hors limites ou incomplètes.");
-      if (
-        k === 2 &&
-        real &&
-        (!funds.length || weights.some((x) => !Number.isFinite(x) || x <= 0))
-      )
-        throw Error("Sélectionnez des SCPI et renseignez leurs poids.");
-      return project(p, k, real ? funds : []);
-    } catch (e) {
-      return String((e as Error).message);
-    }
-  });
+  const simulate = (shocked: boolean) =>
+    names.map((_, k) => {
+      try {
+        if (invalid)
+          throw Error("Corrigez les valeurs hors limites ou incomplètes.");
+        if (
+          k === 2 &&
+          real &&
+          (!funds.length || weights.some((x) => !Number.isFinite(x) || x <= 0))
+        )
+          throw Error("Sélectionnez des SCPI et renseignez leurs poids.");
+        return project(p, k, real ? funds : [], shocked);
+      } catch (e) {
+        return String((e as Error).message);
+      }
+    });
+  const results = simulate(stress);
+  const baseline = stress ? simulate(false) : results;
+  const tag = profiles[profile] + (stress ? "-stress" : "");
   const first = results.find((r): r is Result => typeof r !== "string");
   const data = first?.rows.map((row, i) =>
     Object.fromEntries([
@@ -274,6 +332,8 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
             <button
               onClick={() => {
                 set(defaults);
+                switchTo(1);
+                shock(false);
                 select([]);
                 toggle(false);
                 choose(0);
@@ -282,6 +342,79 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
               Réinitialiser
             </button>
           </div>
+        </div>
+        <div className="presets">
+          <div className="bar">
+            <div>
+              {profiles.map((name, i) => (
+                <button
+                  key={name}
+                  aria-pressed={i === profile}
+                  onClick={() => switchTo(i)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <button
+              className="stress"
+              aria-pressed={stress}
+              onClick={() => shock(!stress)}
+            >
+              {stress ? "Désactiver le stress test" : "Stress test"}
+            </button>
+          </div>
+          <p>
+            Les scénarios fictifs modifient les rendements, la vacance, les
+            impayés et les évolutions annuelles. Personnalisé restaure vos
+            hypothèses. Le financement et les dépenses saisis restent communs.
+          </p>
+          {stress && (
+            <div role="status" className="warning">
+              <b>Stress test actif · scénario fictif</b>
+              <p>
+                Les champs indiquent les valeurs avant choc. Dès l’an 1, loyers
+                −10 %, vacance doublée (maximum 100 %), charges d’exploitation
+                +20 % sur les recettes ajustées, distributions −20 %. Valeur des
+                logements et des parts −15 % une seule fois. Les chocs
+                persistent sans se cumuler. Crédit, réserve, taxe d’habitation
+                et mobilier inchangés.
+              </p>
+            </div>
+          )}
+          {expert && (
+            <details>
+              <summary>Repères, sources et méthode</summary>
+              <p>
+                Les couleurs comparent la saisie aux hypothèses du modèle.
+                Cliquez sur un indicateur pour voir les seuils. Plus de vacance
+                ou d’impayés rend le scénario plus prudent. Une valeur atypique
+                peut être justifiée par votre projet.
+              </p>
+              <p>
+                Catalogue MaximusSCPI · médiane simple des taux de distribution
+                2025 datés avec lien source, hors publications avec réserves (
+                {sample.length} fonds). Chaque fonds compte une fois,
+                indépendamment de sa taille et de votre sélection. Les
+                performances passées ne préjugent pas des performances futures.
+              </p>
+              <p>
+                <a href="https://www.banque-france.fr/index.php/fr/statistiques/credit/credits-aux-particuliers-2026-10">
+                  Banque de France, octobre 2026
+                </a>{" "}
+                · nouveaux crédits habitat hors renégociations, frais et
+                assurance, toutes durées confondues. Le financement des parts
+                peut différer.
+              </p>
+              <p>
+                <a href="https://www.notaires.fr/fr/immobilier-fiscalite/financement/acquerir-en-frais-de-notaire-reduits">
+                  Notaires de France, 25 novembre 2025
+                </a>{" "}
+                · ordre de grandeur pour un logement ancien. Pour les loyers et
+                la vacance, vérifiez le marché local.
+              </p>
+            </details>
+          )}
         </div>
         <p>
           Hypothèses modifiables, sans prévision de performance. Les réglages
@@ -527,7 +660,10 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
         </div>
       </section>
       <div className="bar">
-        <h2>Vos trois scénarios</h2>
+        <h2>
+          Votre comparaison · {profiles[profile]}
+          {stress ? " sous stress" : ""}
+        </h2>
         <span>Mensuel moyen de l’an 1 · Sortie à {p.years} ans</span>
       </div>
       <div className="cards">
@@ -555,6 +691,23 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
                 <strong style={{ color: colors[k] }}>
                   {fmt(r.rows[0].Mensuel)}
                 </strong>
+                {stress && (
+                  <div className="warning">
+                    {typeof baseline[k] === "string" ? (
+                      "Référence indisponible"
+                    ) : (
+                      <>
+                        <b>Écart avec le scénario sans choc</b>
+                        <br />
+                        Flux mensuel ·{" "}
+                        {fmt(r.rows[0].Mensuel - baseline[k].rows[0].Mensuel)}
+                        <br />
+                        Enrichissement ·{" "}
+                        {fmt(r.last.Gain - baseline[k].last.Gain)}
+                      </>
+                    )}
+                  </div>
+                )}
                 {Object.entries({
                   Apport: fmt(p.capital),
                   "Prix investi": fmt(r.invested),
@@ -602,7 +755,9 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
                     </table>
                   </div>
                 </details>
-                <button onClick={() => download(r, k)}>Exporter en CSV</button>
+                <button onClick={() => download(r, k, tag)}>
+                  Exporter en CSV
+                </button>
               </>
             )}
           </section>
