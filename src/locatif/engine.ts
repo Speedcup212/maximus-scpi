@@ -57,7 +57,7 @@ export const defaults = {
   previous: 0,
   priceGrowth: 0,
   divGrowth: 0,
-  spread: 9,
+  spread: 12,
   fee: 0,
   wait: 4,
   france: 60,
