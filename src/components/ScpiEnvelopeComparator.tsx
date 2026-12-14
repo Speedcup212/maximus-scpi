@@ -1,3 +1,4 @@
+import Presentation, { series, money } from './Presentation';
 import React, { useState, useMemo, useEffect } from 'react';
 import { TrendingUp, Building2, Shield, Briefcase, ChevronDown, ChevronUp, Info, ArrowRight } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
@@ -1814,6 +1815,33 @@ const ScpiEnvelopeComparator: React.FC<ScpiEnvelopeComparatorProps> = ({
             </div>
 
             {/* Cards résultats pour chaque enveloppe */}
+        <Presentation
+          topic="Enveloppes SCPI"
+          context={money(aggregates.montantTotal) + " · " + duree + " ans"}
+          slides={series(
+            ["Direct", "Assurance-vie", "SCI à l’IS"],
+            [
+              [
+                "Quel capital final net ?",
+                [calculations.direct, calculations.av, calculations.sciIS].map(
+                  (r) => r.patrimoineFinal.capitalFinalNet,
+                ),
+                "Selon les hypothèses de sortie et de fiscalité propres à chaque enveloppe.",
+              ],
+              [
+                "Quel gain net global ?",
+                [calculations.direct, calculations.av, calculations.sciIS].map((r) => r.synthese.gainNetGlobal),
+                "Le gain dépend des frais, des flux perçus et des hypothèses de cession.",
+              ],
+              [
+                "Quel TRI annuel ?",
+                [calculations.direct, calculations.av, calculations.sciIS].map((r) => r.synthese.tri),
+                "Taux de rendement interne estimé. N/D signifie que le TRI est indisponible.",
+                "%",
+              ],
+            ],
+          )}
+        />
             <div className="grid md:grid-cols-3 gap-6">
               <EnvelopeCard
                 result={calculations.direct}

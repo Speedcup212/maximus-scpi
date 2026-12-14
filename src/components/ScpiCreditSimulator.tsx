@@ -1,3 +1,4 @@
+import Presentation, { series } from './Presentation';
 import React, { useState, useMemo } from 'react';
 import { TrendingUp, DollarSign, Calendar, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
@@ -766,6 +767,45 @@ const ScpiCreditSimulator: React.FC<ScpiCreditSimulatorProps> = ({
                 <DollarSign className="w-5 h-5 text-green-600 dark:text-green-400" />
                 Synthèse projet à crédit
               </h3>
+        <Presentation
+          topic="SCPI à crédit"
+          context={dureeCredit + " ans de crédit · Analyse sur " + horizonAnalyse + " ans"}
+          slides={series(
+            ["Apport", "Prêt"],
+            [
+              [
+                "Quel financement ?",
+                [apport, calculations.capitalEmprunte],
+                "L’emprunt doit être remboursé même si les distributions diminuent.",
+              ],
+            ],
+          ).concat(
+            series(
+              ["Hors assurance", "Assurance"],
+              [
+                [
+                  "Quelle mensualité ?",
+                  [calculations.mensualiteHorsAssurance, calculations.assuranceMensuelle],
+                  "Les deux composantes de la mensualité sont présentées séparément.",
+                ],
+              ],
+            ),
+            series(
+              ["Année 1", "Année pleine", "Année " + horizonAnalyse],
+              [
+                [
+                  "Quel flux annuel net ?",
+                  [
+                    calculations.cashflowAn1.cashflowApresImpots,
+                    calculations.cashflowPlein.cashflowApresImpots,
+                    calculations.horizonData.cashflowApresImpots,
+                  ],
+                  "Après crédit et fiscalité estimée. Un montant négatif correspond à un effort d’épargne.",
+                ],
+              ],
+            ),
+          )}
+        />
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-gray-600 dark:text-gray-300">Apport</span>

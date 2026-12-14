@@ -1,3 +1,4 @@
+import Presentation, { series, money } from '../components/Presentation';
 import React, { useMemo, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useFiscalISModel } from '../hooks/useFiscalISModel';
@@ -346,6 +347,31 @@ const SimulateurTresorerieIS: React.FC = () => {
                   </span>
                 </div>
               </div>
+        <Presentation
+          topic="Trésorerie à l’IS"
+          context={money(investedAmount) + " · " + years + " ans"}
+          slides={series(
+            ["Flux nets cumulés", "Capital final net"],
+            [
+              [
+                "Que récupère la société ?",
+                [simulation.summary.cumulativeNetCash, simulation.summary.capitalNetFinal],
+                "Revenus et capital selon le régime fiscal et les options de sortie simulés.",
+              ],
+            ],
+          ).concat(
+            series(
+              ["Valeur récupérée"],
+              [
+                [
+                  "Quel montant au total ?",
+                  [simulation.summary.totalRecovered],
+                  "Estimation pour la société, à distinguer du montant disponible pour un associé.",
+                ],
+              ],
+            ),
+          )}
+        />
               <div className="grid md:grid-cols-3 gap-4">
                 <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-4">
                   <p className="text-xs uppercase tracking-wide text-gray-400">TRI net IS</p>
