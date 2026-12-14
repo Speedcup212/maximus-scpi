@@ -70,3 +70,8 @@ const canonical = 'https://maximusscpi.com/' + locatifSlug + '/';
 if (!page.includes('rel="canonical" href="' + canonical + '"') || /<meta[^>]+name="robots"[^>]+noindex/i.test(page) || (page.match(/<h1\b/gi)||[]).length !== 1) throw new Error('Indexabilité locatif');
 const graph = [...page.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)].flatMap(m => { const data=JSON.parse(m[1]); return data['@graph'] || [data]; });
 for (const type of ['WebApplication','FAQPage','BreadcrumbList']) if (!graph.some(n=>n['@type']===type)) throw new Error('Schéma locatif manquant '+type);
+
+const llms = readFileSync(join(__dirname, '..', 'dist', 'llms.txt'), 'utf8');
+if (!llms.includes('](' + canonical + ')') || !llms.includes('## Index des articles éditoriaux') || !llms.includes('| https://maximusscpi.com/articles/')) {
+  throw new Error('llms.txt incomplet : outil locatif ou index éditorial absent');
+}
