@@ -124,13 +124,14 @@ test('The React data mapping and formatter refuse unsourced legacy news', () => 
 test('Vite head entry produces dedicated SCPI roots and analyses HTML with source-bound news', () => {
   const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'maximus-seo-'));
   try {
-    for (const dir of ['scripts', 'src/data', 'src/utils', 'dist']) fs.mkdirSync(path.join(fixture, dir), { recursive: true });
+    for (const dir of ['scripts', 'src/data', 'src/utils', 'src/locatif', 'dist']) fs.mkdirSync(path.join(fixture, dir), { recursive: true });
     fs.writeFileSync(path.join(fixture, 'package.json'), '{"type":"module"}');
     for (const script of ['generateOptimizedStaticPages.js', 'enrichScpiStaticHtml.mjs', 'generateSeoStaticShells.js']) {
       fs.copyFileSync(path.join(repository, 'scripts', script), path.join(fixture, 'scripts', script));
     }
     fs.copyFileSync(path.join(repository, 'src/utils/scpiNewsRecord.mjs'), path.join(fixture, 'src/utils/scpiNewsRecord.mjs'));
     fs.copyFileSync(path.join(repository, 'src/utils/scpiLiquidityText.mjs'), path.join(fixture, 'src/utils/scpiLiquidityText.mjs'));
+    fs.copyFileSync(path.join(repository, 'src/locatif/seo.mjs'), path.join(fixture, 'src/locatif/seo.mjs'));
     const catalog = [
       { 'Nom SCPI': 'Transitions Europe', 'Actualités trimestrielles': 'Collecte nette de 135 M€ au T3 2025', maximus_source_periode: '2026-T2', maximus_warnings: ['10,2 % de parts en attente de retrait', 'Marché des parts suspendu depuis le 12/02/2026'] },
       { 'Nom SCPI': 'Comète', maximus_source_periode: '2026-T2', maximus_editorial_news: news },
@@ -145,6 +146,13 @@ test('Vite head entry produces dedicated SCPI roots and analyses HTML with sourc
     const spaRedirect = '/* /index.html 200';
     fs.writeFileSync(path.join(fixture, 'dist/_redirects'), '# Netlify SPA fallback\n' + spaRedirect + '\n', 'utf8');
     for (const script of ['generateOptimizedStaticPages.js', 'enrichScpiStaticHtml.mjs', 'generateSeoStaticShells.js']) execFileSync(process.execPath, [path.join(fixture, 'scripts', script)], { cwd: fixture });
+    const route = 'simulateur-immobilier-locatif-vs-scpi';
+    const htmlFor = slug => fs.readFileSync(path.join(fixture, 'dist', slug, 'index.html'), 'utf8');
+    assert.ok(htmlFor('simulateurs').includes('href="/' + route + '/"'));
+    const rental = htmlFor(route);
+    assert.equal((rental.match(/<h1\b/gi) || []).length, 1);
+    assert.ok(rental.includes('https://maximusscpi.com/' + route + '/'));
+    assert.ok(rental.includes('Combien coûte la gestion déléguée ?'));
     const redirectsPath = path.join(fixture, 'dist/_redirects');
     const rules = fs.readFileSync(redirectsPath, 'utf8');
     const unknownNewsGuard = '/actualites/* /404.html 404';
