@@ -410,6 +410,11 @@ test("Seuils et partage local sans exécution de paramètres inconnus", () => {
     manual: "",
   };
   close(unpack(pack(s), []).personal.managementView, 1);
+  close(unpack(pack(s), []).personal.spread, 12);
+  close(unpack(pack({ ...s, personal: { ...p, spread: 0 } }), []).personal.spread, 0);
+  const legacy = JSON.parse(atob(pack(s).replace(/-/g, "+").replace(/_/g, "/")));
+  delete legacy.personal.spread;
+  close(unpack(btoa(JSON.stringify(legacy)), []).personal.spread, 9);
   assert.throws(() => unpack(pack({ ...s, ids: [999], weights: [100] }), []));
   const result = limits(p, [], false, [run(p), run(p, 1), run(p, 2)], 600, 0);
   assert.equal(result.length, 13);
@@ -430,7 +435,11 @@ test("Comparaison au comptant : prix et travaux calculés sans prêt", () => {
     0,
   );
   assert.match(b[1][2], /139.535 €/u);
-  assert.match(b[3][2], /10.553 €/u);
+  assert.match(b[3][2], /15.053 €/u);
+  // Les 3 points supplémentaires sur 150 000 € réduisent le retrait de 4 500 €.
+  const previous = { ...high, spread: 9 };
+  const legacy = limits(previous, [], false, [0, 1, 2].map(k => run(previous, k)), 600, 0);
+  assert.match(legacy[3][2], /10.553 €/u);
 });
 
 import { apport } from "./apport.ts";
@@ -468,4 +477,11 @@ test("Apport rapide • changement de prix et arrondis",()=>{
 test("Apport rapide • refus des montants et taux incorrects",()=>{
   for(const x of [NaN,0,-1,1e8,Infinity])assert.equal(apport(defaults,x,7.5,1,false,900),null);
   for(const x of [NaN,-1,101])assert.equal(apport(defaults,150000,7.5,x,false,900),null);
+});
+
+test("SCPI agrégées · écart TTC appliqué une fois au retrait", () => {
+  const scpi = run({}, 2);
+  close(scpi.invested, 198000);
+  close(scpi.withdrawal, 174240);
+  close(run({ spread: 9 }, 2).withdrawal, 180180);
 });

@@ -1346,7 +1346,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
               {!real && (
                 <>
                   {percent("france", "France (solde Europe)")}
-                  {percent("spread", "Écart souscription / retrait")}
+                  {percent("spread", "Écart souscription / retrait TTC")}
                   {field("wait", "Jouissance différée (mois)", 36, 0, 1)}
                 </>
               )}
@@ -1974,7 +1974,7 @@ function LocatifSlides({
           detail: rows.map((r, i) =>
             (shared ? "" : financing(r) + " · ") +
             (i === 2
-              ? "Retrait théorique initial " + fmt(scpi.withdrawal!) + " (écart " + gap + " %)"
+              ? "Retrait théorique initial " + fmt(scpi.withdrawal!) + " (écart " + gap + (scpi.lots.length ? " %)" : " % TTC)")
               : "Prix du bien hors frais · Notaire " + fmt(r.invested * p.notary / 100)),
           ),
           note: [

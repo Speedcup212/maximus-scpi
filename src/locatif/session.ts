@@ -20,7 +20,7 @@ export type Settings = {
 export function pack(s: Settings) {
   const partial = Object.fromEntries(
     Object.entries(s.personal).filter(
-      ([k, v]) => v !== defaults[k as keyof Inputs],
+      ([k, v]) => k === "spread" || v !== defaults[k as keyof Inputs],
     ),
   );
   return btoa(
@@ -64,7 +64,8 @@ export function unpack(raw: string, allowed: number[]): Settings {
     bad();
   for (const [k, v] of Object.entries(x.personal))
     if (!Object.hasOwnProperty.call(defaults, k) || !Number.isFinite(v)) bad();
-  x.personal = validated({ ...defaults, ...x.personal });
+  // Les anciens liens omettaient le taux de 9 % par défaut. Les nouveaux enregistrent le taux.
+  x.personal = validated({ ...defaults, spread: 9, ...x.personal });
   for (const a of [x.rates, x.cadence])
     if (!a || Object.values(a).some((v) => !Number.isFinite(v))) bad();
   if (
