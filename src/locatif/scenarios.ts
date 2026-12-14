@@ -8,15 +8,16 @@ export const ranges = {
   unpaid: [2, defaults.unpaid, 0],
   growth: [0, defaults.growth, 2],
   appreciation: [-1, defaults.appreciation, 2],
-  priceGrowth: [-1, defaults.priceGrowth, 1],
+  priceGrowth: [-1, 0.5, 1],
   divGrowth: [-1, defaults.divGrowth, 1],
 };
 type Factor = keyof typeof ranges;
-export function preset(p: Inputs, index: number) {
+export function preset(p: Inputs, index: number, stablePrice = false) {
   if (index === 3) return p;
   const next = { ...p };
   for (const key of Object.keys(ranges) as Factor[])
     next[key] = ranges[key][index];
+  if (index === 1 && stablePrice) next.priceGrowth = 0;
   return next;
 }
 export function indicator(key: keyof Inputs, x: number) {

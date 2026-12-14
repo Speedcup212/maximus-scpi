@@ -413,6 +413,10 @@ test("Seuils et partage local sans exécution de paramètres inconnus", () => {
   close(unpack(pack(s), []).personal.spread, 12);
   close(unpack(pack({ ...s, personal: { ...p, spread: 0 } }), []).personal.spread, 0);
   const legacy = JSON.parse(atob(pack(s).replace(/-/g, "+").replace(/_/g, "/")));
+  assert.equal(unpack(pack(s), []).stablePrice, false);
+  assert.equal(unpack(pack({ ...s, stablePrice: true }), []).stablePrice, true);
+  delete legacy.stablePrice;
+  assert.equal(unpack(btoa(JSON.stringify(legacy)), []).stablePrice, true);
   delete legacy.personal.spread;
   close(unpack(btoa(JSON.stringify(legacy)), []).personal.spread, 9);
   assert.throws(() => unpack(pack({ ...s, ids: [999], weights: [100] }), []));
@@ -484,4 +488,19 @@ test("SCPI agrégées · écart TTC appliqué une fois au retrait", () => {
   close(scpi.invested, 198000);
   close(scpi.withdrawal, 174240);
   close(run({ spread: 9 }, 2).withdrawal, 180180);
+});
+
+test("Prix des parts central · composition annuelle sans hausse des dividendes", () => {
+  const central = preset(defaults, 1);
+  const flat = preset(defaults, 1, true);
+  close(central.priceGrowth, 0.5);
+  close(flat.priceGrowth, 0);
+  close(preset(defaults, 0, true).priceGrowth, -1);
+  close(preset(defaults, 2, true).priceGrowth, 1);
+  close(preset({ ...defaults, priceGrowth: 0.8 }, 3, true).priceGrowth, 0.8);
+  const a = run(central, 2), b = run(flat, 2);
+  close(a.last.NetCumulé, b.last.NetCumulé);
+  close(a.last.Effort, b.last.Effort);
+  close(a.last.Gain - b.last.Gain, 174240 * (1.005 ** 15 - 1));
+  close(run(central).last.Gain, run(flat).last.Gain);
 });

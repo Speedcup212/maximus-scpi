@@ -139,7 +139,8 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
   const [personal, set] = useState({ ...defaults, managementView: 1 });
   const [profile, switchTo] = useState(1);
   const [stress, shock] = useState(false);
-  const p = preset(personal, profile);
+  const [stablePrice, setStablePrice] = useState(false);
+  const p = preset(personal, profile, stablePrice);
   const names = headings(p);
   const [expert, show] = useState(false),
     [graph, choose] = useState(0);
@@ -157,6 +158,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
   const settings = {
     personal,
     profile,
+    stablePrice,
     stress,
     place,
     real,
@@ -185,6 +187,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
     resetCash(k => k + 1);
     set(x.personal);
     switchTo(x.profile);
+    setStablePrice(!!x.stablePrice);
     shock(x.stress);
     locate(x.place);
     toggle(x.real);
@@ -548,6 +551,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
       : "Comparaison fiscale") +
     " • " +
     profiles[profile] +
+    (profile === 1 && stablePrice ? " · parts stables" : "") +
     (stress ? "-stress" : "");
   const first = results.find((r): r is Result => typeof r !== "string");
   const data = first?.rows.map((row, i) =>
@@ -650,6 +654,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
                 locate("");
                 warn("");
                 switchTo(1);
+                setStablePrice(false);
                 shock(false);
                 select([]);
                 toggle(false);
@@ -769,6 +774,23 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
             impayés et les évolutions annuelles. Personnalisé restaure vos
             hypothèses. Le financement et les dépenses saisis restent communs.
           </p>
+          {profile === 1 && (
+            <div className="bar">
+              <p>
+                <b>Prix des parts SCPI · {stablePrice ? "stable" : "+0,5 % par an"}</b>{" "}
+                {stablePrice
+                  ? "Le prix de retrait reste constant avant choc éventuel."
+                  : "Le modèle retient la moitié de la hausse annuelle du logement (+1 %). Seule la valeur des parts progresse, les dividendes restent constants en euros à jouissance pleine."}{" "}
+                Hypothèse illustrative. Le prix des parts peut baisser.
+              </p>
+              <button type="button" onClick={() => {
+                begin();
+                setStablePrice(!stablePrice);
+              }}>
+                {stablePrice ? "Revenir à +0,5 % par an" : "Tester un prix des parts stable"}
+              </button>
+            </div>
+          )}
           {stress && (
             <div role="status" className="warning">
               <b>Stress test actif · scénario fictif</b>
@@ -1928,6 +1950,10 @@ function LocatifSlides({
   const allNegative = rows.every((r) => r.rows[0].Mensuel <= 0);
   const labels = names;
   const exit = p.delaySale ? " · SCPI +" + p.delaySale + " mois" : "";
+  const annualChange = (rate: number) =>
+    (rate > 0 ? "+" : "") + rate.toLocaleString("fr-FR") + " %/an";
+  const priceNote = "Hypothèses de prix · Logement " + annualChange(p.appreciation) +
+    " · Parts SCPI " + annualChange(p.priceGrowth) + ".";
   const [first, , scpi] = rows;
   const shared = rows.every(
     (r) => r.down === first.down && r.debt === first.debt,
@@ -2009,14 +2035,14 @@ function LocatifSlides({
           title: "Combien reste-t-il à la vente ?",
           labels,
           values: rows.map((r) => r.last.Récupérable),
-          note: "Revente nette estimée après frais, fiscalité et dette restante, avec les réserves et soldes disponibles.",
+          note: priceNote + " Revente nette de frais, impôts et dette, réserves et soldes inclus.",
         },
         {
           title: "Quel gain à terme ?",
           labels,
           values: rows.map((r) => r.last.Gain),
           detail: rows.map((r) => percentVideo(r.tri)),
-          note: "Enrichissement nominal après apport et flux cumulés, hors valeur du temps. Le TRI mesure le rendement annuel des flux.",
+          note: priceNote + " Gain nominal après apport et flux cumulés, hors valeur du temps.",
         },
       ]}
     />
