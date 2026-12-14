@@ -24,7 +24,7 @@ export const simulatorSeoConfig = {
     breadcrumb: ['Accueil', 'Simulateurs', 'Revenus nets'],
     faq: [
       { question: 'Comment sont imposés les revenus d’une SCPI détenue en direct ?', answer: 'Pour une SCPI détenant des immeubles en France, la quote-part de revenus fonciers relève du barème de l’impôt sur le revenu et des prélèvements sociaux. Pour les revenus immobiliers étrangers, le traitement dépend de la convention fiscale applicable.' },
-      { question: 'Quel simulateur SCPI choisir ?', answer: 'MaximusSCPI propose 9 simulateurs gratuits : revenus nets, crédit, démembrement, enveloppes fiscales, profil investisseur, impact fiscal et comparateur démembrement.' },
+      { question: 'Quel simulateur SCPI choisir ?', answer: 'MaximusSCPI propose des simulateurs gratuits pour comparer immobilier locatif et SCPI et étudier les thèmes suivants : revenus nets, crédit, démembrement, enveloppes fiscales, profil investisseur, impact fiscal et comparateur démembrement.' },
     ],
   },
   'simulateur-credit': {
@@ -118,11 +118,11 @@ export const simulatorSeoConfig = {
   },
   'simulateurs': {
     title: 'Simulateurs SCPI 2026 : Revenus, Crédit, Démembrement | MaximusSCPI',
-    description: 'Outils SCPI gratuits : revenus nets, crédit, démembrement, enveloppes, impact fiscal, profil investisseur.',
+    description: 'Comparez immobilier locatif et SCPI, simulez vos revenus nets et testez le crédit, le démembrement et les modes de détention avec les outils MaximusSCPI.',
     canonical: `${SITE}/simulateurs/`,
     breadcrumb: ['Accueil', 'Simulateurs'],
     faq: [
-      { question: 'Quels simulateurs SCPI proposer ?', answer: 'MaximusSCPI propose plusieurs outils : simulateur revenus nets, crédit, démembrement, enveloppes fiscales, trésorerie IS, impact fiscal, profil investisseur, comparateur démembrement.' },
+      { question: 'Quels simulateurs SCPI proposer ?', answer: 'MaximusSCPI propose plusieurs outils : immobilier locatif ou SCPI, revenus nets, crédit, démembrement, enveloppes fiscales, trésorerie IS, impact fiscal, profil investisseur, comparateur démembrement.' },
       { question: 'Les simulateurs SCPI sont-ils gratuits ?', answer: 'Oui, tous les simulateurs MaximusSCPI sont gratuits et sans inscription. Conçus par un CGP-CIF immatriculé à l’ORIAS.' },
     ],
   },

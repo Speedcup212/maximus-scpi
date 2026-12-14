@@ -1,3 +1,4 @@
+import * as seo from "./seo.mjs";
 import { Workspace } from "./Workspace";
 import { Contact, measure } from "./Contact";
 import { unpack, type Rules } from "./session";
@@ -609,16 +610,13 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
   return (
     <main className="loc" onChangeCapture={begin}>
       <header>
-        <small>MAXIMUSSCPI　 /　 SIMULATEUR IMMOBILIER</small>
-        <h1>Immobilier locatif ou SCPI : comparez votre rentabilité réelle</h1>
+        <small><a href="/">MaximusSCPI</a> / <a href="/simulateurs/">Simulateurs</a> / Immobilier locatif</small>
+        <h1>{seo.h1}</h1>
         <p>
           Gérer vous-même, confier votre logement à un professionnel ou investir
           en SCPI ?
         </p>
-        <p>
-          Comparez vos revenus nets, votre effort d'épargne, votre fiscalité et
-          votre enrichissement à long terme.
-        </p>
+        <p>{seo.intro}</p>
       </header>
       <section className="project">
         {issue && <p role="alert">{issue}</p>}
@@ -1887,6 +1885,18 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
             Réforme LMNP
           </a>
         </details>
+        <section id="questions" aria-labelledby="questions-title">
+          <h2 id="questions-title">Immobilier locatif ou SCPI ? Les questions à se poser</h2>
+          {seo.sections.map(([question, answer]) => (
+            <details key={question}>
+              <summary>{question}</summary>
+              <p>{answer}</p>
+            </details>
+          ))}
+          <nav aria-label="Ressources pour comparer" style={{display:"flex", gap:"0.8rem", flexWrap:"wrap"}}>
+            {seo.links.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+          </nav>
+        </section>
         <Contact
           summary={summary}
           amount={fmt(p.capital)}
