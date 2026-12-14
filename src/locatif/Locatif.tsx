@@ -1928,6 +1928,20 @@ function LocatifSlides({
   const allNegative = rows.every((r) => r.rows[0].Mensuel <= 0);
   const labels = names;
   const exit = p.delaySale ? " · SCPI +" + p.delaySale + " mois" : "";
+  const [first, , scpi] = rows;
+  const shared = rows.every(
+    (r) => r.down === first.down && r.debt === first.debt,
+  );
+  const financing = (r: Result) =>
+    "Apport " + fmt(r.down) + (p.credit ? " · Prêt " + fmt(r.debt) : " · Comptant");
+  const fees = p.credit ? p.file + p.guarantee : 0;
+  const spread = scpi.lots.length
+    ? 100 * (1 - scpi.withdrawal! / scpi.invested)
+    : p.spread;
+  const gap = spread.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  const otherCosts = p.works || p.agency || rows.some(
+    (r, i) => i < 2 && r.down + r.debt - fees - r.invested * (1 + p.notary / 100) > 0.01,
+  );
   return (
     <Presentation
       topic="Immobilier locatif ou SCPI ?"
@@ -1947,11 +1961,27 @@ function LocatifSlides({
       }
       slides={[
         {
-          title: "Quel apport au départ ?",
-          labels,
-          values: rows.map((r) => r.down),
-          detail: rows.map((r) => "Montant investi " + fmt(r.invested)),
-          note: "Le montant investi dépend des frais et du budget mobilisé pour chaque solution.",
+          title: shared
+            ? fmt(first.down + first.debt) + " de budget, combien est investi ?"
+            : "Combien est investi par solution ?",
+          context: [
+            scenario,
+            shared ? financing(first) : "Financements distincts",
+            fees ? "Frais bancaires " + fmt(fees) : "",
+          ].filter(Boolean).join(" · "),
+          labels: [labels[0], labels[1], "SCPI · Parts souscrites"],
+          values: rows.map((r) => r.invested),
+          detail: rows.map((r, i) =>
+            (shared ? "" : financing(r) + " · ") +
+            (i === 2
+              ? "Retrait théorique initial " + fmt(scpi.withdrawal!) + " (écart " + gap + " %)"
+              : "Prix du bien hors frais · Notaire " + fmt(r.invested * p.notary / 100)),
+          ),
+          note: [
+            "Les frais de souscription éventuels sont inclus dans le prix des parts.",
+            otherCosts ? "Le prix du bien exclut aussi les travaux, le mobilier et les honoraires d’agence." : "",
+            scpi.unused > 0.005 ? "Solde non souscrit " + fmt(scpi.unused) + "." : "",
+          ].filter(Boolean).join(" "),
         },
         {
           title: allNegative
