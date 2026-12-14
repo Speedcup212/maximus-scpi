@@ -19,6 +19,7 @@ import { scpiData } from "../data/scpiData";
 import {
   defaults,
   finance,
+  equalEffort,
   headings,
   project,
   annualRent,
@@ -553,6 +554,14 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
     profiles[profile] +
     (profile === 1 && stablePrice ? " · parts stables" : "") +
     (stress ? "-stress" : "");
+  const parity = results.every((r): r is Result => typeof r !== "string")
+    ? equalEffort(p, results) : null;
+  const explanation = (p.equal
+    ? "Chaque solution reçoit " + fmt(p.budget) + " par mois. Le placement déjà calculé est inclus une seule fois."
+    : "Chaque année, les trois solutions reçoivent le montant nécessaire pour couvrir le déficit annuel le plus élevé. Si toutes sont excédentaires, aucun versement n’est requis.") +
+    " Le solde et les excédents sont placés en fin d’année à " + pct(p.alternative) +
+    " net par an. Les intérêts commencent l’année suivante. À la sortie, on ajoute cette épargne à la revente nette." +
+    (p.delaySale ? " Sortie des SCPI décalée de " + p.delaySale + " mois, sans intérêts supplémentaires sur cette épargne." : "");
   const first = results.find((r): r is Result => typeof r !== "string");
   const data = first?.rows.map((row, i) =>
     Object.fromEntries([
@@ -878,8 +887,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
             </select>
           </label>
           {!!p.equal && <>{field("budget", "Épargne par mois (€)")}</>}
-          {!!(p.equal || p.same || p.distinct) &&
-            percent("alternative", "Placement net annuel", -50)}
+          {percent("alternative", "Placement des écarts · taux net annuel", -50)}
         </div>
         <div className={"fields returns" + (p.managementView ? " duo" : "")}>
           {(!p.managementView || !p.lease) &&
@@ -1523,9 +1531,16 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
           Votre comparaison · {profiles[profile]}
           {stress ? " sous stress" : ""}
         </h2>
-        {results.some(r=>typeof r==="string") ? <span>Présentation disponible après correction des trois scénarios.</span> : <LocatifSlides rows={results as Result[]} p={p} names={names} scenario={profiles[profile]+(stress?" · Stress test":"")} />}
+        {!parity ? <span>Présentation disponible après correction des trois scénarios.</span> : <LocatifSlides parity={parity} explanation={explanation} rows={results as Result[]} p={p} names={names} scenario={profiles[profile]+(stress?" · Stress test":"")} />}
         <span>Mensuel moyen de l’an 1 · Sortie à {p.years} ans</span>
       </div>
+      {parity && (
+        <details>
+          <summary>ⓘ Comment comparer à effort d’épargne identique ?</summary>
+          <p>{explanation}</p>
+          <p>Capital initial commun de {fmt(p.capital)} et versements cumulés de {fmt(parity.contributions)} hors apport. Modifiez le taux dans « Placement des écarts » ou saisissez 0 % pour conserver le solde sans intérêts. Le taux est hypothétique. Un décalage entre dépenses et recettes peut nécessiter une avance de trésorerie.</p>
+        </details>
+      )}
       <p>
         La réserve nécessaire couvre le déficit cumulé maximal avant revente. En
         mode budget, elle tient compte des versements mensuels, avec placement
@@ -1600,6 +1615,10 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
                   "Revente nette¹": fmt(r.last.Récupérable),
                   ...(p.equal ? { Placement: fmt(r.last.Placement) } : {}),
                   "Capital à terme": fmt(r.last.Total),
+                  ...(parity && !p.equal ? {
+                    "Épargne à effort identique": fmt(parity.savings[k]),
+                    "Patrimoine à effort identique": fmt(parity.totals[k]),
+                  } : {}),
                   Enrichissement: fmt(r.last.Gain),
                   "Gain en euros constants": fmt(r.last.GainRéel),
                   "Gain après temps valorisé": fmt(r.economic),
@@ -1937,11 +1956,15 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
 }
 
 function LocatifSlides({
+  parity,
+  explanation,
   rows,
   p,
   names,
   scenario,
 }: {
+  parity: ReturnType<typeof equalEffort>;
+  explanation: string;
   rows: Result[];
   p: Inputs;
   names: string[];
@@ -2043,6 +2066,20 @@ function LocatifSlides({
           values: rows.map((r) => r.last.Gain),
           detail: rows.map((r) => percentVideo(r.tri)),
           note: priceNote + " Gain nominal après apport et flux cumulés, hors valeur du temps.",
+        },
+        {
+          title: "À effort d’épargne identique, quel patrimoine final ?",
+          context: scenario + " · " + p.years + " ans · Capital initial " + fmt(p.capital) +
+            " · Versements cumulés " + fmt(parity.contributions) +
+            exit,
+          labels,
+          values: parity.totals,
+          detail: rows.map((r, i) =>
+            "Revente nette " + fmt(r.last.Récupérable) + " · Épargne " + fmt(parity.savings[i])),
+          note: (p.equal ? "Budget commun de " + fmt(p.budget) + " par mois." :
+            "Chaque année, même effort pour les trois solutions, selon le déficit le plus élevé.") +
+            " Solde placé en fin d’année à " + pct(p.alternative) + " net par an, taux non garanti.",
+          info: explanation,
         },
       ]}
     />
