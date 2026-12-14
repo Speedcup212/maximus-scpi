@@ -10,6 +10,7 @@ export type Settings = {
   weights: number[];
   real: boolean;
   profile: number;
+  stablePrice?: boolean;
   stress: boolean;
   personal: Inputs;
   rates: Record<number, number>;
@@ -25,7 +26,7 @@ export function pack(s: Settings) {
   );
   return btoa(
     Array.from(
-      new TextEncoder().encode(JSON.stringify({ ...s, personal: partial })),
+      new TextEncoder().encode(JSON.stringify({ ...s, stablePrice: s.stablePrice ?? false, personal: partial })),
       (x) => String.fromCharCode(x),
     ).join(""),
   )
@@ -62,6 +63,9 @@ export function unpack(raw: string, allowed: number[]): Settings {
     x.manual.length > 80
   )
     bad();
+  // Les anciens liens centraux simulaient un prix des parts constant.
+  if (x.stablePrice === undefined) x.stablePrice = x.profile === 1;
+  if (typeof x.stablePrice !== "boolean") bad();
   for (const [k, v] of Object.entries(x.personal))
     if (!Object.hasOwnProperty.call(defaults, k) || !Number.isFinite(v)) bad();
   // Les anciens liens omettaient le taux de 9 % par défaut. Les nouveaux enregistrent le taux.
