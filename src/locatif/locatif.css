@@ -1,0 +1,434 @@
+.loc {
+  max-width: 1220px;
+  margin: auto;
+  padding: 100px 4% 48px;
+  color: #172e47;
+  font:
+    15px/1.55 system-ui,
+    sans-serif;
+  --line: #d8e2ed;
+  --paper: white;
+  --ink: #172e47;
+}
+.dark .loc {
+  background: #101a2d;
+  --paper: #172337;
+  --ink: #eef5ff;
+  --line: #445673;
+  color: var(--ink);
+}
+.loc * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.loc header {
+  background:
+    radial-gradient(ellipse at top right, #176974, transparent 58%), #0c2543;
+  border-radius: 22px;
+  padding: clamp(22px, 4vw, 48px);
+  color: white;
+}
+.loc h1 {
+  font-size: clamp(25px, 3vw, 39px);
+  line-height: 1.13;
+  letter-spacing: -0.035em;
+  font-weight: 720;
+  max-width: 810px;
+  margin: 15px 0;
+}
+.loc h2 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin: 4px 0;
+}
+.loc small {
+  display: block;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin: 14px 0 2px;
+  font-size: 11px;
+}
+.loc header small {
+  color: #7eeed8;
+  margin: 0;
+}
+.loc p {
+  margin: 10px 0;
+  font-size: 14px;
+}
+.loc header p {
+  font-size: 16px;
+  margin: 4px 0;
+}
+.loc section {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(14px, 2vw, 24px);
+  margin: 18px 0;
+  box-shadow: 0 6px 25px #0f274308;
+}
+.loc .fields,
+.loc .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+  gap: 16px;
+  align-items: end;
+  margin: 14px 0;
+}
+.loc .cards {
+  grid-template-columns: repeat(3, 1fr);
+  align-items: stretch;
+}
+.loc .cards section {
+  margin: 0;
+  padding: 16px;
+}
+.loc .bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.loc .cards .bar {
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  padding: 4px 0;
+}
+.loc label {
+  font-size: 13px;
+  font-weight: 550;
+  display: block;
+}
+.loc input,
+.loc select,
+.loc button {
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: var(--ink);
+  background: var(--paper);
+  max-width: 100%;
+  margin: 4px 0;
+}
+.loc input,
+.loc label select,
+.loc .fields select {
+  width: 100%;
+  display: block;
+  height: 44px;
+  font-weight: 600;
+}
+.loc input:invalid,
+.loc [role="alert"] {
+  color: #ce4828;
+  border-color: #ce4828;
+}
+.loc button {
+  cursor: pointer;
+  font-weight: 600;
+  margin-right: 5px;
+}
+.loc button:hover,
+.loc button[aria-pressed="true"] {
+  color: white;
+  background: #06665b;
+}
+.loc details,
+.loc article {
+  border-top: 1px solid var(--line);
+  padding: 11px 0;
+}
+.loc summary,
+.loc a {
+  cursor: pointer;
+  color: #008675;
+  font-weight: 650;
+}
+.loc strong {
+  font-size: 30px;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+.loc .scroll {
+  overflow: auto;
+  max-height: 340px;
+}
+.loc td,
+.loc th {
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  font-size: 13px;
+  background: var(--paper);
+}
+.loc th {
+  position: sticky;
+  top: 0;
+}
+.loc td:first-child {
+  position: sticky;
+  left: 0;
+}
+.dark .loc :is(strong, h2, b, summary, a) {
+  filter: brightness(1.6);
+}
+.loc .recharts-tooltip-wrapper {
+  color: #182c45;
+}
+@media (max-width: 850px) {
+  .loc .cards {
+    grid-template-columns: 1fr;
+  }
+  .loc .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .loc {
+    padding: 86px 12px 30px;
+  }
+  .loc input,
+  .loc select {
+    font-size: 16px;
+    padding: 7px;
+  }
+}
+.loc .presets {
+  border-block: 1px solid var(--line);
+  margin: 14px 0;
+  padding: 8px 0;
+}
+
+.loc .fields {
+  align-items: start;
+  gap: 12px 16px;
+}
+.loc .fields.basics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.loc .fields.returns {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.loc .fields > *,
+.loc .numberCell > label,
+.loc .fields > .space-y-2 > label {
+  font-size: 13px;
+  line-height: 1.35;
+}
+.loc .fields > .space-y-2 > select {
+  margin: 4px 0;
+}
+@supports (grid-template-rows: subgrid) {
+  .loc .fields {
+    row-gap: 0;
+  }
+  .loc .fields > * {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    padding-bottom: 10px;
+    align-self: stretch;
+    align-items: end;
+  }
+  .loc .numberCell > label {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    align-items: end;
+  }
+  .loc .fields .guide {
+    align-self: start;
+  }
+}
+.loc .guide {
+  font-size: 12px;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  gap: 3px 6px;
+  flex-wrap: wrap;
+  color: #475c73;
+}
+.dark .loc .guide {
+  color: #bed0e5;
+}
+.loc .reference {
+  display: inline-flex;
+  position: relative;
+}
+.loc button.badge {
+  font-size: 12px;
+  line-height: 1.3;
+  border-radius: 8px;
+  padding: 4px 7px;
+  border: 0;
+  margin: 0;
+  background: #d8f6ea;
+  color: #075b44;
+}
+.loc button.badge[data-level="1"] {
+  background: #e2edff;
+  color: #16498b;
+}
+.loc button.badge[data-level="2"] {
+  background: #fff0d6;
+  color: #894109;
+}
+.loc button.badge[data-level="3"] {
+  background: #ffe5e5;
+  color: #922131;
+}
+.loc button.badge:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  outline: 2px solid #289e9b;
+  outline-offset: 1px;
+}
+.loc .tip {
+  position: absolute;
+  z-index: 40;
+  top: 100%;
+  width: min(272px, calc(100vw - 32px));
+  background: #0d243d;
+  border: 1px solid #546a80;
+  color: white;
+  padding: 13px 15px;
+  border-radius: 12px;
+  box-shadow: 0 10px 24px #08162838;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.loc .tip.above {
+  top: auto;
+  bottom: 100%;
+}
+.loc .tip strong {
+  font-size: 13px;
+  letter-spacing: normal;
+  display: block;
+  margin-bottom: 5px;
+  color: #8ce5d1;
+  filter: none;
+}
+.loc .tip > span {
+  display: flex;
+  justify-content: space-between;
+}
+.loc .tip em {
+  font-style: normal;
+  font-weight: 650;
+}
+.loc .tip > span:last-child {
+  font-size: 12px;
+  color: #cfdeed;
+  margin-top: 6px;
+}
+@media (max-width: 850px) {
+  .loc .fields.basics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .loc .fields {
+    column-gap: 10px;
+  }
+}
+@media (max-width: 660px) {
+  .loc .fields.returns {
+    grid-template-columns: 1fr;
+  }
+  .loc .fields.returns .numberCell {
+    display: block;
+  }
+  .loc .fields.returns .numberCell > label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .loc .fields.returns input {
+    width: 34%;
+    flex-shrink: 0;
+  }
+  .loc .guide {
+    gap: 4px 8px;
+  }
+  .loc button.badge {
+    padding: 6px 9px;
+  }
+}
+@media (max-width: 360px) {
+  .loc .fields,
+  .loc .fields.basics {
+    grid-template-columns: 1fr;
+  }
+}
+.loc .warning {
+  background: #fff2de;
+  color: #783809;
+  border-left: 3px solid #d67012;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.loc .warning b {
+  filter: none;
+}
+.loc button.stress {
+  border-color: #d97c27;
+}
+.loc button.stress[aria-pressed="true"] {
+  background: #98400e;
+}
+@media (max-width: 480px) {
+  .loc .fields.basics select {
+    font-size: 15px;
+    padding-inline: 5px;
+  }
+}
+.loc .method {
+  background: color-mix(in srgb, #0b977d 6%, var(--paper));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  margin-top: 12px;
+}
+.loc .method h2 {
+  font-size: 17px;
+}
+.loc textarea {
+  background: var(--paper);
+  color: var(--ink);
+  width: 100%;
+  height: 90px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.loc article {
+  overflow-wrap: anywhere;
+}
+.loc #loc-results {
+  scroll-margin-top: 100px;
+}
+.loc .cards article {
+  align-self: start;
+}
+.loc .fields.returns.duo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.loc .scroll {
+  max-width: 100%;
+}
+.loc .bar b {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 660px) {
+  .loc .fields.returns.duo {
+    grid-template-columns: 1fr;
+  }
+}

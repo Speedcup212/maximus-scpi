@@ -7,6 +7,7 @@ import { openCalendlyPopup } from '../utils/calendlyPopup';
 import { buildCalendlyUrl, PORTFOLIO_CALENDLY_URL } from '../config/calendly';
 
 interface RdvModalProps {
+  locatif?: { montant: string; commentaire: string };
   isOpen: boolean;
   onClose: () => void;
   selectedScpi?: Scpi[];
@@ -72,6 +73,7 @@ const isCalendlyOrigin = (origin: string) => {
 const RdvModal: React.FC<RdvModalProps> = ({
   isOpen,
   onClose,
+  locatif,
   selectedScpi = [],
   recommendedScpi = [],
   profilRisque = 'Non défini',
@@ -82,8 +84,8 @@ const RdvModal: React.FC<RdvModalProps> = ({
     name: '',
     email: '',
     phone: '',
-    montant: '',
-    commentaire: '',
+    montant: locatif?.montant ?? '',
+    commentaire: locatif?.commentaire ?? '',
     creneau: '',
   });
   const [status, setStatus] = useState<string | null>(null);
@@ -116,7 +118,7 @@ const RdvModal: React.FC<RdvModalProps> = ({
 
     let parsedContext: QuizContext | null = null;
     try {
-      const raw = sessionStorage.getItem('maximus_quiz_context');
+      const raw = locatif ? null : sessionStorage.getItem('maximus_quiz_context');
       parsedContext = raw ? JSON.parse(raw) : null;
       setQuizContext(parsedContext);
     } catch {
@@ -177,7 +179,7 @@ const RdvModal: React.FC<RdvModalProps> = ({
       });
 
       setStatus('Rendez-vous réservé. Confirmation envoyée par Calendly.');
-      sessionStorage.removeItem('maximus_quiz_context');
+      if (!locatif) sessionStorage.removeItem('maximus_quiz_context');
 
       window.setTimeout(() => {
         window.location.href = '/merci-landing-page.html?source=calendly';
@@ -289,7 +291,7 @@ const RdvModal: React.FC<RdvModalProps> = ({
         return;
       }
 
-      sessionStorage.removeItem('maximus_quiz_context');
+      if (!locatif) sessionStorage.removeItem('maximus_quiz_context');
       setStatus('Votre demande a bien été envoyée.');
       setTimeout(() => {
         window.location.href = '/merci-landing-page.html';
