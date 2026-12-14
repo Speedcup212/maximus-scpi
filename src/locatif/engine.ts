@@ -28,6 +28,9 @@ export const defaults = {
   pno: 120,
   gli: 2,
   tax: 1100,
+  housingBare: 0,
+  housingFurnished: 0,
+  housingRecurring: 0,
   condo: 600,
   maintenance: 400,
   reserve: 300,
@@ -203,7 +206,14 @@ export function project(p: Inputs, k: number, funds: Fund[] = []) {
     const provision = sc ? 0 : p.reserve;
     held += provision;
     const replacement = lm && y % p.life === 0 && y < p.years ? p.renew : 0;
-    const before = gross - expenses;
+    // Décaissement personnel saisi sur avis, hors charges fiscalement déduites.
+    const housingTax =
+      sc || (y > 1 && !p.housingRecurring)
+        ? 0
+        : lm
+          ? p.housingFurnished
+          : p.housingBare;
+    const before = gross - expenses - housingTax;
     const loanCost = interest + insurance + (y === 1 ? fees : 0);
     let base = 0,
       relief = 0,
@@ -285,7 +295,7 @@ export function project(p: Inputs, k: number, funds: Fund[] = []) {
     netSum += net;
     effort += Math.max(0, -cash);
     cashSum += cash;
-    taxes += ir + social + local;
+    taxes += ir + social + local + housingTax;
     const budget = p.equal ? p.budget * 12 : 0;
     if (p.equal && cash + budget < -0.005)
       throw Error(
@@ -319,7 +329,8 @@ export function project(p: Inputs, k: number, funds: Fund[] = []) {
     rows.push({
       Année: y,
       Brut: gross,
-      Charges: expenses,
+      Charges: expenses + housingTax,
+      "Dont taxe d’habitation": housingTax,
       Provision: provision,
       Mobilier: replacement,
       AvantIR: before,

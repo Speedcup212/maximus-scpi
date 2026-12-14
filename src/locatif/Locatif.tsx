@@ -33,7 +33,7 @@ const titles = [
   "Patrimoine net de dette",
   "Capital restant dû",
   "Effort cumulé",
-  "Fiscalité cumulée hors vente",
+  "IR, PS, impôt étranger et taxe d’habitation cumulés",
   "Revente nette de dette et d’impôts",
 ];
 const catalog = scpiData.map((s) => {
@@ -355,12 +355,27 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
               {percent("gli", "Garantie loyers impayés")}
               {field("pno", "Assurance PNO (€)")}
               {field("tax", "Taxe foncière nette (€)")}
+              {field("housingBare", "Taxe d’habitation · nu (€/an)")}
+              {field("housingFurnished", "Taxe d’habitation · LMNP (€/an)")}
+              {mode(
+                "housingRecurring",
+                "Taxe d’habitation · période",
+                "Première année seulement",
+                "Chaque année",
+              )}
               {field("condo", "Copropriété non récupérable (€)")}
               {field("maintenance", "Entretien déductible (€)")}
               {field("reserve", "Réserve travaux non dépensée (€)")}
               {percent("growth", "Hausse annuelle des loyers", -50)}
               {percent("appreciation", "Variation annuelle du prix", -50)}
             </div>
+            <p>
+              Taxe d’habitation • Laissez 0 € si le logement est la résidence
+              principale du locataire au 1er janvier. Saisissez uniquement le
+              montant restant à votre charge selon votre avis. Le simulateur le
+              déduit de la trésorerie sans appliquer de déduction fiscale. La
+              période vaut pour les deux locations.
+            </p>
           </details>
           <details>
             <summary>Location nue · déficit foncier</summary>

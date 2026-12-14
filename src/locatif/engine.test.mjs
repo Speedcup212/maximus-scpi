@@ -132,3 +132,48 @@ test("Convention et quote-part étrangère", () => {
   close(a.PS, 0);
   close(run({ ...flat, france: 0, creditShare: 0 }, 2).last.IR, 400);
 });
+test("Taxe d’habitation ponctuelle, sans déduction, isolée par stratégie", () => {
+  for (const k of [0, 1, 2]) {
+    const ref = run({}, k);
+    for (const key of ["housingBare", "housingFurnished"]) {
+      const r = run({ [key]: 1685 }, k);
+      const tax =
+        k === ["housingBare", "housingFurnished"].indexOf(key) ? 1685 : 0;
+      close(ref.rows[0].Mensuel - r.rows[0].Mensuel, tax / 12);
+      close(r.rows[0]["Dont taxe d’habitation"], tax);
+      close(r.rows[1]["Dont taxe d’habitation"], 0);
+      close(r.last.Fiscalité - ref.last.Fiscalité, tax);
+      close(ref.last.Gain - r.last.Gain, tax);
+      close(ref.rows[0].Base, r.rows[0].Base);
+    }
+  }
+});
+test("Taxe récurrente en micro et réel, avec et sans placement", () => {
+  for (const k of [0, 1])
+    for (const m of [0, 1])
+      for (const equal of [0, 1]) {
+        const p = {
+          equal,
+          alternative: 0,
+          budget: 2000,
+          bareMicro: m,
+          bicMicro: m,
+          bare: 4,
+          growth: 0,
+        };
+        const ref = run(p, k),
+          r = run(
+            {
+              ...p,
+              housingRecurring: 1,
+              housingBare: 1685,
+              housingFurnished: 1685,
+            },
+            k,
+          );
+        close(ref.last.Gain - r.last.Gain, 1685 * defaults.years);
+        close(r.last.Charges - ref.last.Charges, 1685);
+        close(ref.last.Déductible, r.last.Déductible);
+        assert.ok(r.tri < ref.tri);
+      }
+});
