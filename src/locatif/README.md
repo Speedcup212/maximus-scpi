@@ -35,3 +35,8 @@ Les sauvegardes sont stockées localement sur demande. Le fragment de partage es
 Depuis la racine, Node 22.18+ ou 24, lancer `node --test src/locatif/engine.test.mjs`. Puis vérifier le build intégral du dépôt, le chargement direct et après navigation, la modale, les deux thèmes, les CSV et les six indicateurs sur mobile et bureau en preview. Vérifier les lignes à réserves et les minimums de souscription avec les documents avant déblocage. Le catalogue peut évoluer. Contrôle local du composant et du préremplissage isolé, sans envoi réel. Refaire le parcours dans la preview complète avec consentement avant publication.
 
 Maintenir la PR en brouillon jusqu’à revue fiscale et CIF. Pas de lien ajouté dans les parcours publics. Prévoir le maillage, la page statique SEO et l’indexation après validation. Production uniquement par la procédure de main. Retour arrière par réversion du commit isolé, sans migration.
+
+
+## Recette de publication V5 (#535)
+
+Ouvrir directement /simulateur-immobilier-locatif-vs-scpi/ puis recharger la page. Contrôler les trois colonnes en gestion, le changement de mandat et la vue fiscale. Vérifier la lisibilité sur mobile et la présence des limites de projection. Tester le téléchargement PDF sans transmettre de coordonnées. Après publication, contrôler le domaine principal et le commit Netlify associé.
