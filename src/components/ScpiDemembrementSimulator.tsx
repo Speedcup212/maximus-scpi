@@ -1,3 +1,4 @@
+import Presentation, { series, money } from './Presentation';
 import React, { useState, useMemo, useDeferredValue, useCallback } from 'react';
 import { TrendingUp, DollarSign, Calendar, ChevronDown, ChevronUp, AlertCircle, Info, PieChart as PieChartIcon, BarChart3 } from 'lucide-react';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Area, AreaChart } from 'recharts';
@@ -1006,6 +1007,30 @@ const ScpiDemembrementSimulator: React.FC<ScpiDemembrementSimulatorProps> = ({
 
       {renderModeSelector()}
       {renderParametresBase()}
+        <Presentation
+          topic="Démembrement SCPI"
+          context={money(calculDemembrement.montantPP) + " en pleine propriété · " + duree + " ans"}
+          slides={series(
+            ["Nue-propriété", "Usufruit"],
+            [
+              [
+                "Quel prix pour chaque droit ?",
+                [calculDemembrement.prixNuePro, calculDemembrement.prixUsufruit],
+                "Les clés de répartition dépendent de la durée et des conditions proposées.",
+              ],
+              [
+                "Quels revenus cumulés ?",
+                [0, calculDemembrement.revenusTotauxUsufruit],
+                "L’usufruitier perçoit les distributions pendant le démembrement. La nue-propriété ne génère aucun revenu sur cette période.",
+              ],
+              [
+                "Quels droits au terme ?",
+                [calculDemembrement.montantPPFinal, 0],
+                "Valeur projetée selon la revalorisation saisie. Le nu-propriétaire récupère la pleine propriété et l’usufruit s’éteint.",
+              ],
+            ],
+          )}
+        />
 
       {mode === 'nue-pro' && memoResultatsNuePro}
       {mode === 'usufruit' && memoResultatsUsufruit}

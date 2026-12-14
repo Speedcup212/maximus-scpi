@@ -1,3 +1,4 @@
+import Presentation, { series } from '../../../components/Presentation';
 import { useMemo, useState } from 'react';
 import { z } from 'zod';
 import { runImpactFiscalScenario } from '../../../domain/strategies/runScenario';
@@ -774,6 +775,30 @@ export const ImpactFiscalSimulatorPage = () => {
 
             {activeTab === 'comparatif' && result && (
               <div className="space-y-6">
+        <Presentation
+          topic="Impact fiscal SCPI"
+          context={inputs.years + " ans · " + exitPolicyLabels[inputs.exitPolicy]}
+          slides={series(
+            comparatifRows.map((r) => r.label),
+            [
+              [
+                "Quels flux personnels par an ?",
+                comparatifRows.map((r) => r.cashflowNetAvg),
+                "Moyenne des flux nets vers la personne physique, hors valeur finale.",
+              ],
+              [
+                "Quels impôts cumulés ?",
+                comparatifRows.map((r) => r.taxesTotal),
+                "Impôts de la société et de la personne physique selon le scénario.",
+              ],
+              [
+                "Quel patrimoine final ?",
+                comparatifRows.map((r) => r.netWorthFinal),
+                "Selon le mode de sortie choisi. Une valeur conservée en société ne constitue pas un revenu personnel.",
+              ],
+            ],
+          )}
+        />
                 <div className="grid gap-4 md:grid-cols-2">
                   {comparatifRows.map(row => (
                     <div key={row.label} className="rounded-2xl border border-white/10 bg-white/5 p-5">

@@ -1,3 +1,4 @@
+import Presentation, { percentVideo } from "../components/Presentation";
 import { ApportRapide } from "./ApportRapide";
 import * as seo from "./seo.mjs";
 import { Workspace } from "./Workspace";
@@ -1500,6 +1501,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
           Votre comparaison · {profiles[profile]}
           {stress ? " sous stress" : ""}
         </h2>
+        {results.some(r=>typeof r==="string") ? <span>Présentation disponible après correction des trois scénarios.</span> : <LocatifSlides rows={results as Result[]} p={p} names={names} scenario={profiles[profile]+(stress?" · Stress test":"")} />}
         <span>Mensuel moyen de l’an 1 · Sortie à {p.years} ans</span>
       </div>
       <p>
@@ -1909,5 +1911,84 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
         />
       </section>
     </main>
+  );
+}
+
+function LocatifSlides({
+  rows,
+  p,
+  names,
+  scenario,
+}: {
+  rows: Result[];
+  p: Inputs;
+  names: string[];
+  scenario: string;
+}) {
+  const allNegative = rows.every((r) => r.rows[0].Mensuel <= 0);
+  const labels = names;
+  const exit = p.delaySale ? " · SCPI +" + p.delaySale + " mois" : "";
+  return (
+    <Presentation
+      topic="Immobilier locatif ou SCPI ?"
+      context={
+        scenario +
+        " · " +
+        p.years +
+        " ans" +
+        exit +
+        " · " +
+        (p.credit
+          ? rows.every((r) => r.debt === rows[0].debt)
+            ? "Prêt " + fmt(rows[0].debt)
+            : "À crédit"
+          : "Comptant") +
+        (p.equal ? " · Budget fixe" : "")
+      }
+      slides={[
+        {
+          title: "Quel apport au départ ?",
+          labels,
+          values: rows.map((r) => r.down),
+          detail: rows.map((r) => "Montant investi " + fmt(r.invested)),
+          note: "Le montant investi dépend des frais et du budget mobilisé pour chaque solution.",
+        },
+        {
+          title: allNegative
+            ? "Quel effort par mois ?"
+            : "Quel flux net par mois ?",
+          labels,
+          values: rows.map((r) => r.rows[0].Mensuel * (allNegative ? -1 : 1)),
+          note:
+            "Moyenne de la première année après charges, impôts estimés et crédit. " +
+            (allNegative
+              ? "Sommes à verser chaque mois."
+              : "Un montant négatif indique un effort à fournir."),
+        },
+        {
+          title: p.equal ? "Quel budget cumulé ?" : "Quel effort cumulé ?",
+          labels,
+          values: rows.map((r) =>
+            p.equal ? p.budget * 12 * p.years : r.last.Effort,
+          ),
+          note: p.equal
+            ? "Versements mensuels cumulés hors apport initial. Les excédents sont placés."
+            : "Somme des déficits annuels hors apport initial, avant revente. Les excédents des autres années ne sont pas déduits.",
+        },
+        {
+          title: "Combien reste-t-il à la vente ?",
+          labels,
+          values: rows.map((r) => r.last.Récupérable),
+          note: "Revente nette estimée après frais, fiscalité et dette restante, avec les réserves et soldes disponibles.",
+        },
+        {
+          title: "Quel gain à terme ?",
+          labels,
+          values: rows.map((r) => r.last.Gain),
+          detail: rows.map((r) => percentVideo(r.tri)),
+          note: "Enrichissement nominal après apport et flux cumulés, hors valeur du temps. Le TRI mesure le rendement annuel des flux.",
+        },
+      ]}
+    />
   );
 }

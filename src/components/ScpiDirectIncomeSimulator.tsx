@@ -1,3 +1,4 @@
+import Presentation, { series, money } from './Presentation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calculator, Calendar, Euro, Info } from 'lucide-react';
 import { estimateSimpleScpiIncomeTax } from '../domain/scpi/simpleDirectFiscal';
@@ -293,6 +294,25 @@ const ScpiDirectIncomeSimulator: React.FC<ScpiDirectIncomeSimulatorProps> = ({
                 <Calculator className="h-5 w-5" />
                 Résultat de la simulation
               </div>
+        <Presentation
+          topic="Revenus SCPI"
+          context={money(amount) + " · " + horizon + " ans"}
+          slides={series(
+            ["Revenu brut", "Après fiscalité"],
+            [
+              [
+                "Quel revenu annuel ?",
+                [calculations.fullYearGross, taxEstimateAvailable ? netAnnual : null],
+                "Année pleine. N/D indique une fiscalité à préciser.",
+              ],
+              [
+                "Quel revenu mensuel ?",
+                [calculations.fullYearGross / 12, taxEstimateAvailable ? netMonthly : null],
+                "Moyenne en année pleine, hors délai de jouissance. La fréquence réelle des versements peut varier.",
+              ],
+            ],
+          )}
+        />
 
               {taxEstimateAvailable && netAnnual !== null && netMonthly !== null ? (
                 <>

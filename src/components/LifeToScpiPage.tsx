@@ -1,3 +1,4 @@
+import Presentation, { series, money } from './Presentation';
 import React, { useState, useEffect } from 'react';
 import { CALENDLY_URL } from '../config/calendly';
 
@@ -1257,6 +1258,25 @@ const LifeToScpiSimulator: React.FC = () => {
               Comparaison basée sur vos paramètres
             </p>
           </div>
+        {pctResteFondsEuros>=0 && inputs.montantActuel>0 && <Presentation
+          topic="Fonds en euros et SCPI"
+          context={money(inputs.montantActuel) + " · " + inputs.horizon + " ans"}
+          slides={series(
+            results.map((r) => r.titre.replace("dans votre assurance-vie", "en assurance-vie")),
+            [
+              [
+                "Quel capital final ?",
+                results.map((r) => r.capitalFinal),
+                "Les montants investis, les risques et les conditions de retrait dépendent du scénario.",
+              ],
+              [
+                "Quels flux annuels ?",
+                results.map((r) => r.revenusAnnuels),
+                "Revenus ou retraits selon les paramètres choisis. Pour le crédit, le flux tient compte des échéances.",
+              ],
+            ],
+          )}
+        />}
 
           {/* BLOC SYNTHÈSE : 2 cartes comparatives */}
           {(() => {

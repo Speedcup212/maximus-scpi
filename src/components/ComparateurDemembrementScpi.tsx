@@ -1,3 +1,4 @@
+import Presentation, { series } from './Presentation';
 import React, { useState, useMemo, useEffect } from 'react';
 import { TrendingUp, Building2, PieChart as PieChartIcon, Info, ArrowRight } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
@@ -954,6 +955,42 @@ const ComparateurDemembrementScpi: React.FC = () => {
           <span className="w-10 h-10 bg-orange-500 text-white rounded-full flex items-center justify-center mr-3">3</span>
           Résultats comparatifs
         </h2>
+        <Presentation
+          topic="Comparatif démembrement"
+          context={"Horizon · " + inputs.horizonTotal + " ans"}
+          slides={series(
+            ["Pleine propriété", "Nue-propriété", ...(results.usufruit ? ["Usufruit"] : [])],
+            [
+              [
+                "Quel capital de départ ?",
+                [
+                  results.pleinePropriete,
+                  results.nuePropriete,
+                  ...(results.usufruit ? [results.usufruit] : []),
+                ].map((r) => r.capitalInitialDebourse),
+                "Les droits acquis et les montants réellement investis diffèrent selon le scénario.",
+              ],
+              [
+                "Quels revenus nets par an ?",
+                [
+                  results.pleinePropriete,
+                  results.nuePropriete,
+                  ...(results.usufruit ? [results.usufruit] : []),
+                ].map((r) => r.revenusNetsAnnuelsMoyens),
+                "Revenus annuels moyens sur l’horizon retenu, y compris les périodes sans distribution.",
+              ],
+              [
+                "Quel capital final ?",
+                [
+                  results.pleinePropriete,
+                  results.nuePropriete,
+                  ...(results.usufruit ? [results.usufruit] : []),
+                ].map((r) => r.capitalFinalNet),
+                "Capital final net du scénario. Les revenus encaissés sont présentés séparément.",
+              ],
+            ],
+          )}
+        />
 
         <div className="bg-blue-900/20 border border-blue-500/30 rounded-lg p-4 mb-6">
           <p className="text-sm text-gray-300">

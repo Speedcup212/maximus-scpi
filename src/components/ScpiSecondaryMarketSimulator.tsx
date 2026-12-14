@@ -1,3 +1,4 @@
+import Presentation, { series } from './Presentation';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -597,6 +598,38 @@ const ScpiSecondaryMarketSimulator: React.FC = () => {
             </section>
           ) : (
             <section className="space-y-5">
+        <Presentation
+          topic="Revente SCPI"
+          context={selected.name}
+          slides={series(
+            ["Contrôles disponibles", "Contrôles prévus"],
+            [
+              [
+                "Les données sont-elles complètes ?",
+                [diagnostic.criticalAvailable, diagnostic.criticalTotal],
+                "Fiabilité des données · " +
+                  diagnostic.reliability.label +
+                  ". Cet indicateur ne mesure pas la liquidité des parts.",
+                "",
+              ],
+            ],
+          ).concat(
+            diagnostic.lifecycle === "normal" && diagnostic.sourceDocument && diagnostic.currentExitPrice != null
+              ? series(
+                  [diagnostic.mode === "secondary_market" ? "Dernière exécution" : "Prix de retrait"],
+                  [
+                    [
+                      "Quel repère par part ?",
+                      [diagnostic.currentExitPrice],
+                      "Repère publié " +
+                        (diagnostic.sourcePeriod || "") +
+                        ". Le prix et le délai de vente ne sont pas garantis.",
+                    ],
+                  ],
+                )
+              : [],
+          )}
+        />
               <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-950">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div>
