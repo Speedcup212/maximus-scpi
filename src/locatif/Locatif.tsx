@@ -1,3 +1,4 @@
+import { ApportRapide } from "./ApportRapide";
 import * as seo from "./seo.mjs";
 import { Workspace } from "./Workspace";
 import { Contact, measure } from "./Contact";
@@ -133,6 +134,7 @@ function download(
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 export default function Locatif({ onContact }: { onContact: () => void }) {
+  const [cashKey, resetCash] = useState(0);
   const [personal, set] = useState({ ...defaults, managementView: 1 });
   const [profile, switchTo] = useState(1);
   const [stress, shock] = useState(false);
@@ -179,6 +181,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
       )
     )
       throw Error("La référence du fonds a changé. Vérifiez le catalogue.");
+    resetCash(k => k + 1);
     set(x.personal);
     switchTo(x.profile);
     shock(x.stress);
@@ -637,6 +640,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
             ))}
             <button
               onClick={() => {
+                resetCash(k => k + 1);
                 set({ ...defaults, managementView: 1 });
                 setCadence({});
                 setRates({});
@@ -816,6 +820,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
           experts restent actifs en mode rapide. Capital et liquidité non
           garantis.
         </p>
+        {!!p.credit && <ApportRapide key={cashKey} p={p} apply={patch => set(prev => ({...prev, ...patch}))} />}
         <div className="fields basics">
           {field("capital", "Apport disponible (€)", 1e8, 1)}
           {mode("credit", "Financement", "Comptant", "À crédit")}

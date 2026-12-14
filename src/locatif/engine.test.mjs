@@ -432,3 +432,40 @@ test("Comparaison au comptant : prix et travaux calculés sans prêt", () => {
   assert.match(b[1][2], /139.535 €/u);
   assert.match(b[3][2], /10.553 €/u);
 });
+
+import { apport } from "./apport.ts";
+test("Apport rapide • prix hors frais et prêt conservés",()=>{
+  const a=apport(defaults,150000,7.5,1,false,900);
+  assert.equal(a.acquisition,11250);
+  assert.equal(a.patch.capital,13650);
+  assert.equal(a.patch.total,163650);
+  assert.equal(a.patch.guarantee,1500);
+  const p={...defaults,...a.patch};
+  close(finance(p,0).price,150000);
+  for(const k of [0,1,2]){close(finance(p,k).debt,150000);project(p,k)}
+  close(finance(p,2).price,161250);
+});
+test("Apport rapide • devis, travaux, agence, mobilier, même bien",()=>{
+  for(const same of [0,1]){
+    const p={...defaults,same,lease:1,managementView:1-same,works:9000,agency:2500,distinct:1,downLM:42000};
+    const a=apport(p,200000,2.5,1820,true,900);
+    assert.equal(a.patch.capital,24220);
+    const next={...p,...a.patch};
+    close(finance(next,1).price,200000);
+    close(finance(next,1).debt,200000);
+    if(same)close(finance(next,0).price,200000);
+    for(const k of [0,1,2])project(next,k);
+  }
+});
+test("Apport rapide • changement de prix et arrondis",()=>{
+  const a=apport(defaults,210000,8,1.5,false,900);
+  assert.equal(a.patch.guarantee,3150);
+  assert.equal(a.patch.capital,20850);
+  const b=apport(defaults,123456.78,7.5,1,false,900);
+  assert.equal(b.patch.capital,11393.83);
+  close(b.patch.total-b.patch.capital,123456.78);
+});
+test("Apport rapide • refus des montants et taux incorrects",()=>{
+  for(const x of [NaN,0,-1,1e8,Infinity])assert.equal(apport(defaults,x,7.5,1,false,900),null);
+  for(const x of [NaN,-1,101])assert.equal(apport(defaults,150000,7.5,x,false,900),null);
+});

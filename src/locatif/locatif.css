@@ -437,3 +437,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+.loc .loc-cash { margin: 14px 0; border: 1px solid var(--line); padding: 12px; border-radius: 12px; background: #0d94880a; }
+.loc .loc-cash > span { display: inline-block; font-size: 13px; margin: 6px; }
+.loc .loc-cash button { background: #087267; color: white; border-color: #108879; white-space: normal; max-width: 100%; }
+.loc .loc-cash button:hover { background: #06594f; }
+.loc .cash-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px,100%),1fr)); gap: 8px; }
+.loc .cash-summary div { border: 1px solid var(--line); padding: 10px; font-size: 13px; border-radius: 9px; }
+.loc .cash-summary b { display: block; font-size: 17px; }
+.loc .cash-summary .cash-total { background: #087267; color: white; }
+.loc .loc-cash .fields { grid-template-columns: repeat(auto-fit,minmax(min(165px,100%),1fr)); }
