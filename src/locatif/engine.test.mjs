@@ -504,3 +504,27 @@ test("Prix des parts central · composition annuelle sans hausse des dividendes"
   close(a.last.Gain - b.last.Gain, 174240 * (1.005 ** 15 - 1));
   close(run(central).last.Gain, run(flat).last.Gain);
 });
+
+import { equalEffort } from "./engine.ts";
+test("Effort identique · budgets variables, excédents et intérêts en fin d’année", () => {
+  const p = { ...defaults, alternative: 2 };
+  const rows = [[-100, 50, -20], [-80, 10, -70], [20, 0, -30]].map(flows => ({
+    rows: flows.map(Flux => ({ Flux })), last: { Récupérable: 1000 },
+  }));
+  const r = equalEffort(p, rows);
+  close(r.contributions, 170);
+  close(r.totals[0], 1101);
+  close(r.savings[1], (20 * 1.02 + 10) * 1.02);
+  close(r.savings[2], 120 * 1.02 ** 2 + 40);
+});
+test("Effort identique · zéro intérêt et budget fixe sans double compte", () => {
+  for (const equal of [0, 1]) {
+    const p = preset({ ...defaults, managementView: 1, equal, budget: 1200, alternative: equal ? 2 : 0 }, 1);
+    const rows = [0, 1, 2].map(k => run(p, k));
+    const r = equalEffort(p, rows);
+    rows.forEach((v, i) => {
+      close(r.totals[i], p.capital + r.contributions + v.last.Gain);
+      if (equal) close(r.totals[i], v.last.Total);
+    });
+  }
+});

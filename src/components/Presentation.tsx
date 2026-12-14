@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Clapperboard,
+  Info,
   ChevronLeft,
   ChevronRight,
   X,
@@ -15,6 +16,7 @@ import "./presentation.css";
 type Figure = number | null | undefined;
 type Slide = {
   context?: string;
+  info?: string;
   title: string;
   note: string;
   labels: string[];
@@ -89,6 +91,11 @@ function Studio({
   const [error, warn] = useState("");
   const slide = slides[index],
     last = slides.length - 1;
+  const [explaining, explain] = useState(false);
+  function toggleInfo() {
+    play(false);
+    explain(!explaining);
+  }
   const signed = slide.values.some((v) => v != null && v < 0);
   const max = Math.max(
     0,
@@ -97,10 +104,12 @@ function Studio({
     ),
   );
   function jump(i: number) {
+    explain(false);
     play(false);
     go(Math.max(0, Math.min(last, i)));
   }
   function run() {
+    explain(false);
     if (index === last && !auto) go(0);
     play(!auto);
   }
@@ -174,7 +183,7 @@ function Studio({
           });
       }
     }
-  }, [wide, cam, index]);
+  }, [wide, cam, index, explaining]);
   useEffect(() => {
     if (!auto) return;
     if (index === last) {
@@ -186,6 +195,7 @@ function Studio({
   }, [index, auto, last]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if ((e.key === " " || e.key === "Enter") && e.target instanceof HTMLButtonElement && e.target.hasAttribute("data-film-info")) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const k = e.key.toLowerCase();
       if (
@@ -200,6 +210,8 @@ function Studio({
       else if (k === "home") jump(0);
       else if (k === "end") jump(last);
       else if (/^[1-9]$/.test(k) && +k <= last + 1) jump(+k - 1);
+      else if (k === "i" && slide.info) toggleInfo();
+      else if (k === "escape" && explaining) explain(false);
       else if (k === "h") setClean(!clean);
       else if (k === "v") setCam(!cam);
       else if (k === "f") void full();
@@ -365,7 +377,7 @@ function Studio({
                 );
               })}
             </div>
-            <div className="mxfilm-note">{slide.note}</div>
+            <div className="mxfilm-note">{explaining && slide.info ? slide.info : slide.note}</div>
           </div>
           {cam && (
             <div className="mxfilm-camera" aria-hidden="true">
@@ -399,6 +411,18 @@ function Studio({
             >
               <ChevronRight size={18} />
             </button>
+            {slide.info && (
+              <button
+                type="button"
+                data-film-info=""
+                aria-label="Expliquer le calcul à effort identique"
+                title="Expliquer le calcul (I)"
+                aria-pressed={explaining}
+                onClick={toggleInfo}
+              >
+                <Info size={19} aria-hidden="true" />
+              </button>
+            )}
             {last > 0 && (
               <button type="button" aria-pressed={auto} onClick={run}>
                 {auto ? <Pause size={16} /> : <Play size={16} />}

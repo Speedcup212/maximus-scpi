@@ -202,7 +202,6 @@ export function validated(raw: Inputs): Inputs {
     ] as const)
       p[key] = defaults[key];
   if (!p.equal) p.budget = defaults.budget;
-  if (!p.same && !p.distinct && !p.equal) p.alternative = defaults.alternative;
   if (!p.ifiOn) {
     p.wealth = 0;
     p.ifiShare = 100;
@@ -870,5 +869,21 @@ export function project(
     roi:
       (last.Gain / (p.capital + (p.equal ? p.budget * 12 * p.years : effort))) *
       100,
+  };
+}
+
+// Cash flows are annual. Liquid proceeds already include unused initial
+// capital and reserves, but exclude the fixed-budget savings account.
+export function equalEffort(p: Inputs, results: ReturnType<typeof project>[]) {
+  const budgets = results[0].rows.map((_, i) =>
+    p.equal ? p.budget * 12 : Math.max(0, ...results.map(r => -r.rows[i].Flux)),
+  );
+  const savings = results.map(r => p.equal ? r.last.Placement :
+    r.rows.reduce((balance, year, i) =>
+      balance * (1 + p.alternative / 100) + (budgets[i] + year.Flux), 0));
+  return {
+    contributions: budgets.reduce((sum, amount) => sum + amount, 0),
+    savings,
+    totals: results.map((r, i) => r.last.Récupérable + savings[i]),
   };
 }
