@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   LineChart,
   Line,
@@ -118,6 +118,50 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
       switchTo(3);
     } else set((old) => ({ ...old, [key]: x }));
   };
+  const [hint, setHint] = useState<{
+    key: Key;
+    pinned: boolean;
+    offset: number;
+    above: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (!hint) return;
+    function close() {
+      setHint(null);
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") close();
+    }
+    function outside(e: Event) {
+      if (!(e.target instanceof Element && e.target.closest(".loc .reference")))
+        close();
+    }
+    document.addEventListener("keydown", escape);
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("resize", close);
+    };
+  }, [hint]);
+  function reveal(key: Key, button: HTMLElement, pinned: boolean) {
+    const rect = button.getBoundingClientRect();
+    const width = Math.min(272, window.innerWidth - 32);
+    const left = Math.max(
+      16,
+      Math.min(
+        window.innerWidth - width - 16,
+        rect.left + (rect.width - width) / 2,
+      ),
+    );
+    setHint({
+      key,
+      pinned,
+      offset: left - rect.left,
+      above: rect.bottom + 180 > window.innerHeight && rect.top > 180,
+    });
+  }
   function field(
     key: Key,
     label: string,
@@ -144,8 +188,9 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
                 : key === "condo"
                   ? "Selon le décompte du syndic"
                   : null;
+    const active = hint?.key === key;
     return (
-      <div key={key}>
+      <div key={key} className="numberCell">
         <label>
           {label}
           <input
@@ -157,19 +202,66 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
             onChange={(e) => change(key, e.target.valueAsNumber)}
           />
         </label>
-        {expert && guide && <div className="guide">{guide}</div>}
-        {expert && signal && (
-          <details className="signal" data-level={signal.level}>
-            <summary title="Afficher les seuils du modèle">
-              {signal.label} · modèle ⓘ
-            </summary>
-            <p>
-              Prudent / central / optimiste ·{" "}
-              {signal.range.map((x) => x + " %").join(" / ")}. Hypothèses
-              fictives MaximusSCPI du 14/12/2026. Hors de cet intervalle,
-              vérifiez la saisie.
-            </p>
-          </details>
+        {expert && (guide || signal) && (
+          <div className="guide">
+            <span>
+              {guide || "Scénario central · " + signal?.range[1] + " %"}
+            </span>
+            {signal && (
+              <span
+                className="reference"
+                onPointerLeave={() => {
+                  if (active && !hint.pinned) setHint(null);
+                }}
+              >
+                <button
+                  type="button"
+                  className="badge"
+                  data-level={signal.level}
+                  aria-label={"Repères · " + label + " · " + signal.label}
+                  aria-expanded={active}
+                  aria-describedby={active ? "ref-" + key : undefined}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === "mouse" && !hint?.pinned)
+                      reveal(key, e.currentTarget, false);
+                  }}
+                  onFocus={(e) => {
+                    if (e.currentTarget.matches(":focus-visible"))
+                      reveal(key, e.currentTarget, false);
+                  }}
+                  onBlur={() => {
+                    if (active) setHint(null);
+                  }}
+                  onClick={(e) => {
+                    if (active && hint.pinned) setHint(null);
+                    else reveal(key, e.currentTarget, true);
+                  }}
+                >
+                  {signal.label} <span aria-hidden="true">ⓘ</span>
+                </button>
+                {active && (
+                  <span
+                    role="tooltip"
+                    id={"ref-" + key}
+                    className={"tip" + (hint.above ? " above" : "")}
+                    style={{ left: hint.offset }}
+                  >
+                    <strong>Hypothèses du simulateur</strong>
+                    {signal.range.map((x, i) => (
+                      <span key={i}>
+                        {profiles[i]}
+                        <em>{x} %</em>
+                      </span>
+                    ))}
+                    <span>
+                      Hors de cette plage, vérifiez la saisie. Seuils fictifs du
+                      14/12/2026.
+                    </span>
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
         )}
       </div>
     );
@@ -324,7 +416,10 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
               <button
                 key={m}
                 aria-pressed={expert === !!i}
-                onClick={() => show(!!i)}
+                onClick={() => {
+                  setHint(null);
+                  show(!!i);
+                }}
               >
                 {m}
               </button>
@@ -421,7 +516,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
           experts restent actifs en mode rapide. Capital et liquidité non
           garantis.
         </p>
-        <div className="fields">
+        <div className="fields basics">
           {field("capital", "Apport disponible (€)", 1e8, 1)}
           {mode("credit", "Financement", "Comptant", "À crédit")}
           {!!p.credit && (
@@ -432,17 +527,23 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
             </>
           )}
           {field("years", "Horizon (5 à 30 ans)", 30, 5, 1)}
-          <TMISelector value={p.tmi} onChange={(x) => change("tmi", x)} />
-          {percent("bare", "Rendement brut nu")}
-          {percent("furnished", "Rendement brut meublé")}
-          {percent("distribution", "Distribution SCPI projetée")}
-          {mode("equal", "Comparaison", "A · Même apport", "B · Même budget")}
+          <TMISelector
+            label="TMI du foyer"
+            value={p.tmi}
+            onChange={(x) => change("tmi", x)}
+          />
+          {mode("equal", "Comparaison", "Même apport", "Même budget")}
           {!!p.equal && (
             <>
               {field("budget", "Épargne par mois (€)")}
               {percent("alternative", "Placement net annuel", -50)}
             </>
           )}
+        </div>
+        <div className="fields returns">
+          {percent("bare", "Rendement brut nu")}
+          {percent("furnished", "Rendement brut meublé")}
+          {percent("distribution", "Distribution SCPI projetée")}
         </div>
         <p>
           {p.equal
