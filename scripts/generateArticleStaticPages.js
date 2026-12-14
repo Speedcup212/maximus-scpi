@@ -1013,7 +1013,9 @@ const generateLLMsTxt = (articles) => {
   // Grouper par catégorie
   const byCategory = {};
   articles.forEach(a => {
-    const cat = a.category || 'guides';
+    // Une édition approuvée peut porter un libellé français au lieu du slug de catégorie.
+    const approvedGuide = approvedEditorial.articles?.some(item => item.slug === a.slug);
+    const cat = approvedGuide && !categoryOrder.includes(a.category) ? 'guides' : (a.category || 'guides');
     if (!byCategory[cat]) byCategory[cat] = [];
     byCategory[cat].push(a);
   });
