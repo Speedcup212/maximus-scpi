@@ -852,6 +852,7 @@ export function project(
     lots,
     unused,
     invested,
+    withdrawal: sc ? withdrawal : null,
     debt,
     tri,
     realTri,

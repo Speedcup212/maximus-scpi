@@ -14,6 +14,7 @@ import "./presentation.css";
 
 type Figure = number | null | undefined;
 type Slide = {
+  context?: string;
   title: string;
   note: string;
   labels: string[];
@@ -308,7 +309,7 @@ function Studio({
             <div className="mxfilm-title" role="heading" aria-level={2}>
               {slide.title}
             </div>
-            <div className="mxfilm-context">{context}</div>
+            <div className="mxfilm-context">{slide.context ?? context}</div>
             <div className="mxfilm-rows" data-count={slide.values.length}>
               {slide.values.map((v, i) => {
                 const pct =
