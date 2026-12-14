@@ -125,6 +125,26 @@ export async function makeReport(
     );
     y += 3;
   }
+  if (
+    p.managementView &&
+    typeof results[0] !== "string" &&
+    typeof results[1] !== "string"
+  ) {
+    const cost = results[0].last.Gain - results[1].last.Gain,
+      time = (p.hours - p.delegatedHours) * 12 * p.years;
+    line(
+      "Délégation / écart net par rapport au direct " +
+        money(-cost) +
+        " / temps libéré " +
+        time.toLocaleString("fr-FR") +
+        " h" +
+        (time > 0 && cost > 0
+          ? " / seuil " +
+            (cost / time).toFixed(2).replace(".", ",") +
+            " € par heure"
+          : ""),
+    );
+  }
   line("Limites de la projection", true);
   line(
     "Fiscalité " +
@@ -133,6 +153,11 @@ export async function makeReport(
   );
   if (thresholds.length) {
     page("Seuils indicatifs");
+    line(
+      p.credit
+        ? "Prix à loyer fixe et financement variable. Travaux financés par crédit supplémentaire."
+        : "Prix plafonné à l’enveloppe disponible. Solde non rémunéré. Travaux couverts par un apport complémentaire.",
+    );
     for (const row of thresholds) line(row.join("   /   "));
   }
   page("Hypothèses saisies");

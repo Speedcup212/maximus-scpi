@@ -106,7 +106,12 @@ export function limits(
             false,
             Math.max(1, (p.capital - fees + 1) / (1 + p.notary / 100)),
           )
-        : "Activer le crédit",
+        : edge(
+            (p.capital - fees) / (1 + p.notary / 100),
+            (x) => g({ capital: x * (1 + p.notary / 100) + fees }),
+            false,
+            1,
+          ),
     ]);
     const vacancy = Array.from({ length: 13 }, (_, i) => 12 - i).find((n) =>
       g({ vacancy: (n * 100) / 12, agencyVacancy: (n * 100) / 12 }),
@@ -123,7 +128,9 @@ export function limits(
         ? edge(Math.max(p.total, 50000), (x) =>
             g({ works: p.works + x, total: p.total + x }),
           )
-        : "Activer le crédit",
+        : edge(p.capital, (x) =>
+            g({ works: p.works + x, capital: p.capital + x }),
+          ),
     ]);
     const td = edge(
       2000,

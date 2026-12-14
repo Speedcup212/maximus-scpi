@@ -162,8 +162,9 @@ export function Workspace({
         <h2>Jusqu’où puis-je investir ?</h2>
         <p>
           Les seuils comparent l’enrichissement nominal au terme choisi. Le prix
-          maximal conserve le loyer saisi et fait varier le crédit. La capacité
-          suppose que les excédents restent disponibles.
+          maximal conserve le loyer saisi. Au comptant, il est limité à votre
+          enveloppe, avec un solde non rémunéré. La capacité suppose que les
+          excédents restent disponibles.
         </p>
         <div className="fields">
           <label>
@@ -230,8 +231,9 @@ export function Workspace({
             <p>
               Recherche numérique sur une plage bornée. Les seuils fiscaux et
               les parts entières peuvent créer des discontinuités. Estimation de
-              trésorerie hors critères d’octroi bancaire. Le seuil de travaux
-              suppose un emprunt additionnel.
+              trésorerie hors critères d’octroi bancaire. À crédit, le seuil de
+              travaux suppose un emprunt additionnel. Au comptant, les travaux
+              nécessitent une épargne supplémentaire.
             </p>
           </>
         )}

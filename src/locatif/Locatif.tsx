@@ -1744,7 +1744,10 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
                 <p>
                   La délégation compense son coût économique à partir de{" "}
                   <b>
-                    {fmt(
+                    {new Intl.NumberFormat("fr-FR", {
+                      style: "currency",
+                      currency: "EUR",
+                    }).format(
                       (results[0].last.Gain - results[1].last.Gain) /
                         ((p.hours - p.delegatedHours) * 12 * p.years),
                     )}{" "}

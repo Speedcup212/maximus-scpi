@@ -414,3 +414,21 @@ test("Seuils et partage local sans exécution de paramètres inconnus", () => {
   const result = limits(p, [], false, [run(p), run(p, 1), run(p, 2)], 600, 0);
   assert.equal(result.length, 13);
 });
+test("Comparaison au comptant : prix et travaux calculés sans prêt", () => {
+  const p = { ...defaults, credit: 0, managementView: 1, capital: 150000 };
+  const a = limits(p, [], false, [run(p), run(p, 1), run(p, 2)], 600, 0);
+  assert.equal(a.length, 10);
+  assert.ok(a.every((row) => !row[2].includes("crédit")));
+  assert.equal(a[1][2], "Aucun point admissible");
+  const high = { ...p, bare: 7 };
+  const b = limits(
+    high,
+    [],
+    false,
+    [run(high), run(high, 1), run(high, 2)],
+    600,
+    0,
+  );
+  assert.match(b[1][2], /139.535 €/u);
+  assert.match(b[3][2], /10.553 €/u);
+});
