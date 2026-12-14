@@ -1,6 +1,6 @@
 // France, résident affilié en France. Sources et périmètre dans README.md.
 export const law = {
-  version: "14/12/2026 • v1",
+  version: "14/12/2026 • V5",
   foncier: 0.172,
   bic: 0.186,
   microF: 15000,
@@ -40,8 +40,8 @@ export function sale(profit: number, years: number) {
 }
 export class Losses {
   buckets: { year: number; amount: number }[] = [];
-  apply(year: number, income: number) {
-    this.buckets = this.buckets.filter((b) => year - b.year <= law.expiry);
+  apply(year: number, income: number, expiry = law.expiry) {
+    this.buckets = this.buckets.filter((b) => year - b.year <= expiry);
     if (income < 0) this.buckets.push({ year, amount: -income });
     let base = Math.max(income, 0);
     for (const b of this.buckets) {
@@ -55,3 +55,15 @@ export class Losses {
     return this.buckets.reduce((a, b) => a + b.amount, 0);
   }
 }
+
+// CGI 977 • barème avant plafonnement et réductions, hors dettes particulières.
+export function ifi(v: number) {
+  if (v <= 1300000) return 0;
+  const limits = [800000, 1300000, 2570000, 5000000, 10000000, Infinity];
+  const amount = [0.005, 0.007, 0.01, 0.0125, 0.015].reduce(
+    (a, r, i) => a + r * Math.max(0, Math.min(v, limits[i + 1]) - limits[i]),
+    0,
+  );
+  return amount - (v < 1400000 ? 17500 - 0.0125 * v : 0);
+}
+export const deductibleCSG = 0.068;

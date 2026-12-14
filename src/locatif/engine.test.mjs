@@ -235,3 +235,182 @@ test("Stress sur portefeuille réel et vacance plafonnée", () => {
   close(r.last.Brut, ref.last.Brut * 0.8);
   close(project({ ...defaults, vacancy: 70 }, 0, [], true).last.Brut, 0);
 });
+import { annualRent, finance, validated } from "./engine.ts";
+import { ifi } from "./fiscal.ts";
+import { limits } from "./decision.ts";
+import { unpack, pack } from "./session.ts";
+test("Mandat nul • même actif, même dette et mêmes flux dans les deux baux", () => {
+  for (const lease of [0, 1])
+    for (const concierge of [0, 1]) {
+      const p = {
+        lease,
+        concierge,
+        managementView: 1,
+        serviceRate: 0,
+        management: 0,
+        distinct: 1,
+        downLM: 42000,
+        termLM: 15,
+        rateLM: 4.2,
+      };
+      const a = run(p),
+        b = run(p, 1);
+      close(a.invested, b.invested);
+      close(a.debt, b.debt);
+      close(a.last.Gain, b.last.Gain);
+      close(a.tri, b.tri);
+    }
+});
+test("Commission sur loyers encaissés, forfait et coût de gestion du temps", () => {
+  const p = {
+    managementView: 1,
+    concierge: 1,
+    serviceRate: 10,
+    serviceFixed: 230,
+    serviceOnce: 140,
+    hours: 3,
+    delegatedHours: 1,
+    hourValue: 20,
+  };
+  const a = run(p),
+    b = run(p, 1);
+  close(a.managementCost, 0);
+  close(b.rows[0].Gestion, b.rows[0].Brut * 0.1 + 370);
+  close(b.last.Gestion, b.last.Brut * 0.1 + 230);
+  close(a.last.Gain - a.economic, 10800);
+  close(b.last.Gain - b.economic, 3600);
+  assert.ok(b.last.Gain < a.last.Gain);
+});
+test("Même bien et capital non consommé", () => {
+  for (const credit of [0, 1]) {
+    const p = { ...defaults, same: 1, credit };
+    close(finance(p, 0).price, finance(p, 1).price);
+    close(
+      credit ? finance(p, 1).debt - finance(p, 0).debt : finance(p, 0).spare,
+      5000,
+    );
+  }
+});
+test("Loyer verrouillé et champ crédit masqué", () => {
+  const p = { ...defaults, lockBare: 1, rentBare: 800, works: 20000 };
+  close(annualRent(p, 0), 9600);
+  close(annualRent({ ...p, works: 0 }, 0), 9600);
+  assert.ok(validated({ ...p, credit: 0, term: NaN }).term > 0);
+});
+test("Micro-BIC • récupération des charges et absence de double gain au réel", () => {
+  const p = { vacancy: 0, unpaid: 0, bicMicro: 1 };
+  const a = run(p, 1),
+    b = run({ ...p, refactured: 1200 }, 1);
+  close(a.rows[0].Net - b.rows[0].Net, 291.6);
+  close(
+    run({ ...p, bicMicro: 0 }, 1).last.Gain,
+    run({ ...p, bicMicro: 0, refactured: 1200 }, 1).last.Gain,
+  );
+});
+test("Déficit global reporté, imputé et expiré indépendamment du foncier", () => {
+  const p = {
+    credit: 0,
+    capital: 100000,
+    works: 10000,
+    deduct: 10000,
+    global: 0,
+  };
+  const a = run(p),
+    b = run({ ...p, useNext: 1, globalNext: 20000 });
+  close(a.rows[0].Déficits, 0);
+  assert.ok(a.rows[6].ReportGlobal > 0);
+  close(a.rows[7].ReportGlobal, 0);
+  close(b.rows[0].ReportGlobal, b.rows[1].GlobalUtilisé);
+});
+test("Quatre mois de jouissance et besoin temporaire", () => {
+  const r = run({ equal: 1, budget: 400 }, 2);
+  close(r.peak, 4 * (r.rows[0].Mensualité - 400));
+  close(r.monthly[3].Encaissement, 0);
+  assert.ok(r.monthly[4].Encaissement > 0);
+});
+test("Différé partiel et total, réconciliation des 240 échéances", () => {
+  for (const fullGrace of [0, 1]) {
+    const r = run({ fullGrace, grace: 12, years: 20 });
+    close(r.rows[0].Dette, 150000 * (fullGrace ? (1 + 0.035 / 12) ** 12 : 1));
+    close(r.last.Dette, 0);
+    for (const x of r.rows)
+      close(
+        r.monthly
+          .slice((x.Année - 1) * 12, x.Année * 12)
+          .reduce((a, b) => a + b.Flux, 0),
+        x.Flux,
+      );
+  }
+});
+test("IFI, TMI future et décalage CSG", () => {
+  close(ifi(1300000), 0);
+  close(ifi(1350000), 2225);
+  const r = run(
+    { ...flat, retire: 2, nextTmi: 11, csg: 1, ifiOn: 1, wealth: 1300000 },
+    2,
+  );
+  close(r.rows[0].ÉconomieCSG, 0);
+  close(r.rows[1].ÉconomieCSG, 5000 * 0.068 * 0.11);
+  close(r.rows[1].TMI, 11);
+  close(r.rows[0].IFI, ifi(1400000));
+});
+test("Travaux programmés • aucun cumul entre réserve utilisée et sortie", () => {
+  const a = run({ event1: 5, amount1: 12000, event2: 8, amount2: 4500 });
+  close(run().last.Gain - a.last.Gain, 16500);
+  close(a.rows[4].RéserveUtilisée, 1200);
+});
+test("Retrait bloqué, coût de portage et décote unique", () => {
+  const a = run({}, 2),
+    b = run({ delaySale: 24 }, 2);
+  close(b.monthly.length, 204);
+  close(a.last.Gain - b.last.Gain, b.last.Portage);
+  assert.ok(b.tri < a.tri);
+  close(run({ ...flat, slippage: 20 }, 2).last.Total, 80000);
+});
+test("Fonds, fréquence et ventilation par source", () => {
+  const r = project({ ...defaults, ...flat }, 2, [
+    {
+      price: 100,
+      withdraw: 100,
+      minimum: 100,
+      france: 50,
+      weight: 100,
+      delay: 0,
+      name: "T",
+      yieldRate: 6,
+      cadence: 3,
+      zones: [{ name: "Pays", local: 15, method: 1, residual: 5, share: 50 }],
+    },
+  ]);
+  close(r.monthly[0].Encaissement, 0);
+  close(r.monthly[2].Encaissement, 1500);
+  close(r.last.Étranger, 450);
+  close(r.last.IR, 1050);
+});
+test("Inflation et capitalisation séparée", () => {
+  const p = { ...flat, reinvest: 1, netReinvest: 0, inflation: 2 };
+  const a = run(p, 2);
+  close(a.last.Gain, run(flat, 2).last.Gain);
+  close(a.last.Flux, 0);
+  close(a.realTri, 100 * ((1 + a.tri / 100) / 1.02 - 1));
+});
+test("Seuils et partage local sans exécution de paramètres inconnus", () => {
+  const p = { ...defaults, managementView: 1 };
+  const s = {
+    personal: p,
+    profile: 1,
+    stress: false,
+    place: "Meylan",
+    ids: [],
+    real: false,
+    weights: [],
+    rules: {},
+    rates: {},
+    cadence: {},
+    manual: "",
+  };
+  close(unpack(pack(s), []).personal.managementView, 1);
+  assert.throws(() => unpack(pack({ ...s, ids: [999], weights: [100] }), []));
+  const result = limits(p, [], false, [run(p), run(p, 1), run(p, 2)], 600, 0);
+  assert.equal(result.length, 13);
+});
