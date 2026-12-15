@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import cohort from '../data/certified_scpi_cohort.json';
 import { buildSurveillanceSignals, getSurveillanceStatus, observedAxes, statusLabels,
@@ -52,7 +52,7 @@ export function RiskPanel({ row, source }: Partial<Snapshot>) {
 }
 
 export default function RiskRadar({ slug }: { slug: string }) {
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [snapshot, setSnapshot] = React.useState<Snapshot | null>(null);
   useEffect(() => {
     let active = true;
     setSnapshot(null);

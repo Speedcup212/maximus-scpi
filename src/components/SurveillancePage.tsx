@@ -199,9 +199,12 @@ const SurveillancePage: React.FC = () => {
             </p>
           </div>
 
+          {!loading && <p className="mt-3 text-sm text-slate-300">
+            {dashboardRows.length ? dashboardRows.length + ' dossiers accessibles sur ' + certifiedSlugSet.size + '. Un dossier inaccessible ou sans indicateur admissible reste non documenté.' : 'Données de surveillance indisponibles.'}
+          </p>}
           <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             {[
-              ['SCPI surveillées', counts.total, 'text-sky-300'],
+              ['SCPI de référence', counts.total, 'text-sky-300'],
               ['Vigilances fortes', counts.critical, 'text-rose-300'],
               ['À surveiller', counts.watch, 'text-amber-300'],
               ['Informations de suivi', counts.information, 'text-sky-300'],
