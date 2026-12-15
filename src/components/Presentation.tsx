@@ -15,6 +15,7 @@ import "./presentation.css";
 
 type Figure = number | null | undefined;
 type Slide = {
+  largeDetail?: boolean;
   context?: string;
   info?: string;
   title: string;
@@ -229,6 +230,7 @@ function Studio({
         jump(index - 1);
       else if (k === "home") jump(0);
       else if (k === "end") jump(last);
+      else if (k === "0" && last === 9) jump(last);
       else if (/^[1-9]$/.test(k) && +k <= last + 1) jump(+k - 1);
       else if (k === "i" && slide.info) toggleInfo();
       else if (k === "escape" && explaining) explain(false);
@@ -336,7 +338,7 @@ function Studio({
               />
             ))}
           </div>
-          <div className="mxfilm-content" key={index}>
+          <div className="mxfilm-content" data-large={slide.largeDetail} key={index}>
             <div className="mxfilm-topic">{topic}</div>
             <div className="mxfilm-title" role="heading" aria-level={2}>
               {slide.title}
