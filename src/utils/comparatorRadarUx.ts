@@ -10,7 +10,7 @@ const replaceLeafText = (block: HTMLElement) => {
 
     if (/^Rendement(?:\s+\d+)?$/.test(text)) replacement = 'Rendement';
     else if (/^Secteurs(?:\s+\d+)?$/.test(text)) replacement = 'Secteurs';
-    else if (/^Géographie(?:\s+\d+)?$/.test(text)) replacement = isMobile ? 'Géo.' : 'Géographie';
+    else if (/^(?:Géographie|Géo\.)(?:\s+\d+)?$/.test(text)) replacement = isMobile ? 'Géo.' : 'Géographie';
     else if (/^(?:Qualité|Solidité)(?:\s+\d+)?$/.test(text)) replacement = 'Qualité';
     else if (/^(?:Taille|Capitalisation|Capital\.)(?:\s+\d+)?$/.test(text)) {
       replacement = isMobile ? 'Capital.' : 'Capitalisation';

@@ -158,6 +158,12 @@ try{
            .find(el=>(el.textContent||'').includes('Score MaximusSCPI'))) &&
          Boolean(document.querySelector('.recharts-radar'));
     },{timeout:15000},name);
+    await page.waitForFunction(()=>{
+      const score=document.querySelector('[data-comparative-score]');
+      const risk=document.querySelector('[data-risk-panel]');
+      return score && risk && Number(getComputedStyle(score).order)===30 &&
+        Number(getComputedStyle(risk).order)===35;
+    },{timeout:10000});
     const expectedVr=Number(draft.scpi.find(x=>x.scpi_slug===slug)?.publishing_fields?.reconstitution_value);
     if(!Number.isFinite(expectedVr)||expectedVr<=0)throw Error('Sourced official VR absent in private draft');
     const inspected=await page.evaluate((n,fundSlug,officialVr)=>{

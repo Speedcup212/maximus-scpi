@@ -83,6 +83,7 @@ const ORDER_STYLES = `
   [${ORDER_ATTR}="10"] { order: 10; }
   [${ORDER_ATTR}="20"] { order: 20; }
   [${ORDER_ATTR}="30"] { order: 30; }
+  [${ORDER_ATTR}="35"] { order: 35; }
   [${ORDER_ATTR}="40"] { order: 40; }
   [${ORDER_ATTR}="50"] { order: 50; }
   [${ORDER_ATTR}="60"] { order: 60; }
