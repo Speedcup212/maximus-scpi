@@ -976,12 +976,11 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                     <strong>{fmt(parity.totals[i])}</strong>
                     <span>TRI net　{pct(r.tri)}</span>
                     <span>
-                      Flux moyen · an 1　{fmt(r.rows[0].Mensuel)}/mois
+                      Flux moyen (an 1) · {fmt(r.rows[0].Mensuel)}/mois
                     </span>
                     {cards[i].k === 2 && full(i) && (
                       <span>
-                        Année pleine · an {full(i).Année}　
-                        {fmt(full(i).Mensuel)}/mois
+                        {`Année pleine (an ${full(i).Année}) · ${fmt(full(i).Mensuel)}/mois`}
                       </span>
                     )}
                   </div>
