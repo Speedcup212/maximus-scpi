@@ -1,3 +1,4 @@
+import RiskRadar from '../RiskRadar';
 import React, { useState, useMemo, useEffect } from 'react';
 import { X, TrendingUp, PieChart, DollarSign, Calendar, BarChart3, AlertCircle, Clock, Shield, Tag, Building2, Percent, TrendingDown, CheckCircle2, Star, FileText, Newspaper, Plus } from 'lucide-react';
 import { SCPIExtended } from '../../data/scpiDataExtended';
@@ -396,6 +397,7 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
           </div>
         )}
 
+        <div className="px-6 pb-6"><RiskRadar slug={createSlugFromName(scpi.name)} /></div>
         {/* Radar MaximusSCPI — décomposition de la note */}
         {radarData.length > 0 && (
           <div className="px-6 pb-6">
@@ -407,12 +409,12 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
                     Radar MaximusSCPI
                   </h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Décomposition visuelle des cinq composantes de la note MaximusSCPI.
+                    Score comparatif · rendement jusqu’à 40 points sur 100. Ce score ne mesure pas le risque.
                   </p>
                 </div>
                 {effectiveScore != null && (
                   <div className="text-left sm:text-right">
-                    <div className="text-xs text-slate-500">Note globale</div>
+                    <div className="text-xs text-slate-500">Score comparatif</div>
                     <div className="text-xl font-bold text-white">{Math.round(effectiveScore)}/100</div>
                   </div>
                 )}

@@ -1,3 +1,4 @@
+import { annualRiskTrend } from '../../utils/annualRiskTrend';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CartesianGrid,
@@ -103,7 +104,7 @@ const ScpiTrajectoryPanel: React.FC<ScpiTrajectoryPanelProps> = ({ scpiSlug }) =
       setLoading(false);
     };
 
-    void load();
+    void load().catch(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
     };
@@ -321,6 +322,18 @@ const ScpiTrajectoryPanel: React.FC<ScpiTrajectoryPanelProps> = ({ scpiSlug }) =
             {history.length} périodes observées
           </div>
         </div>
+
+        {(['valeur_realisation_par_part','valeur_reconstitution_par_part'] as const).map(key => {
+          const trend = annualRiskTrend(annualRows, key);
+          if (!trend) return null;
+          return <div key={key} className="mb-3 rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">
+            <strong>{key === 'valeur_realisation_par_part' ? 'Réalisation' : 'Reconstitution'} par part</strong>
+            {' · '}{trend.change === 0 ? 'Stable' : trend.change < 0 ? 'Baisse' : 'Hausse'}
+            {trend.repeated ? ' sur deux intervalles annuels consécutifs' : ' sur le dernier intervalle annuel'}
+            {' · '}{formatSigned(trend.change,' %')} sur le dernier exercice.
+            {trend.periods.map(r => <a key={r.fiscal_year} className="ml-2 text-teal-300 underline" href={r.source_url} target="_blank" rel="noopener noreferrer">{r.fiscal_year}</a>)}
+          </div>;
+        })}
 
         <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">

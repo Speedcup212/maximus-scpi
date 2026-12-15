@@ -18,7 +18,7 @@ const replaceLeafText = (block: HTMLElement) => {
 
     if (text === 'Qualité') element.textContent = 'Solidité / valorisation';
     if (text === 'Taille') element.textContent = 'Capitalisation';
-    if (text === 'Note globale') element.textContent = 'Note globale pondérée';
+    if (text === 'Note globale') element.textContent = 'Score comparatif';
 
     if (text === 'Décomposition visuelle des cinq composantes de la note MaximusSCPI.') {
       element.textContent = 'Décomposition des cinq composantes pondérées de la note MaximusSCPI.';
@@ -26,7 +26,7 @@ const replaceLeafText = (block: HTMLElement) => {
 
     if (text.startsWith('Chaque sommet reprend exactement le score affiché à droite.')) {
       element.textContent =
-        'La note globale est pondérée : rendement 40 %, secteurs 20 %, géographie 15 %, solidité / valorisation 15 % et capitalisation 10 %. Le radar ne constitue ni une prévision de performance, ni une garantie de liquidité ou de capital.';
+        'Le score comparatif ne mesure pas le risque. Barème maximal : rendement 40 %, secteurs 20 %, géographie 15 %, solidité / valorisation 15 % et capitalisation 10 %. Le radar ne constitue ni une prévision de performance, ni une garantie de liquidité ou de capital.';
     }
   });
 

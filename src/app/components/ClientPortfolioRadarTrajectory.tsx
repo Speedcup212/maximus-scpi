@@ -7,9 +7,9 @@ import type { GlobalPortfolioTrajectory, GlobalRadarLevel, GlobalTrendLevel } fr
 type Props = { summary: GlobalPortfolioTrajectory; surveillanceUnavailable: boolean; history: PortfolioTofPoint[]; historyUnavailable: boolean; onSelectHolding?: (slug: string) => void };
 const radarColors: Record<GlobalRadarLevel, { label: string; fill: string }> = {
   critical: { label: 'Vigilance forte', fill: '#fb7185' },
-  watch: { label: 'À surveiller', fill: '#fbbf24' },
+  watch: { label: 'Vigilance', fill: '#fbbf24' },
   info: { label: 'Information', fill: '#38bdf8' },
-  stable: { label: 'Sans signal', fill: '#34d399' },
+  stable: { label: 'Sans signal détecté sur les données disponibles', fill: '#34d399' },
   pending: { label: 'Non documenté', fill: '#64748b' },
 };
 const trendColors: Record<GlobalTrendLevel, { label: string; fill: string }> = {

@@ -1,16 +1,14 @@
+import RiskRadar from '../RiskRadar';
+import { createSlugFromName } from '../../utils/scpiSlugMapper';
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { TrendingUp, ArrowRight, Trash2, X, PieChart, Star, Award, DollarSign, BarChart3, Sliders, Info, ChevronDown } from 'lucide-react';
+import { TrendingUp, ArrowRight, Trash2, X, PieChart, Award, DollarSign, BarChart3, Sliders, Info, ChevronDown } from 'lucide-react';
 import { SCPIExtended } from '../../data/scpiDataExtended';
 import { getScpiDiscountPremium, getScpiDiscountPremiumClass } from '../../utils/scpiDiscountPremium';
 import { normalizeGeoLabel } from '../../utils/geoNormalization';
 import LoadingSpinner from '../LoadingSpinner';
-import { PieChart as RechartsPie, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
-import ZScoreBar from '../ZScoreBar';
-import { getInvestorProfile } from '../../utils/investorProfile';
-import { getZScoreAttention } from '../../utils/zScoreAttention';
+import { PieChart as RechartsPie, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from 'recharts';
 import { isVeryWellDiversified } from '../../config/diversificationDoctrine';
-import { computePortfolioDiversificationScore } from '../../utils/portfolioDiversificationScore';
 import { CALENDLY_URL } from '../../config/calendly';
 import EricAvatar from '../EricAvatar';
 import { subscribableShares, subscriptionPriceDisplay } from '../../utils/primaryMarket';
@@ -69,7 +67,6 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
   onRemove,
   onClear,
   onVisualize,
-  zScoreVariant = 'full',
   resultOpen,
   onResultOpenChange
 }) => {
@@ -112,7 +109,6 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
   const [demembrementDurationYears, setDemembrementDurationYears] = useState(10);
   const [demembrementRevalo, setDemembrementRevalo] = useState(1.0); // % de revalorisation annuelle
 
-  const investorProfileLabel = useMemo(() => getInvestorProfile(), []);
   
   // Initialiser les pourcentages à parts égales
   useEffect(() => {
@@ -539,97 +535,6 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
   const aggregatedSectors = calculateAggregatedSectors();
   const aggregatedGeography = calculateAggregatedGeography();
 
-  // Score de diversification structurelle (calcul direct — pas de hook après return anticipé)
-  const mgmtCompanies = new Set(selectedScpis.map(s => s.managementCompany).filter(Boolean));
-  const diversificationResult = computePortfolioDiversificationScore({
-    scpiCount: selectedScpis.length,
-    sectorCount: aggregatedSectors.length,
-    maxSectorWeight: aggregatedSectors.length > 0 ? aggregatedSectors[0].value : 0,
-    geographyCount: aggregatedGeography.length,
-    maxGeoWeight: aggregatedGeography.length > 0 ? aggregatedGeography[0].value : 0,
-    managementCompanyCount: mgmtCompanies.size > 0 ? mgmtCompanies.size : undefined,
-  });
-
-  // Calcul de l'avis Maximusscpi sur la sélection
-  const calculateMaximusAvis = () => {
-    // Score de répartition sectorielle (0-5 étoiles)
-    // Plus il y a de secteurs différents, mieux c'est (max 5 secteurs = 5 étoiles)
-    const sectorDiversityScore = Math.min(aggregatedSectors.length / 1, 5);
-    
-    // Score de répartition géographique (0-5 étoiles)
-    // Plus il y a de zones différentes, mieux c'est (max 5 zones = 5 étoiles)
-    const geoDiversityScore = Math.min(aggregatedGeography.length / 1, 5);
-    
-    // Score de performance (0-5 étoiles basé sur le rendement moyen)
-    // 3% = 2 étoiles, 4% = 3 étoiles, 5% = 4 étoiles, 6%+ = 5 étoiles
-    let performanceScore = 0;
-    if (avgYield >= 6) performanceScore = 5;
-    else if (avgYield >= 5) performanceScore = 4;
-    else if (avgYield >= 4) performanceScore = 3;
-    else if (avgYield >= 3) performanceScore = 2;
-    else performanceScore = 1;
-    
-    // Score de liquidité (0-5 étoiles) fondé sur des données de marché des parts,
-    // jamais sur le TOF qui mesure l'occupation locative et non la liquidité.
-    const liquidityScores = selectedScpis.map((s) => {
-      if (s.hasWaitingShares === true) return 1;
-      if (s.hasWaitingShares === false) {
-        if (typeof s.collecteNetteTrimestre === 'number' && s.collecteNetteTrimestre < 0) return 3;
-        return 4;
-      }
-      return 3; // information de marché non disponible : score neutre
-    });
-    const liquidityScore = liquidityScores.length > 0
-      ? liquidityScores.reduce((sum, value) => sum + value, 0) / liquidityScores.length
-      : 3;
-    
-    // Score de diversification (0-5 étoiles) — calcul structurel
-    const diversificationScore = diversificationResult.stars;
-    
-    // Score de risque (0-5 étoiles, inversé : moins de risque = plus d'étoiles)
-    // Basé sur la concentration : si un secteur représente >50%, risque plus élevé
-    const maxSectorWeight = aggregatedSectors.length > 0 ? aggregatedSectors[0].value : 0;
-    let riskScore = 5;
-    if (maxSectorWeight > 60) riskScore = 2;
-    else if (maxSectorWeight > 50) riskScore = 3;
-    else if (maxSectorWeight > 40) riskScore = 4;
-    else riskScore = 5;
-    
-    // Calcul de la note globale avec pondération
-    // Pondération : Risque (1.3x), Liquidité (1.2x), Diversification (1.2x), autres (1.0x)
-    const weightedSum = 
-      sectorDiversityScore * 1.0 +
-      geoDiversityScore * 1.0 +
-      performanceScore * 1.0 +
-      liquidityScore * 1.2 +  // Pondéré à 1.2x
-      diversificationScore * 1.2 +  // Pondéré à 1.2x
-      riskScore * 1.3;  // Pondéré à 1.3x
-    
-    const weightedMax = 5 * (1.0 + 1.0 + 1.0 + 1.2 + 1.2 + 1.3); // Somme des poids max
-    const overall = Math.round((weightedSum / weightedMax) * 5);
-
-    return {
-      sectorDiversity: Math.round(sectorDiversityScore),
-      geoDiversity: Math.round(geoDiversityScore),
-      performance: performanceScore,
-      liquidity: Math.round(liquidityScore),
-      diversification: diversificationScore,
-      risk: riskScore,
-      overall: Math.max(1, Math.min(5, overall)) // Entre 1 et 5
-    };
-  };
-
-  const maximusAvis = calculateMaximusAvis();
-  const radarData = [
-    { subject: 'Rendement', score: maximusAvis.performance * 20, fullMark: 100 },
-    { subject: 'Liquidité', score: maximusAvis.liquidity * 20, fullMark: 100 },
-    { subject: 'Diversif.', score: maximusAvis.diversification * 20, fullMark: 100 },
-    { subject: 'Secteurs', score: maximusAvis.sectorDiversity * 20, fullMark: 100 },
-    { subject: 'Géographie', score: maximusAvis.geoDiversity * 20, fullMark: 100 },
-    { subject: 'Concentration', score: maximusAvis.risk * 20, fullMark: 100 },
-  ].map(item => ({ ...item, label: `${item.subject} ${Math.round(item.score)}` }));
-  const coherenceZScore = Number((maximusAvis.overall - 3).toFixed(2));
-
   // Analyse professionnelle CIF/CGP : Avantages et Inconvénients
   const analyzePortfolioProsCons = () => {
     const pros: string[] = [];
@@ -705,18 +610,6 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
       consGeneral.push(`Taux de distribution moyen historique faible (${avgYield.toFixed(2)}%) : analyser les causes et la cohérence avec les objectifs de la sélection`);
     }
     
-    // Analyse de la liquidité
-    const avgTof = selectedScpis.reduce((sum, s) => sum + (s.tof || 0), 0) / selectedScpis.length;
-    if (avgTof >= 95) {
-      pros.push('Taux d\'occupation financier moyen élevé, indiquant une occupation locative solide à la date des données');
-    } else if (avgTof >= 90) {
-      pros.push('Taux d\'occupation financier moyen satisfaisant à la date des données');
-    } else if (avgTof >= 85) {
-      consGeneral.push('Taux d\'occupation financier moyen : vigilance sur la qualité locative, certains actifs pourraient nécessiter un suivi renforcé');
-    } else {
-      consGeneral.push('Taux d\'occupation financier faible : vigilance sur la vacance locative et son impact potentiel sur les distributions');
-    }
-    
     // Analyse de la concentration
     const maxSectorWeight = aggregatedSectors.length > 0 ? aggregatedSectors[0].value : 0;
     if (!isHighlyDiversified) {
@@ -767,18 +660,6 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
       consStructural.push('Exposition à des marchés hors zone euro : risque de change potentiel selon les devises, les modalités de détention et les éventuelles couvertures');
     }
 
-    // Analyse de la liquidité du marché des parts — distincte du TOF
-    const waitingSharesCount = selectedScpis.filter(s => s.hasWaitingShares === true).length;
-    const knownLiquidityCount = selectedScpis.filter(s => typeof s.hasWaitingShares === 'boolean').length;
-
-    if (waitingSharesCount > 0) {
-      consGeneral.push(`${waitingSharesCount} SCPI de la sélection présente${waitingSharesCount > 1 ? 'nt' : ''} des parts en attente de retrait dans les données disponibles : vigilance sur le délai de revente`);
-    } else if (knownLiquidityCount < selectedScpis.length) {
-      consGeneral.push(`Liquidité : données de marché des parts incomplètes pour ${selectedScpis.length - knownLiquidityCount} SCPI ; impossible de conclure sur le délai de revente de l'ensemble de la sélection`);
-    } else if (knownLiquidityCount > 0) {
-      pros.push('Aucune part en attente de retrait détectée dans les données disponibles à la date de mise à jour, sans garantie de liquidité future');
-    }
-    
     // Recommandation générale
     if (selectedScpis.length < 3) {
       consStructural.push("Portefeuille composé de moins de 3 SCPI : concentration plus forte sur un nombre limité de supports");
@@ -787,23 +668,10 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
     return { pros: Array.from(new Set(pros)), consGeneral: Array.from(new Set(consGeneral)), consStructural: Array.from(new Set(consStructural)) };
   };
 
-  const zScoreAttention = getZScoreAttention(
-    coherenceZScore,
-    aggregatedSectors.length,
-    aggregatedGeography.length
-  );
-
   const portfolioProsCons = analyzePortfolioProsCons();
-  const allowStructural =
-    zScoreAttention?.level === 'concentration' ||
-    zScoreAttention?.level === 'dispersion-excessive';
-  const zScoreWarning = allowStructural
-    ? `${zScoreAttention!.shortLabel} : ${zScoreAttention!.message}`
-    : null;
-  const consWithZScore = Array.from(new Set([
+  const observations = Array.from(new Set([
     ...portfolioProsCons.consGeneral,
     ...portfolioProsCons.consStructural,
-    ...(zScoreWarning ? [zScoreWarning] : []),
   ]));
 
   return (
@@ -880,23 +748,6 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
           </div>
         </div>
 
-        <div className="bg-slate-900/70 rounded-lg p-4 mb-4 border border-slate-700">
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-slate-300">
-                {zScoreVariant === 'compact' ? 'Indicateur de cohérence structurelle' : 'Z-score de cohérence du portefeuille'}
-              </span>
-              <span
-                className="text-[11px] text-slate-400"
-                title="Z-score de cohérence MaximusSCPI® — Indicateur propriétaire d’écart structurel — non prédictif de performance."
-              >
-                ⓘ
-              </span>
-            </div>
-          </div>
-          <ZScoreBar zScore={coherenceZScore} profileLabel={investorProfileLabel} variant={zScoreVariant} />
-        </div>
-
         <button
           onClick={() => setIsResultOpen(true)}
           className="w-full py-4 px-6 bg-gradient-to-r from-orange-600 to-orange-500 text-white rounded-xl font-bold text-base shadow-lg shadow-orange-500/30 hover:shadow-xl hover:from-orange-700 hover:to-orange-600 transition-all flex items-center justify-center gap-2 active:scale-95"
@@ -938,247 +789,12 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
                   </div>
                 </div>
                 
-                {/* Note globale */}
-                <div className="mb-4 sm:mb-6 pb-3 sm:pb-4 border-b border-slate-700">
-                  <p className="text-[11px] text-slate-400 mb-1">Lecture de cohérence détectée</p>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-semibold text-slate-300">Note globale</span>
-                    <div className="flex items-center gap-1">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-5 h-5 ${
-                            i < maximusAvis.overall
-                              ? 'text-yellow-400 fill-yellow-400'
-                              : 'text-slate-600 fill-slate-600'
-                          }`}
-                        />
-                      ))}
-                    </div>
+                {selectedScpis.map(item => (
+                  <div key={item.id} className="mb-3">
+                    <h4 className="my-2 font-semibold text-white">{item.name}</h4>
+                    <RiskRadar slug={createSlugFromName(item.name)} />
                   </div>
-                  <p className="text-[11px] text-slate-400 mb-2">
-                    Indicateur de cohérence structurelle — pas une note de qualité ni de performance.
-                  </p>
-                  <p className="text-xs text-slate-300 italic mb-1">
-                    Note globale issue d'une analyse multicritères pondérée.
-                  </p>
-                  <p className="text-xs text-slate-300">
-                    {maximusAvis.overall >= 4
-                      ? 'Portefeuille globalement cohérent au regard des critères analysés.'
-                      : maximusAvis.overall >= 3
-                      ? 'Structure équilibrée à confirmer selon votre situation réelle.'
-                      : 'Aucune incohérence majeure détectée à ce stade, mais la diversification reste à renforcer.'}
-                  </p>
-                </div>
-
-                {/* Radar de lecture multicritères */}
-                <div className="mb-4 sm:mb-6 rounded-xl border border-slate-700 bg-slate-700/30 p-4 sm:p-5 shadow-lg">
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
-                    <div>
-                      <h4 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                        <BarChart3 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
-                        Radar MaximusSCPI
-                      </h4>
-                      <p className="text-[10px] sm:text-xs text-slate-400 mt-1">
-                        Décomposition visuelle des six dimensions de la sélection.
-                      </p>
-                    </div>
-                    <div className="text-left sm:text-right">
-                      <div className="text-[10px] sm:text-xs text-slate-500">Cohérence globale</div>
-                      <div className="text-lg sm:text-xl font-bold text-white">{Math.round(maximusAvis.overall * 20)}/100</div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(220px,0.65fr)] gap-5 items-center">
-                    <div className="h-72 sm:h-80 w-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <RadarChart data={radarData} outerRadius="82%">
-                          <PolarGrid stroke="#64748b" strokeOpacity={0.7} />
-                          <PolarAngleAxis
-                            dataKey="label"
-                            tick={{ fill: '#e2e8f0', fontSize: 11, fontWeight: 600 }}
-                          />
-                          <PolarRadiusAxis
-                            angle={90}
-                            domain={[0, 100]}
-                            ticks={[0, 25, 50, 75, 100]}
-                            tick={{ fill: '#94a3b8', fontSize: 9 }}
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <Radar
-                            name="Sélection"
-                            dataKey="score"
-                            stroke="#10b981"
-                            strokeWidth={2.5}
-                            fill="#10b981"
-                            fillOpacity={0.32}
-                            dot={{ r: 3, fill: '#10b981' }}
-                          />
-                        </RadarChart>
-                      </ResponsiveContainer>
-                    </div>
-
-                    <div className="space-y-2">
-                      {radarData.map((item) => (
-                        <div
-                          key={item.subject}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-800/50 px-3 py-2"
-                        >
-                          <span className="text-xs sm:text-sm text-slate-300">{item.subject}</span>
-                          <span className="text-sm font-bold text-emerald-400">{Math.round(item.score)}/100</span>
-                        </div>
-                      ))}
-                      <p className="pt-2 text-[9px] sm:text-[10px] leading-relaxed text-slate-500 italic">
-                        Chaque sommet reprend exactement le score affiché à droite. Les anneaux correspondent à 0, 25, 50, 75 et 100. Le radar est un indicateur structurel pédagogique, non prédictif de performance.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Critères détaillés */}
-                <div className="space-y-2 sm:space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-300">Répartition sectorielle</span>
-                    <div className="flex items-center gap-1">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-4 h-4 ${
-                            i < maximusAvis.sectorDiversity
-                              ? 'text-yellow-400 fill-yellow-400'
-                              : 'text-slate-600 fill-slate-600'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-300">Répartition géographique</span>
-                    <div className="flex items-center gap-1">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-4 h-4 ${
-                            i < maximusAvis.geoDiversity
-                              ? 'text-yellow-400 fill-yellow-400'
-                              : 'text-slate-600 fill-slate-600'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs text-slate-300">Potentiel de rendement</span>
-                      <div className="flex items-center gap-1">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className={`w-4 h-4 ${
-                              i < maximusAvis.performance
-                                ? 'text-yellow-400 fill-yellow-400'
-                                : 'text-slate-600 fill-slate-600'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-slate-300 italic">Indicateur basé sur des données historiques, non garanti.</p>
-                  </div>
-                  <div className="flex items-center justify-between group relative">
-                    <span className="text-xs text-slate-300 cursor-help">
-                      Liquidité
-                      <span className="ml-1 text-[10px] text-slate-300">ℹ️</span>
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-4 h-4 ${
-                            i < maximusAvis.liquidity
-                              ? 'text-yellow-400 fill-yellow-400'
-                              : 'text-slate-600 fill-slate-600'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    {/* Tooltip */}
-                    <div className="absolute left-0 top-full mt-2 w-64 p-3 bg-slate-800 border border-slate-600 rounded-lg shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-10 text-xs text-slate-300">
-                      <p className="font-semibold mb-2 text-white">Évaluation de la liquidité</p>
-                      <p className="mb-1">Basée en priorité sur la présence de parts en attente de retrait et, lorsqu'elle est disponible, la dynamique récente de collecte.</p>
-                      <p className="text-slate-300 italic">C'est un indicateur ponctuel, non une garantie de délai de revente.</p>
-                      <ul className="list-disc list-inside mt-1 text-slate-300 space-y-0.5">
-                        <li>Le marché des parts peut évoluer rapidement</li>
-                        <li>Une absence de parts en attente ne garantit pas une cession immédiate</li>
-                      </ul>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-300">Diversification</span>
-                    <div className="flex items-center gap-1">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-4 h-4 ${
-                            i < maximusAvis.diversification
-                              ? 'text-yellow-400 fill-yellow-400'
-                              : 'text-slate-600 fill-slate-600'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <div className="text-[10px] text-slate-500 italic mt-1">
-                    {diversificationResult.label}
-                    <span className="ml-1" title="Indicateur pédagogique basé sur le nombre de SCPI, la répartition sectorielle, la répartition géographique et les concentrations du portefeuille.">ⓘ</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-300">Maîtrise des concentrations</span>
-                    <div className="flex items-center gap-1">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-4 h-4 ${
-                            i < maximusAvis.risk
-                              ? 'text-yellow-400 fill-yellow-400'
-                              : 'text-slate-600 fill-slate-600'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-slate-700">
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-300">Z-score de cohérence du portefeuille</span>
-                      <span
-                        className="text-[11px] text-slate-400"
-                        title="Z-score de cohérence MaximusSCPI® — Indicateur propriétaire d’écart structurel — non prédictif de performance."
-                      >
-                        ⓘ
-                      </span>
-                    </div>
-                  </div>
-                  <ZScoreBar zScore={coherenceZScore} profileLabel={investorProfileLabel} variant="full" />
-                </div>
-
-                {/* Lecture structurelle — affichée uniquement si un signal est détecté */}
-                {zScoreAttention && (
-                  <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-slate-700">
-                    <h4 className="text-xs sm:text-sm font-bold text-white mb-2 sm:mb-3 flex items-center gap-2">
-                      <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300" />
-                      Lecture structurelle du portefeuille
-                    </h4>
-                    <div className="text-[11px] sm:text-xs text-slate-300 space-y-1">
-                      <div className="font-semibold text-slate-200">{zScoreAttention.shortLabel}</div>
-                      <div>{zScoreAttention.message}</div>
-                    </div>
-                  </div>
-                )}
-
+                ))}
                 {/* Avantages et Inconvénients - Analyse du portefeuille */}
                 <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-slate-700">
                   <h4 className="text-xs sm:text-sm font-bold text-white mb-3 sm:mb-4 flex items-center gap-2">
@@ -1188,7 +804,7 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
                     {/* Avantages */}
-                    <div className={`bg-emerald-500/10 rounded-lg p-3 sm:p-4 border border-emerald-500/30 ${consWithZScore.length === 0 ? 'md:col-span-2' : ''}`}>
+                    <div className={`bg-emerald-500/10 rounded-lg p-3 sm:p-4 border border-emerald-500/30 ${observations.length === 0 ? 'md:col-span-2' : ''}`}>
                       <div className="flex items-center gap-2 mb-2 sm:mb-3">
                         <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400"></div>
                         <h5 className="text-xs sm:text-sm font-bold text-emerald-400">Points forts</h5>
@@ -1208,14 +824,14 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
               </div>
 
                     {/* Vigilances — affichées uniquement lorsqu'elles existent */}
-                    {consWithZScore.length > 0 && (
+                    {observations.length > 0 && (
                       <div className="bg-amber-500/10 rounded-lg p-3 sm:p-4 border border-amber-500/30">
                         <div className="flex items-center gap-2 mb-2 sm:mb-3">
                           <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-400"></div>
                           <h5 className="text-xs sm:text-sm font-bold text-amber-400">Vigilances structurelles</h5>
                         </div>
                         <ul className="space-y-1.5 sm:space-y-2">
-                          {consWithZScore.map((con, index) => (
+                          {observations.map((con, index) => (
                             <li key={index} className="text-[10px] sm:text-xs text-slate-300 flex items-start gap-1.5 sm:gap-2">
                               <span className="text-slate-400 mt-0.5 sm:mt-1 flex-shrink-0">•</span>
                               <span>{con}</span>
@@ -1226,7 +842,7 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
                     )}
                   </div>
 
-                  {consWithZScore.length === 0 && (
+                  {observations.length === 0 && (
                     <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2">
                       <span className="text-emerald-400 text-xs">✓</span>
                       <p className="text-[10px] sm:text-xs text-slate-400">
