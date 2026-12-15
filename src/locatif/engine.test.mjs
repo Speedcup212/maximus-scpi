@@ -411,8 +411,13 @@ test("Seuils et partage local sans exécution de paramètres inconnus", () => {
   };
   close(unpack(pack(s), []).personal.managementView, 1);
   close(unpack(pack(s), []).personal.spread, 12);
-  close(unpack(pack({ ...s, personal: { ...p, spread: 0 } }), []).personal.spread, 0);
-  const legacy = JSON.parse(atob(pack(s).replace(/-/g, "+").replace(/_/g, "/")));
+  close(
+    unpack(pack({ ...s, personal: { ...p, spread: 0 } }), []).personal.spread,
+    0,
+  );
+  const legacy = JSON.parse(
+    atob(pack(s).replace(/-/g, "+").replace(/_/g, "/")),
+  );
   assert.equal(unpack(pack(s), []).stablePrice, false);
   assert.equal(unpack(pack({ ...s, stablePrice: true }), []).stablePrice, true);
   delete legacy.stablePrice;
@@ -442,45 +447,66 @@ test("Comparaison au comptant : prix et travaux calculés sans prêt", () => {
   assert.match(b[3][2], /15.053 €/u);
   // Les 3 points supplémentaires sur 150 000 € réduisent le retrait de 4 500 €.
   const previous = { ...high, spread: 9 };
-  const legacy = limits(previous, [], false, [0, 1, 2].map(k => run(previous, k)), 600, 0);
+  const legacy = limits(
+    previous,
+    [],
+    false,
+    [0, 1, 2].map((k) => run(previous, k)),
+    600,
+    0,
+  );
   assert.match(legacy[3][2], /10.553 €/u);
 });
 
 import { apport } from "./apport.ts";
-test("Apport rapide • prix hors frais et prêt conservés",()=>{
-  const a=apport(defaults,150000,7.5,1,false,900);
-  assert.equal(a.acquisition,11250);
-  assert.equal(a.patch.capital,13650);
-  assert.equal(a.patch.total,163650);
-  assert.equal(a.patch.guarantee,1500);
-  const p={...defaults,...a.patch};
-  close(finance(p,0).price,150000);
-  for(const k of [0,1,2]){close(finance(p,k).debt,150000);project(p,k)}
-  close(finance(p,2).price,161250);
+test("Apport rapide • prix hors frais et prêt conservés", () => {
+  const a = apport(defaults, 150000, 7.5, 1, false, 900);
+  assert.equal(a.acquisition, 11250);
+  assert.equal(a.patch.capital, 13650);
+  assert.equal(a.patch.total, 163650);
+  assert.equal(a.patch.guarantee, 1500);
+  const p = { ...defaults, ...a.patch };
+  close(finance(p, 0).price, 150000);
+  for (const k of [0, 1, 2]) {
+    close(finance(p, k).debt, 150000);
+    project(p, k);
+  }
+  close(finance(p, 2).price, 161250);
 });
-test("Apport rapide • devis, travaux, agence, mobilier, même bien",()=>{
-  for(const same of [0,1]){
-    const p={...defaults,same,lease:1,managementView:1-same,works:9000,agency:2500,distinct:1,downLM:42000};
-    const a=apport(p,200000,2.5,1820,true,900);
-    assert.equal(a.patch.capital,24220);
-    const next={...p,...a.patch};
-    close(finance(next,1).price,200000);
-    close(finance(next,1).debt,200000);
-    if(same)close(finance(next,0).price,200000);
-    for(const k of [0,1,2])project(next,k);
+test("Apport rapide • devis, travaux, agence, mobilier, même bien", () => {
+  for (const same of [0, 1]) {
+    const p = {
+      ...defaults,
+      same,
+      lease: 1,
+      managementView: 1 - same,
+      works: 9000,
+      agency: 2500,
+      distinct: 1,
+      downLM: 42000,
+    };
+    const a = apport(p, 200000, 2.5, 1820, true, 900);
+    assert.equal(a.patch.capital, 24220);
+    const next = { ...p, ...a.patch };
+    close(finance(next, 1).price, 200000);
+    close(finance(next, 1).debt, 200000);
+    if (same) close(finance(next, 0).price, 200000);
+    for (const k of [0, 1, 2]) project(next, k);
   }
 });
-test("Apport rapide • changement de prix et arrondis",()=>{
-  const a=apport(defaults,210000,8,1.5,false,900);
-  assert.equal(a.patch.guarantee,3150);
-  assert.equal(a.patch.capital,20850);
-  const b=apport(defaults,123456.78,7.5,1,false,900);
-  assert.equal(b.patch.capital,11393.83);
-  close(b.patch.total-b.patch.capital,123456.78);
+test("Apport rapide • changement de prix et arrondis", () => {
+  const a = apport(defaults, 210000, 8, 1.5, false, 900);
+  assert.equal(a.patch.guarantee, 3150);
+  assert.equal(a.patch.capital, 20850);
+  const b = apport(defaults, 123456.78, 7.5, 1, false, 900);
+  assert.equal(b.patch.capital, 11393.83);
+  close(b.patch.total - b.patch.capital, 123456.78);
 });
-test("Apport rapide • refus des montants et taux incorrects",()=>{
-  for(const x of [NaN,0,-1,1e8,Infinity])assert.equal(apport(defaults,x,7.5,1,false,900),null);
-  for(const x of [NaN,-1,101])assert.equal(apport(defaults,150000,7.5,x,false,900),null);
+test("Apport rapide • refus des montants et taux incorrects", () => {
+  for (const x of [NaN, 0, -1, 1e8, Infinity])
+    assert.equal(apport(defaults, x, 7.5, 1, false, 900), null);
+  for (const x of [NaN, -1, 101])
+    assert.equal(apport(defaults, 150000, 7.5, x, false, 900), null);
 });
 
 test("SCPI agrégées · écart TTC appliqué une fois au retrait", () => {
@@ -498,7 +524,8 @@ test("Prix des parts central · composition annuelle sans hausse des dividendes"
   close(preset(defaults, 0, true).priceGrowth, -1);
   close(preset(defaults, 2, true).priceGrowth, 1);
   close(preset({ ...defaults, priceGrowth: 0.8 }, 3, true).priceGrowth, 0.8);
-  const a = run(central, 2), b = run(flat, 2);
+  const a = run(central, 2),
+    b = run(flat, 2);
   close(a.last.NetCumulé, b.last.NetCumulé);
   close(a.last.Effort, b.last.Effort);
   close(a.last.Gain - b.last.Gain, 174240 * (1.005 ** 15 - 1));
@@ -508,8 +535,13 @@ test("Prix des parts central · composition annuelle sans hausse des dividendes"
 import { equalEffort } from "./engine.ts";
 test("Effort identique · budgets variables, excédents et intérêts en fin d’année", () => {
   const p = { ...defaults, alternative: 2 };
-  const rows = [[-100, 50, -20], [-80, 10, -70], [20, 0, -30]].map(flows => ({
-    rows: flows.map(Flux => ({ Flux })), last: { Récupérable: 1000 },
+  const rows = [
+    [-100, 50, -20],
+    [-80, 10, -70],
+    [20, 0, -30],
+  ].map((flows) => ({
+    rows: flows.map((Flux) => ({ Flux })),
+    last: { Récupérable: 1000 },
   }));
   const r = equalEffort(p, rows);
   close(r.contributions, 170);
@@ -519,12 +551,91 @@ test("Effort identique · budgets variables, excédents et intérêts en fin d�
 });
 test("Effort identique · zéro intérêt et budget fixe sans double compte", () => {
   for (const equal of [0, 1]) {
-    const p = preset({ ...defaults, managementView: 1, equal, budget: 1200, alternative: equal ? 2 : 0 }, 1);
-    const rows = [0, 1, 2].map(k => run(p, k));
+    const p = preset(
+      {
+        ...defaults,
+        managementView: 1,
+        equal,
+        budget: 1200,
+        alternative: equal ? 2 : 0,
+      },
+      1,
+    );
+    const rows = [0, 1, 2].map((k) => run(p, k));
     const r = equalEffort(p, rows);
     rows.forEach((v, i) => {
       close(r.totals[i], p.capital + r.contributions + v.last.Gain);
       if (equal) close(r.totals[i], v.last.Total);
     });
   }
+});
+
+test("TMI • saisie, restauration et retraite", () => {
+  for (const tmi of [1, 25, 99, NaN]) {
+    assert.throws(() => project({ ...defaults, tmi }, 2), /TMI/);
+    assert.throws(
+      () => project({ ...defaults, retire: 2, nextTmi: tmi }, 2),
+      /TMI/,
+    );
+  }
+  for (const tmi of [0, 11, 30, 41, 45]) validated({ ...defaults, tmi });
+});
+const eu = {
+  ...defaults,
+  capital: 150000,
+  credit: 0,
+  france: 0,
+  wait: 4,
+  distribution: 5,
+  local: 15,
+};
+const foyer = { income: 40000, parts: 1 };
+test("8TK • même taux moyen mondial, aucune double déduction", () => {
+  const r = project({ ...eu, creditShare: 100 }, 2, [], false, foyer).rows[0];
+  const ir40 = (29579 - 11600) * 0.11 + (40000 - 29579) * 0.3;
+  const delta = ((ir40 + 1500) * 40000) / 45000 - ir40;
+  assert.ok(Math.abs(r.Net - (5000 - 750 - delta)) < 1e-6);
+  assert.equal(r.PS, 0);
+});
+test("Taux effectif • base nette et quotient familial", () => {
+  const r = project({ ...eu, creditShare: 0 }, 2, [], false, foyer).rows[0];
+  const ir40 = 17979 * 0.11 + 10421 * 0.3;
+  assert.ok(
+    Math.abs(r.Progressivité - (((ir40 + 4250 * 0.3) * 40000) / 44250 - ir40)) <
+      1e-6,
+  );
+  const two = project({ ...eu, creditShare: 0 }, 2, [], false, {
+    income: 80000,
+    parts: 2,
+  });
+  assert.notEqual(two.rows[0].Progressivité, r.Progressivité);
+});
+test("Foyer sans autres revenus, revenu français et TMI incohérente", () => {
+  const r = project({ ...eu, tmi: 0 }, 2, [], false, { income: 0, parts: 1 });
+  assert.ok(Math.abs(r.rows[0].Net - 4250) < 1e-6);
+  assert.throws(() => project(eu, 2, [], false, { income: 0, parts: 1 }));
+  const fr = { ...eu, france: 100 };
+  assert.equal(
+    project(fr, 2).last.Gain,
+    project(fr, 2, [], false, foyer).last.Gain,
+  );
+});
+test("Ventilation par zone • mêmes résultats que le panier théorique", () => {
+  const fund = {
+    name: "Exemple",
+    price: 100,
+    withdraw: 88,
+    minimum: 100,
+    weight: 100,
+    delay: 4,
+    france: 0,
+    zones: [
+      { name: "A", method: 1, share: 60, local: 15, residual: 0 },
+      { name: "B", method: 2, share: 40, local: 15, residual: 0 },
+    ],
+  };
+  const r = project(eu, 2, [fund], false, foyer);
+  assert.ok(
+    Math.abs(r.last.Gain - project(eu, 2, [], false, foyer).last.Gain) < 1e-6,
+  );
 });

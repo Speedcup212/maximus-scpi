@@ -18,6 +18,7 @@ import {
 import { TMISelector } from "../components/simulators/TMISelector";
 import { scpiData } from "../data/scpiData";
 import {
+  exampleIncome,
   defaults,
   finance,
   equalEffort,
@@ -477,9 +478,11 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
         zones: geos(s),
       }))
     : [];
+  const [manualTax,setManualTax]=useState(false);
   const scenario = { ...p };
   if (!real && manual && rules[manual]?.method) {
     scenario.local = rules[manual].local;
+    scenario.creditShare=rules[manual].method===1?100:0;
     scenario.residual = scenario.effective = rules[manual].residual;
   }
   function updateCountry(n: string, field: string, x: number) {
@@ -499,7 +502,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
           (!funds.length || weights.some((x) => !Number.isFinite(x) || x <= 0))
         )
           throw Error("Sélectionnez des SCPI et renseignez leurs poids.");
-        return project(scenario, k, funds, shocked);
+        return project(scenario, k, funds, shocked, manualTax?undefined:{income:exampleIncome(p.tmi),parts:1});
       } catch (e) {
         return String((e as Error).message);
       }
@@ -1382,11 +1385,14 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
               {percent("fee", "Frais de sortie additionnels")}
               {percent("local", "Impôt étranger sur brut")}
               {percent("creditShare", "Part étrangère avec crédit d’impôt")}
-              {percent("residual", "Surcoût français après crédit")}
+              <label>Fiscalité internationale
+              <select value={Number(manualTax)} onChange={e=>setManualTax(e.target.value==="1")}><option value="0">Barème indicatif</option><option value="1">Surcoûts manuels fixes</option></select></label>
+              {!manualTax && <p>Exemple pour une part et {fmt(exampleIncome(p.tmi))} imposables avant projet. En cas de changement de TMI, le revenu type change aussi. Pour personnaliser le foyer, utilisez Comparaison libre.</p>}
+              {manualTax && <>{percent("residual", "Surcoût français après crédit")}
               {percent(
                 "effective",
                 "Surcoût français du solde au taux effectif",
-              )}
+              )}</>}
             </div>
             <details>
               <summary>Ventiler la fiscalité par pays</summary>
@@ -1438,7 +1444,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
                               }
                             />
                           </label>
-                          <label>
+                          {manualTax && <label>
                             {r.method === 1
                               ? "IR résiduel après crédit (%)"
                               : "Surcoût de progressivité (%)"}
@@ -1451,7 +1457,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
                                 updateCountry(n, "residual", +e.target.value)
                               }
                             />
-                          </label>
+                          </label>}
                         </>
                       )}
                     </div>
@@ -1469,8 +1475,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
               Approximation à ajuster aux conventions et à l’IFU de chaque
               fonds. La répartition des actifs sert à estimer celle des revenus.
               Le taux propre à une ligne prime sur les scénarios, sauf choc de
-              distribution. Les deux surcoûts français représentent des taux
-              marginaux résiduels à estimer, après mécanisme conventionnel.
+              distribution. {manualTax ? "En mode manuel, les surcoûts saisis restent fixes si la TMI change." : "Le barème indicatif estime la progressivité sur les revenus français. Le crédit modélisé est égal à l’impôt français."}
             </p>
           </details>
         </div>
@@ -2055,3 +2060,4 @@ function LocatifSlides({
     />
   );
 }
+

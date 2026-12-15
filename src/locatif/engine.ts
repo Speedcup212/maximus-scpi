@@ -149,8 +149,34 @@ export function annualRent(p: Inputs, k: number) {
     ? 12 * (k === 1 ? p.rentLM : p.rentBare)
     : (finance(p, k).price * (k === 1 ? p.furnished : p.bare)) / 100;
 }
+// Barème 2026 sur les revenus 2025, hors décote et plafonnement du quotient.
+export const rates2026 = [0, 11, 30, 41, 45];
+const ceilings = [11600, 29579, 84577, 181917];
+export function bracket(income: number, parts: number) {
+  return rates2026[ceilings.filter((limit) => income > limit * parts).length];
+}
+export function exampleIncome(tmi: number) {
+  return [0, 20000, 40000, 100000, 200000][rates2026.indexOf(tmi)];
+}
+export function grossIR(income: number, parts: number) {
+  return ceilings.reduce(
+    (tax, limit, i) =>
+      tax +
+      (Math.max(0, income - limit * parts) *
+        (rates2026[i + 1] - rates2026[i])) /
+        100,
+    0,
+  );
+}
+export type Household = { income: number; parts: number };
 export function validated(raw: Inputs): Inputs {
   const p = { ...raw };
+  if (
+    !rates2026.includes(p.tmi) ||
+    (p.retire && !rates2026.includes(p.nextTmi))
+  )
+    throw Error("TMI autorisées : 0, 11, 30, 41 ou 45 %.");
+
   if (!p.credit)
     for (const key of [
       "total",
@@ -271,10 +297,26 @@ export function project(
   k: number,
   funds: Fund[] = [],
   stress = false,
+  household?: Household,
 ) {
   // Chocs de niveau uniques maintenus sur tout l’horizon, sans cumul annuel.
   const marketFactor = stress ? 0.85 : 1;
   p = validated(p);
+  if (household) {
+    const { income, parts } = household;
+    if (
+      !Number.isFinite(income) ||
+      income < 0 ||
+      income > 1e8 ||
+      !Number.isInteger(4 * parts) ||
+      parts < 1 ||
+      parts > 30 ||
+      bracket(income, parts) !== p.tmi
+    )
+      throw Error(
+        "Vérifiez le revenu imposable, les parts fiscales et la TMI.",
+      );
+  }
   const direct = p.managementView && k === 0,
     delegated = p.managementView && k === 1;
   const service = delegated
@@ -438,7 +480,10 @@ export function project(
       (1 - cut / 12);
     const dist = (stress ? 0.8 : 1) * (1 + p.divGrowth / 100) ** (y - 1);
     const receiptsByMonth = Array<number>(12).fill(0);
-    let foreign = 0,
+    let creditGross = 0,
+      exemptGross = 0,
+      exemptTax = 0,
+      foreign = 0,
       overseasTax = 0,
       overseasIR = 0;
     if (sc) {
@@ -479,6 +524,20 @@ export function project(
               throw Error("Fiscalité pays à vérifier");
             const base = (total * zone.share) / 100;
             overseasTax += (base * zone.local) / 100;
+            if (household) {
+              if (![0, 1, 2].includes(zone.method))
+                throw Error("Vérifiez la convention fiscale.");
+              const share =
+                zone.method === 1
+                  ? 1
+                  : zone.method === 2
+                    ? 0
+                    : p.creditShare / 100;
+              creditGross += base * share;
+              exemptGross += base * (1 - share);
+              exemptTax += (base * (1 - share) * zone.local) / 100;
+              continue;
+            }
             overseasIR +=
               (base *
                 (zone.method
@@ -489,6 +548,9 @@ export function project(
           }
         } else {
           overseasTax += (amount * p.local) / 100;
+          creditGross += (amount * p.creditShare) / 100;
+          exemptGross += amount * (1 - p.creditShare / 100);
+          exemptTax += (amount * (1 - p.creditShare / 100) * p.local) / 100;
           overseasIR +=
             (amount *
               (p.creditShare * p.residual +
@@ -618,9 +680,32 @@ export function project(
     }
     reliefs.push((relief * tmi) / 100);
     const local = overseasTax;
-    const foreignIR =
+    let foreignIR =
       overseasIR *
       (gross ? Math.max(0, p.taxRatio / 100 - loanCost / gross) : 0);
+    if (household && sc && foreign > 0) {
+      // 8TK : base avant impôt local. Taux effectif : net de l’impôt étranger.
+      // Le crédit égal à l’IR français et l’exonération laissent le taux
+      // moyen mondial sur les seuls revenus domestiques. Impôt local payé une fois.
+      const { parts, income } = household;
+      const domestic =
+        (p.retire && y >= p.retire ? exampleIncome(tmi) * parts : income) +
+        base;
+      const ratio = gross
+        ? Math.max(0, p.taxRatio / 100 - loanCost / gross)
+        : 0;
+      const worldwide =
+        domestic +
+        creditGross * ratio +
+        Math.max(0, exemptGross * ratio - exemptTax);
+      foreignIR = worldwide
+        ? Math.max(
+            0,
+            (grossIR(worldwide, parts) * domestic) / worldwide -
+              grossIR(domestic, parts),
+          )
+        : 0;
+    }
     const csgSaving = p.csg ? (prevCsg * tmi) / 100 : 0;
     prevCsg = base * deductibleCSG;
     const ir =
@@ -793,6 +878,7 @@ export function project(
       IR: ir,
       PS: social,
       Étranger: local,
+      Progressivité: foreignIR,
       Net: net,
       NetCumulé: netSum,
       Intérêts: interest,
@@ -876,11 +962,19 @@ export function project(
 // capital and reserves, but exclude the fixed-budget savings account.
 export function equalEffort(p: Inputs, results: ReturnType<typeof project>[]) {
   const budgets = results[0].rows.map((_, i) =>
-    p.equal ? p.budget * 12 : Math.max(0, ...results.map(r => -r.rows[i].Flux)),
+    p.equal
+      ? p.budget * 12
+      : Math.max(0, ...results.map((r) => -r.rows[i].Flux)),
   );
-  const savings = results.map(r => p.equal ? r.last.Placement :
-    r.rows.reduce((balance, year, i) =>
-      balance * (1 + p.alternative / 100) + (budgets[i] + year.Flux), 0));
+  const savings = results.map((r) =>
+    p.equal
+      ? r.last.Placement
+      : r.rows.reduce(
+          (balance, year, i) =>
+            balance * (1 + p.alternative / 100) + (budgets[i] + year.Flux),
+          0,
+        ),
+  );
   return {
     contributions: budgets.reduce((sum, amount) => sum + amount, 0),
     savings,
