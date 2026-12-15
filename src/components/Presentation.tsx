@@ -24,7 +24,7 @@ type Slide = {
   unit?: string;
   detail?: string[];
 };
-type Props = { topic: string; context: string; slides: Slide[] };
+type Props = { seconds?: number; palette?: string[]; topic: string; context: string; slides: Slide[] };
 export const money = (x: number) =>
   Math.round(x).toLocaleString("fr-FR") + " €";
 export const percentVideo = (x: Figure) =>
@@ -78,6 +78,8 @@ function Studio({
   slides,
   context,
   topic,
+  seconds = 7,
+  palette = colors,
   close,
 }: Props & { close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null),
@@ -109,6 +111,7 @@ function Studio({
     go(Math.max(0, Math.min(last, i)));
   }
   function run() {
+    if (!seconds) return;
     explain(false);
     if (index === last && !auto) go(0);
     play(!auto);
@@ -190,9 +193,9 @@ function Studio({
       play(false);
       return;
     }
-    const id = window.setTimeout(() => go(index + 1), 7000);
+    const id = window.setTimeout(() => go(index + 1), seconds * 1000);
     return () => window.clearTimeout(id);
-  }, [index, auto, last]);
+  }, [index, auto, last, seconds]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.key === " " || e.key === "Enter") && e.target instanceof HTMLButtonElement && e.target.hasAttribute("data-film-info")) return;
@@ -334,11 +337,11 @@ function Studio({
                     key={i}
                     className="mxfilm-row"
                     style={{
-                      borderColor: colors[i],
+                      borderColor: palette[i],
                       animationDelay: i * 140 + "ms",
                     }}
                   >
-                    <div className="mxfilm-name" style={{ color: colors[i] }}>
+                    <div className="mxfilm-name" style={{ color: palette[i] }}>
                       {slide.labels[i]}
                     </div>
                     <div
@@ -368,7 +371,7 @@ function Studio({
                               : 0) + "%",
                           transformOrigin:
                             v != null && v < 0 ? "right" : "left",
-                          background: colors[i],
+                          background: palette[i],
                           animationDelay: 150 + i * 140 + "ms",
                         }}
                       />
@@ -424,9 +427,9 @@ function Studio({
               </button>
             )}
             {last > 0 && (
-              <button type="button" aria-pressed={auto} onClick={run}>
+              <button type="button" disabled={!seconds} aria-pressed={auto} onClick={run}>
                 {auto ? <Pause size={16} /> : <Play size={16} />}
-                {auto ? "Pause" : "Auto · 7 s"}
+                {auto ? "Pause" : seconds ? `Auto · ${seconds} s` : "Manuel"}
               </button>
             )}
           </div>
