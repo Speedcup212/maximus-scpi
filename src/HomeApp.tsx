@@ -356,7 +356,7 @@ const HomeApp: React.FC = () => {
                       <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">Analyse conservée</p>
                       <h3 className="mt-2 text-xl font-bold text-white">Votre stratégie SCPI est prête</h3>
                       <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                        Retrouvez votre allocation, les indicateurs pondérés, les vigilances et le Radar MaximusSCPI.
+                        Retrouvez votre allocation, les indicateurs pondérés, les vigilances et le Radar des risques.
                       </p>
                       <button
                         type="button"

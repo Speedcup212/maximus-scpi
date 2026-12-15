@@ -40,3 +40,30 @@ describe('V3 • limites du périmètre et rendu', () => {
     expect(renderToStaticMarkup(createElement(RiskPanel, {row}))).toContain('ni le volume des échanges ni le délai de sortie');
   });
 });
+
+describe('Radar des risques • lisibilité de la couverture', () => {
+  const partial = {scpi_slug:'test', data_gate:'PASS', latest_period:'2026-T3',
+    tof:96, tof_gate:'PASS', tof_signal_eligible:true, liquidity_basis:'withdrawal_queue',
+    liquidity_gate:'PASS', liquidity_signal_eligible:true, niveau_liquidite:'faible',
+    liquidity_signal_certification:'trajectory_certified', retrait_attente_pct:0} as SurveillanceDashboardRow;
+  const render = (row: SurveillanceDashboardRow) => renderToStaticMarkup(createElement(RiskPanel, {row}));
+  it('identifie la couverture partielle sans donner une note', () => {
+    const html = render(partial);
+    expect(html).toContain('aria-label="Radar des risques"');
+    expect(html).toContain('aria-label="2 axes documentés sur 4"');
+    expect(html).toContain('50 %');
+    expect(html).toContain('Analyse partielle</h4>');
+    expect(html).not.toMatch(/2\/4|V3/);
+  });
+  it('conserve la priorité de la vigilance forte', () => {
+    const html = render({...partial, retrait_attente_pct:20, niveau_liquidite:'tension_tres_forte'});
+    expect(html).toContain('Vigilance forte</h4>');
+    expect(html).toContain('Analyse partielle');
+  });
+  it('distingue la couverture complète', () => {
+    const html = render({...partial, endettement:12, debt_gate:'PASS', market_signal_gate:'PASS',
+      reconstitution_gate:'PASS', prix_souscription:100, prix_reconstitution:100});
+    expect(html).toContain('100 %');
+    expect(html).not.toContain('Analyse partielle');
+  });
+});

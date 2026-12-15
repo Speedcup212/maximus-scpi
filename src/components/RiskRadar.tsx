@@ -13,22 +13,38 @@ export function RiskPanel({ row, source }: Partial<Snapshot>) {
   const signals = row ? buildSurveillanceSignals(row) : [];
   const status = getSurveillanceStatus(row);
   const count = Object.values(values).filter(v => v !== null).length;
+  const partial = count > 0 && count < keys.length;
+  const partialClear = partial && status === 'clear';
+  const axisCount = count === 1 ? '1 axe' : count + ' axes';
+  const coverage = axisCount + (count === 1 ? ' documenté sur 4' : ' documentés sur 4');
   const labels = { liquidity: row?.liquidity_basis?.startsWith('secondary') ? 'Pression secondaire' : row?.liquidity_basis?.startsWith('withdrawal') ? 'File de retraits' : 'Liquidité',
     valuation: 'Écart prix / reconstitution', debt: 'Endettement', tof: 'Occupation financière' };
   const level = (key: typeof keys[number]) => values[key] === null ? 'pending' : signals.find(s => s.kind === key)?.level ?? 'clear';
-  return <section className="rounded-2xl bg-slate-950 p-4 text-slate-100" aria-label="Radar de vigilance">
+  return <section className="rounded-2xl bg-slate-950 p-4 text-slate-100" aria-label="Radar des risques">
     <div className="flex items-center justify-between gap-2 text-xs text-slate-300">
-      <strong className="uppercase tracking-wider text-teal-300">Radar · V3</strong>
+      <strong className="uppercase tracking-wider text-teal-300">Radar des risques</strong>
       {row?.latest_period || 'Période inconnue'}
     </div>
-    <h4 className="my-3 text-lg font-bold" style={{ color: status === 'pending' ? '#cbd5e1' : colors[status] }}>{statusLabels[status]}</h4>
+    <div className="my-3">
+      <h4 className="text-lg font-bold" style={{ color: partialClear ? '#fdba74' : status === 'pending' ? '#cbd5e1' : colors[status] }}>
+        {partialClear ? 'Analyse partielle' : statusLabels[status]}
+      </h4>
+      {partialClear && <p className="mt-1 text-sm text-slate-200">
+        {count === 1 ? 'Aucun signal détecté sur le seul axe documenté.' : 'Aucun signal détecté sur les ' + axisCount + ' documentés.'}
+      </p>}
+      {partial && !partialClear && <p className="text-xs text-orange-300">Analyse partielle</p>}
+    </div>
     <div className="flex flex-wrap items-center justify-center gap-4">
-      <svg viewBox="0 0 120 120" className="w-28 shrink-0" role="img" aria-label={count + ' axes documentés sur quatre'}>
+      <svg viewBox="0 0 120 120" className="w-36 shrink-0" role="img" aria-label={coverage}>
         {[20,34,49].map(r => <circle key={r} cx="60" cy="60" r={r} fill="none" stroke="#334155"/>)}
         {keys.map((key,i) => <g key={key} transform={'rotate(' + (i*90-90) + ' 60 60)'}>
           <circle cx="60" cy="60" r="49" fill="none" strokeWidth="8" pathLength="100" strokeDasharray="23 77" stroke={colors[level(key)]}/>
         </g>)}
-        <text x="60" y="65" textAnchor="middle" fill="white" fontSize="16">{count}/4</text>
+        <text x="60" textAnchor="middle" fill="white" fontSize="10">
+          <tspan x="60" y="50" fontSize="13" fontWeight="bold">{axisCount}</tspan>
+          <tspan x="60" y="64">{count === 1 ? 'documenté' : 'documentés'}</tspan>
+          <tspan x="60" y="77">sur 4</tspan>
+        </text>
       </svg>
       <dl className="min-w-0 flex-1 basis-52 text-xs">{keys.map(key =>
         <div key={key} className="flex flex-wrap justify-between gap-1 border-b border-slate-800 py-2">
@@ -36,12 +52,12 @@ export function RiskPanel({ row, source }: Partial<Snapshot>) {
           <dd className="font-semibold">{values[key] === null ? 'Non documenté' : values[key].toLocaleString('fr-FR',{maximumFractionDigits:key === 'liquidity' ? 3 : 2}) + ' %'}</dd>
         </div>)}</dl>
     </div>
-    <p className="mt-2 text-xs text-slate-300">Couverture documentaire · {count} axes sur 4. Le gris indique une donnée absente ou non comparable.</p>
+    <p className="mt-2 text-xs text-slate-300">Couverture documentaire · <strong>{count * 100 / keys.length + ' %'}</strong></p>
     {signals.map(s => <p key={s.kind} className="mt-2 text-sm"><strong style={{color:colors[s.level]}}>{s.title}</strong> · {s.detail}</p>)}
     {values.liquidity === 0 && <p className="mt-2 text-xs">Une pression nulle ne mesure ni le volume des échanges ni le délai de sortie.</p>}
     <details className="mt-3 text-xs leading-5 text-slate-300">
       <summary className="cursor-pointer text-teal-300">Méthode et source</summary>
-      Lecture des quatre axes dans le sens horaire depuis le haut. Turquoise pour aucune alerte détectée, bleu pour information, orange pour vigilance et rose pour vigilance forte.
+      Le gris indique une donnée absente ou non comparable. Lecture des quatre axes dans le sens horaire depuis le haut. Turquoise pour aucune alerte détectée, bleu pour information, orange pour vigilance et rose pour vigilance forte.
       La période est celle du dernier dossier, chaque mesure peut avoir une date différente.
       La file de retraits passe en information à 1 %, en vigilance à 2 % et en vigilance forte à 10 %. Une dégradation ou plusieurs signaux concordants peuvent relever la vigilance.
       Le marché secondaire est étudié séparément. Dividende, collecte et diversification restent hors diagnostic. Le rendement ne modifie aucun signal.
