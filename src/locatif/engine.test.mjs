@@ -639,3 +639,28 @@ test("Ventilation par zone • mêmes résultats que le panier théorique", () =
     Math.abs(r.last.Gain - project(eu, 2, [], false, foyer).last.Gain) < 1e-6,
   );
 });
+
+test("IR progressif • franchissement de chaque tranche, une et deux parts", () => {
+  for (const [limit, low, high] of [[11600,0,11],[29579,11,30],[84577,30,41],[181917,41,45]]) {
+    for (const parts of [1,2]) {
+      for (const kind of [0,1,2]) {
+        for (const delta of [-100,0,1]) {
+          const income = limit * parts + delta;
+          const tmi = delta > 0 ? high : low;
+          const row = project({ ...defaults, ...flat, tmi, bicMicro: 1 }, kind, [], false, {income,parts}).rows[0];
+          assert.ok(row.Base > 100);
+          const lower = Math.max(0, -delta);
+          close(row.IR, (lower * low + (row.Base - lower) * high) / 100);
+        }
+      }
+    }
+  }
+});
+test("SCPI mixte • IR français progressif et crédit étranger sans double compte", () => {
+  const row = project({...eu, france:60, creditShare:100, tmi:11},2,[],false,{income:29000,parts:1}).rows[0];
+  const before = (29000 - 11600) * 0.11;
+  const worldwide = 17979 * 0.11 + (34000 - 29579) * 0.30;
+  close(row.IR, worldwide * 32000 / 34000 - before);
+  close(row.Étranger, 300);
+  close(row.PS, 3000 * 0.172);
+});
