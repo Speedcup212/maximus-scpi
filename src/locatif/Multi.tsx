@@ -111,6 +111,20 @@ function initial() {
 }
 type Config = ReturnType<typeof initial>;
 type Choice = Config["cards"][number];
+// Derive the selection from the cards, including after reload or reordering.
+function activeScenario(cards: Choice[]) {
+  const codes = cards.map(c => c.code).sort((a,b) => a-b).join(",");
+  return Object.entries(quick).find(([label, list]) => {
+    if (list.join(",") !== codes) return false;
+    if (label === "Micro vs réel")
+      return cards[0].p.bareMicro !== cards[1].p.bareMicro;
+    if (label === "Comptant vs crédit")
+      return cards[0].p.credit !== cards[1].p.credit;
+    if (label === "SCPI France vs Europe")
+      return cards.every(c => c.p.france === (c.code === 6 ? 100 : 0));
+    return true;
+  })?.[0];
+}
 function title(c: Choice) {
   return (
     c.name.trim() ||
@@ -308,6 +322,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
     (c, i) => i + 1 + " · " + title(c) + (c.p.credit ? " · crédit" : ""),
   );
   const limit = cards.length >= 6;
+  const active = activeScenario(cards);
   return (
     <section className="project mxmulti">
       <div className="mxstep">01　/　Scénarios</div>
@@ -320,7 +335,9 @@ export default function Multi({ onContact }: { onContact: () => void }) {
         {Object.entries(quick).map(([label, list]) => (
           <button
             key={label}
+            aria-pressed={active === label}
             onClick={() => {
+              if (active === label) return;
               const next = { ...d, cards: list.map(card) };
               if (label === "Micro vs réel") next.cards[0].p.bareMicro = 1;
               if (label === "Comptant vs crédit") next.cards[1].p.credit = 1;
@@ -333,7 +350,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
         ))}
       </div>
       <details>
-        <summary>
+        <summary className={!active ? "mxcustom-active" : undefined}>
           Comparaison personnalisée · ajouter une stratégie ({cards.length}/6)
         </summary>
         {["Location nue", "Location meublée LMNP", "SCPI en direct"].map(
@@ -343,6 +360,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
               {(k === 2 ? regions : modes).map((m, j) => (
                 <button
                   key={m}
+                  className={cards.some(c => c.code === k * 3 + j) ? "mxincluded" : undefined}
                   disabled={limit}
                   onClick={() =>
                     update({ cards: [...cards, card(k * 3 + j, cards.length)] })
@@ -1243,3 +1261,4 @@ function Sensitivity({ config, labels }: { config: Config; labels: string[] }) {
     </details>
   );
 }
+
