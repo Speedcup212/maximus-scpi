@@ -83,7 +83,6 @@ function card(code: number, index: number) {
   };
 }
 const quick: Record<string, number[]> = {
-  "150 000 € — Location nue, LMNP ou SCPI ?": [0, 3, 8],
   "Nu vs LMNP vs SCPI": [0, 3, 8],
   "Directe vs agence vs SCPI": [0, 1, 8],
   "Directe vs conciergerie vs SCPI": [3, 5, 8],
@@ -304,13 +303,13 @@ export default function Multi({ onContact }: { onContact: () => void }) {
         Sélectionnez les stratégies immobilières que vous souhaitez comparer et
         personnalisez leurs caractéristiques.
       </p>
-      {Object.entries(quick).map(([label, list], idx) => (
+      {Object.entries(quick).map(([label, list]) => (
         <button
           key={label}
           onClick={() => {
-            const next = idx ? { ...d, cards: list.map(card) } : initial();
-            if (idx === 4) next.cards[0].p.bareMicro = 1;
-            if (idx === 6) next.cards[1].p.credit = 1;
+            const next = { ...d, cards: list.map(card) };
+            if (label === "Micro vs réel") next.cards[0].p.bareMicro = 1;
+            if (label === "Comptant vs crédit") next.cards[1].p.credit = 1;
             set(next);
             tell("");
           }}
