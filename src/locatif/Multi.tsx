@@ -966,7 +966,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
             ["Charges an 1", (r) => r.rows[0].Charges],
             ["Fiscalité an 1", (r) => r.rows[0].Fiscalité],
             ["Net an 1", (r) => r.rows[0].Net],
-            ["Flux mensuel an 1", (r) => r.rows[0].Mensuel],
+            ["Flux mensuel · 1ʳᵉ année", (r) => r.rows[0].Mensuel],
             ["Effort cumulé", (r) => r.last.Effort],
             ["Revenus nets cumulés", (r) => r.last.NetCumulé],
             ["Valeur finale", (r) => r.last.Valeur],
@@ -1148,13 +1148,13 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                     !expert
                       ? []
                       : [3, 9, 7, 15, 16, 19].map((j) => ({
-                          title: metrics[j][0],
+                          title: j === 9 ? "1ʳᵉ année" : metrics[j][0],
                           info: help[j],
                           detail:
                             j === 9
                               ? ids.map((i) =>
                                   cards[i].k === 2
-                                    ? "Année pleine (an " +
+                                    ? "Moyenne mensuelle · année pleine (an " +
                                       full(i).Année +
                                       ") · " +
                                       fmt(full(i).Mensuel) +
