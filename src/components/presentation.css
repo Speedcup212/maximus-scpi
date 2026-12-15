@@ -423,3 +423,8 @@ dialog.mxfilm[open] {
 .mxfilm-stage .mxfilm-name {
   min-width: 0;
 }
+
+
+.mxfilm-stage:not(.wide):not(.camera) .mxfilm-content[data-large="true"] .mxfilm-detail {
+  font-size: 37px;
+}
