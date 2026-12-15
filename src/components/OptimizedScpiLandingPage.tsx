@@ -467,9 +467,10 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                         </div>
 
                         <div
-                          className={`mt-2 font-extrabold text-yellow-300 leading-none tabular-nums ${(
-                            metric.label === 'Délai de jouissance' || metric.label === 'WALB / WALT'
-                          ) ? 'text-xl sm:text-2xl' : 'text-3xl sm:text-[32px]'}`}
+                          className={`mt-2 font-extrabold text-yellow-300 leading-tight tabular-nums [overflow-wrap:anywhere] ${(
+                            metric.label === 'Délai de jouissance' || metric.label === 'WALB / WALT' ||
+                            (subscriptionClosed && typeof metric.value === 'string' && metric.value.length > 10)
+                           ) ? 'text-base sm:text-lg' : 'text-3xl sm:text-[32px]'}`}
                         >
                           {metric.value}
                         </div>
