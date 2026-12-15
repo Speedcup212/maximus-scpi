@@ -23,8 +23,17 @@ type Slide = {
   values: Figure[];
   unit?: string;
   detail?: string[];
+  calculation?: string[];
+  display?: string[];
 };
-type Props = { seconds?: number; palette?: string[]; topic: string; context: string; slides: Slide[] };
+type Props = {
+  prepare?: () => Slide[];
+  seconds?: number;
+  palette?: string[];
+  topic: string;
+  context: string;
+  slides: Slide[];
+};
 export const money = (x: number) =>
   Math.round(x).toLocaleString("fr-FR") + " €";
 export const percentVideo = (x: Figure) =>
@@ -49,6 +58,7 @@ export default function Presentation(props: Props) {
   const [deck, setDeck] = useState<Props | null>(null);
   if (
     !deck &&
+    !props.prepare &&
     !props.slides.some((s) =>
       s.values.some((v) => v != null && Number.isFinite(v)),
     )
@@ -59,7 +69,9 @@ export default function Presentation(props: Props) {
       <button
         className="mxfilm-launch"
         type="button"
-        onClick={() => setDeck(props)}
+        onClick={() =>
+          setDeck(props.prepare ? { ...props, slides: props.prepare() } : props)
+        }
         aria-haspopup="dialog"
       >
         <Clapperboard size={18} aria-hidden="true" />
@@ -198,7 +210,12 @@ function Studio({
   }, [index, auto, last, seconds]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.key === " " || e.key === "Enter") && e.target instanceof HTMLButtonElement && e.target.hasAttribute("data-film-info")) return;
+      if (
+        (e.key === " " || e.key === "Enter") &&
+        e.target instanceof HTMLButtonElement &&
+        e.target.hasAttribute("data-film-info")
+      )
+        return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const k = e.key.toLowerCase();
       if (
@@ -331,7 +348,7 @@ function Studio({
                   max && v != null && Number.isFinite(v)
                     ? (100 * Math.abs(v)) / max
                     : 0;
-                const amount = figure(v, slide.unit);
+                const amount = slide.display?.[i] ?? figure(v, slide.unit);
                 return (
                   <div
                     key={i}
@@ -352,35 +369,43 @@ function Studio({
                       {amount}
                     </div>
                     {slide.detail && (
-                      <div className="mxfilm-detail">{slide.detail[i]}</div>
+                      <div className="mxfilm-detail">
+                        {explaining && slide.calculation
+                          ? slide.calculation[i]
+                          : slide.detail[i]}
+                      </div>
                     )}
-                    <div
-                      className={
-                        signed ? "mxfilm-track signed" : "mxfilm-track"
-                      }
-                      aria-hidden="true"
-                    >
+                    {!slide.display && (
                       <div
-                        style={{
-                          width: (signed ? pct / 2 : pct) + "%",
-                          marginLeft:
-                            (signed
-                              ? v != null && v < 0
-                                ? 50 - pct / 2
-                                : 50
-                              : 0) + "%",
-                          transformOrigin:
-                            v != null && v < 0 ? "right" : "left",
-                          background: palette[i],
-                          animationDelay: 150 + i * 140 + "ms",
-                        }}
-                      />
-                    </div>
+                        className={
+                          signed ? "mxfilm-track signed" : "mxfilm-track"
+                        }
+                        aria-hidden="true"
+                      >
+                        <div
+                          style={{
+                            width: (signed ? pct / 2 : pct) + "%",
+                            marginLeft:
+                              (signed
+                                ? v != null && v < 0
+                                  ? 50 - pct / 2
+                                  : 50
+                                : 0) + "%",
+                            transformOrigin:
+                              v != null && v < 0 ? "right" : "left",
+                            background: palette[i],
+                            animationDelay: 150 + i * 140 + "ms",
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
-            <div className="mxfilm-note">{explaining && slide.info ? slide.info : slide.note}</div>
+            <div className="mxfilm-note">
+              {explaining && slide.info ? slide.info : slide.note}
+            </div>
           </div>
           {cam && (
             <div className="mxfilm-camera" aria-hidden="true">
@@ -418,7 +443,7 @@ function Studio({
               <button
                 type="button"
                 data-film-info=""
-                aria-label="Expliquer le calcul à effort identique"
+                aria-label="Expliquer le calcul"
                 title="Expliquer le calcul (I)"
                 aria-pressed={explaining}
                 onClick={toggleInfo}
@@ -427,7 +452,12 @@ function Studio({
               </button>
             )}
             {last > 0 && (
-              <button type="button" disabled={!seconds} aria-pressed={auto} onClick={run}>
+              <button
+                type="button"
+                disabled={!seconds}
+                aria-pressed={auto}
+                onClick={run}
+              >
                 {auto ? <Pause size={16} /> : <Play size={16} />}
                 {auto ? "Pause" : seconds ? `Auto · ${seconds} s` : "Manuel"}
               </button>

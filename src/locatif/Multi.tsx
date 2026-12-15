@@ -113,7 +113,10 @@ type Config = ReturnType<typeof initial>;
 type Choice = Config["cards"][number];
 // Derive the selection from the cards, including after reload or reordering.
 function activeScenario(cards: Choice[]) {
-  const codes = cards.map(c => c.code).sort((a,b) => a-b).join(",");
+  const codes = cards
+    .map((c) => c.code)
+    .sort((a, b) => a - b)
+    .join(",");
   return Object.entries(quick).find(([label, list]) => {
     if (list.join(",") !== codes) return false;
     if (label === "Micro vs réel")
@@ -121,7 +124,7 @@ function activeScenario(cards: Choice[]) {
     if (label === "Comptant vs crédit")
       return cards[0].p.credit !== cards[1].p.credit;
     if (label === "SCPI France vs Europe")
-      return cards.every(c => c.p.france === (c.code === 6 ? 100 : 0));
+      return cards.every((c) => c.p.france === (c.code === 6 ? 100 : 0));
     return true;
   })?.[0];
 }
@@ -260,6 +263,7 @@ const fields = {
   taxRatio: "Ratio fiscal / brut %",
 };
 export default function Multi({ onContact }: { onContact: () => void }) {
+  const [expert, setExpert] = useState(false);
   const [d, set] = useState(initial),
     [name, rename] = useState("Simulation 1"),
     [notice, tell] = useState("");
@@ -360,7 +364,11 @@ export default function Multi({ onContact }: { onContact: () => void }) {
               {(k === 2 ? regions : modes).map((m, j) => (
                 <button
                   key={m}
-                  className={cards.some(c => c.code === k * 3 + j) ? "mxincluded" : undefined}
+                  className={
+                    cards.some((c) => c.code === k * 3 + j)
+                      ? "mxincluded"
+                      : undefined
+                  }
                   disabled={limit}
                   onClick={() =>
                     update({ cards: [...cards, card(k * 3 + j, cards.length)] })
@@ -1085,7 +1093,24 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                 </table>
               </div>
               <Sensitivity config={d} labels={labels} />
-              <h3>Sélectionnez 2 ou 3 stratégies à présenter</h3>
+              <h3>Votre présentation</h3>
+              <button aria-pressed={!expert} onClick={() => setExpert(false)}>
+                Pédagogique
+              </button>
+              <button aria-pressed={expert} onClick={() => setExpert(true)}>
+                Expert
+              </button>
+              <p>
+                {expert
+                  ? "Fiscalité, gain global et patrimoine à effort égal avec placement des excédents."
+                  : "De l’apport au gain net, sans réinvestissement. Le bouton ⓘ ou la touche I affiche le calcul et suspend le défilement."}
+              </p>
+              <p>
+                {ids.length < 2
+                  ? "Sélectionnez 2 ou 3 stratégies à présenter."
+                  : "Sélection · " +
+                    ids.map((i) => videoName(cards[i])).join(" / ")}
+              </p>
               <label>
                 Défilement
                 <select
@@ -1101,11 +1126,16 @@ export default function Multi({ onContact }: { onContact: () => void }) {
               </label>
               {ids.length >= 2 && (
                 <Presentation
-                  topic={d.stress ? "Stress test" : "Stratégies immobilières"}
+                  topic={
+                    d.stress
+                      ? "Stress test"
+                      : expert
+                        ? "Analyse détaillée"
+                        : "Stratégies immobilières"
+                  }
                   seconds={d.seconds}
-                  palette={ids.map(
-                    (i) => ["#69b4ff", "#c49aff", "#38e5bc"][cards[i].k],
-                  )}
+                  palette={videoColors(ids.map((i) => cards[i]))}
+                  prepare={expert ? undefined : () => story(d, ids, results)}
                   context={
                     fmt(common.capital - d.safe) +
                     " d’apport · " +
@@ -1114,30 +1144,38 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                     common.tmi +
                     " %"
                   }
-                  slides={[3, 9, 7, 15, 16, 19].map((j) => ({
-                    title: metrics[j][0],
-                    info: help[j],
-                    detail:
-                      j === 9
-                        ? ids.map((i) =>
-                            cards[i].k === 2
-                              ? "Année pleine (an " +
-                                full(i).Année +
-                                ") · " +
-                                fmt(full(i).Mensuel) +
-                                "/mois"
-                              : "Moyenne mensuelle",
-                          )
-                        : undefined,
-                    labels: ids.map((i) => labels[i]),
-                    values: ids.map((i) => metrics[j][1](results[i], i)),
-                    note:
-                      j === 19
-                        ? "Excédents placés à " +
-                          common.alternative +
-                          " % net par an."
-                        : "Simulation illustrative · résultats non garantis.",
-                  }))}
+                  slides={
+                    !expert
+                      ? []
+                      : [3, 9, 7, 15, 16, 19].map((j) => ({
+                          title: metrics[j][0],
+                          info: help[j],
+                          detail:
+                            j === 9
+                              ? ids.map((i) =>
+                                  cards[i].k === 2
+                                    ? "Année pleine (an " +
+                                      full(i).Année +
+                                      ") · " +
+                                      fmt(full(i).Mensuel) +
+                                      "/mois"
+                                    : "Moyenne mensuelle",
+                                )
+                              : undefined,
+                          labels: ids.map(
+                            (i) =>
+                              videoName(cards[i]) +
+                              (cards[i].p.credit ? " · crédit" : ""),
+                          ),
+                          values: ids.map((i) => metrics[j][1](results[i], i)),
+                          note:
+                            j === 19
+                              ? "Excédents placés à " +
+                                common.alternative +
+                                " % net par an."
+                              : "Simulation illustrative · résultats non garantis.",
+                        }))
+                  }
                 />
               )}
               <Contact
@@ -1262,3 +1300,326 @@ function Sensitivity({ config, labels }: { config: Config; labels: string[] }) {
   );
 }
 
+type Page = {
+  title: string;
+  labels: string[];
+  values: (number | null)[];
+  note: string;
+  info: string;
+  detail: string[];
+  calculation: string[];
+  unit?: string;
+  display?: string[];
+};
+function videoName(c: Choice) {
+  if (c.name.trim() || c.k === 2) return title(c);
+  const kind = c.k ? "LMNP" : "Location nue";
+  const regime = (c.k ? c.p.bicMicro : c.p.bareMicro) ? "micro" : "réel";
+  return (
+    kind +
+    " au " +
+    regime +
+    " · " +
+    ["gestion directe", "agence", "conciergerie"][c.mode]
+  );
+}
+function videoColors(cards: Choice[]) {
+  const used = new Set<string>();
+  const colors = ["#79bbff", "#cca5ff", "#44e3bb", "#ffcb76"];
+  const reserved = cards.map((c) => colors[c.k]);
+  return reserved.map((color) => {
+    const value = used.has(color)
+      ? colors.find((x) => !used.has(x) && !reserved.includes(x))!
+      : color;
+    used.add(value);
+    return value;
+  });
+}
+function story(d: Config, ids: number[], results: Result[]): Page[] {
+  const cards = ids.map((i) => d.cards[i]),
+    rows = ids.map((i) => results[i]);
+  const { years } = d.common,
+    capital = d.common.capital - d.safe;
+  const names = cards.map(videoName);
+  const labels = names.map(
+    (name, i) =>
+      name +
+      (cards[i].p.credit ? " · crédit" : "") +
+      (names.filter((n) => n === name).length > 1
+        ? " · " + String.fromCharCode(65 + i)
+        : ""),
+  );
+  const year =
+    1 +
+    Math.ceil(
+      Math.max(
+        ...cards.map((c) =>
+          c.k !== 2
+            ? 0
+            : c.funds.length
+              ? Math.max(...c.funds.map((f) => f.delay))
+              : c.p.wait,
+        ),
+      ) / 12,
+    );
+  const cash = (r: Result) => r.rows.reduce((t, y) => t + y.Flux, 0);
+  const gain = (r: Result) => cash(r) + r.last.Récupérable - capital;
+  const selected = rows.map((r, i) => {
+    const c = cards[i],
+      p = c.p,
+      y = r.rows[year - 1],
+      z = r.last;
+    const annual = y.Brut - y.Charges - y.IR - y.PS - y.Étranger - y.IFI;
+    const tax = y.IR + y.PS + y.Étranger + y.IFI;
+    const extra = annual - y.Flux - y.Provision - 12 * y.Mensualité;
+    const fees =
+      r.down +
+      r.debt -
+      r.invested -
+      r.unused -
+      (c.k === 2 ? 0 : p.works + (c.k === 1 ? p.furniture : 0));
+    const reserve = r.rows.reduce(
+      (t, a) => t + a.Provision - a.RéserveUtilisée,
+      0,
+    );
+    const costs = z.ImpôtPV + z.Reprise + z.Indemnité + z.Portage;
+    const price = c.k === 2 ? p.priceGrowth : p.appreciation;
+    const text = (pairs: [string, number][]) =>
+      pairs
+        .filter(([, v]) => Math.abs(v) >= 0.5)
+        .map(([label, v]) => label + " " + fmt(v))
+        .join(" · ");
+    const rate =
+      c.k === 2
+        ? c.funds.length
+          ? null
+          : p.distribution
+        : c.k
+          ? p.lockLM
+            ? null
+            : p.furnished
+          : p.lockBare
+            ? null
+            : p.bare;
+    const gross = c.k === 2 ? "Distribution" : "Loyer";
+    const rateText =
+      rate === null
+        ? gross + " personnalisé"
+        : gross + (c.k === 2 ? " brute " : " brut ") + pct(rate);
+    return {
+      r,
+      y,
+      z,
+      c,
+      price,
+      tax,
+      fees,
+      reserve,
+      costs,
+      text,
+      rateText,
+      purchase:
+        c.k === 2
+          ? "Écart de retrait " + pct(100 * (1 - r.withdrawal! / r.invested))
+          : text([
+              [p.agency || p.credit ? "Frais" : "Notaire", fees],
+              ["Travaux", p.works],
+              ["Mobilier", c.k === 1 ? p.furniture : 0],
+            ]) || "Sans frais initiaux",
+      charges:
+        text([
+          ["Charges hors gestion", y.Charges - y.Gestion],
+          ["Gestion", y.Gestion],
+          ["Impôts", tax],
+        ]) || "Sans charges ni impôts",
+      out: text([
+        ["Provision", y.Provision],
+        ["Prêt", 12 * y.Mensualité],
+        ["Autres sorties", extra],
+      ]),
+      sale:
+        text([
+          ["Frais et décote", z.Sortie],
+          ["Impôts et indemnités", costs],
+          ["Dette", z.Dette],
+          ["Réserve", reserve],
+          ["Solde", r.unused],
+        ]) || "Sans retenue",
+    };
+  });
+  const pages: Page[] = [];
+  type Item = (typeof selected)[number];
+  function add(
+    title: string,
+    note: string,
+    info: string,
+    value: (a: Item) => number,
+    detail: (a: Item) => string,
+    calc: (a: Item) => string,
+  ) {
+    pages.push({
+      title,
+      labels,
+      note,
+      info,
+      values: selected.map(value),
+      detail: selected.map(detail),
+      calculation: selected.map(calc),
+    });
+  }
+  add(
+    "Que faire de " + fmt(capital) + " ?",
+    "Même apport pour chaque stratégie. Les taux sont des hypothèses.",
+    "Budget du projet = apport personnel + emprunt.",
+    (a) => a.r.down + a.r.debt,
+    (a) => a.rateText + " · " + (a.r.debt ? "avec crédit" : "au comptant"),
+    (a) => fmt(a.r.down) + " d’apport + " + fmt(a.r.debt) + " de prêt",
+  );
+  add(
+    "Combien est réellement investi ?",
+    "Prix du bien hors frais, travaux et mobilier ou prix de souscription des parts.",
+    "Le prix de retrait des parts intervient à la revente. Les frais bancaires sont déduits à l’achat.",
+    (a) => a.r.invested,
+    (a) => a.purchase,
+    (a) =>
+      a.c.k === 2
+        ? "Retrait initial estimé " + fmt(a.r.withdrawal!)
+        : fmt(a.r.down + a.r.debt) +
+          " − " +
+          fmt(a.r.down + a.r.debt - a.r.invested) +
+          " de frais et aménagements",
+  );
+  add(
+    "Quels revenus bruts en année pleine ?",
+    "Revenus bruts de l’an " + year + ", avant charges et impôts.",
+    "Pour le logement, les loyers tiennent compte de la vacance et des impayés. Pour les parts, on attend la pleine jouissance.",
+    (a) => a.y.Brut,
+    (a) => a.rateText + " · an 1 " + fmt(a.r.rows[0].Brut),
+    (a) =>
+      a.c.k === 2
+        ? a.c.funds.length
+          ? "Jouissance propre à chaque fonds"
+          : "Délai de jouissance de " + a.c.p.wait + " mois"
+        : "Vacance " +
+          pct(Math.min(100, a.c.p.vacancy * (d.stress ? 2 : 1))) +
+          " · impayés " +
+          pct(a.c.p.unpaid),
+  );
+  add(
+    "Combien reste-t-il par mois ?",
+    "Année " +
+      year +
+      " · après charges, impôts, provisions et crédit éventuel.",
+    "Montants annuels divisés par 12 après déductions. Les versements peuvent être irréguliers.",
+    (a) => a.y.Mensuel,
+    (a) =>
+      (year > 1 ? "An 1 · " + fmt(a.r.rows[0].Mensuel) + "/mois — " : "") +
+      a.charges,
+    (a) =>
+      fmt(a.y.Brut) +
+      " bruts − " +
+      fmt(a.y.Charges) +
+      " de charges − " +
+      fmt(a.tax) +
+      " d’impôts" +
+      (a.out ? " · " + a.out : "") +
+      " = " +
+      fmt(a.y.Flux) +
+      "/an",
+  );
+  add(
+    "Combien reste-t-il au total sur " + years + " ans ?",
+    "Somme des flux disponibles, sans placer les excédents.",
+    "Chaque année compte pour son montant réel. Les dépenses et les mois sans revenus sont inclus.",
+    (a) => cash(a.r),
+    (a) =>
+      "An 1 " +
+      fmt(a.r.rows[0].Flux) +
+      " · suite " +
+      fmt(cash(a.r) - a.r.rows[0].Flux),
+    (a) =>
+      fmt(a.z.NetCumulé) +
+      " nets − " +
+      fmt(a.z.NetCumulé - cash(a.r)) +
+      " de provisions, crédit et autres sorties",
+  );
+  add(
+    "Que récupérez-vous à la revente ?",
+    "Après frais, impôts et remboursement du prêt. La réserve inutilisée est restituée.",
+    "Valeur à terme − frais de sortie − fiscalité − dette + réserves et solde non investi.",
+    (a) => a.z.Récupérable,
+    (a) => "Valeur " + fmt(a.z.Valeur) + " · variation " + pct(a.price) + "/an",
+    (a) => a.sale,
+  );
+  add(
+    "Quel gain net en " + years + " ans ?",
+    "Flux cumulés + revente nette − apport. Sans réinvestissement. Arrondis à l’euro.",
+    "Le capital de départ est retiré une seule fois. Le remboursement du prêt est déjà intégré. Montants arrondis.",
+    (a) => gain(a.r),
+    (a) => fmt(cash(a.r)) + " + " + fmt(a.z.Récupérable) + " − " + fmt(capital),
+    (a) =>
+      "Flux " +
+      fmt(cash(a.r)) +
+      " · revente " +
+      fmt(a.z.Récupérable) +
+      " · apport " +
+      fmt(capital),
+  );
+  const ref = cards.findIndex((c) => c.k === 2);
+  if (ref >= 0 && cards.some((c) => c.k !== 2)) {
+    const target = gain(rows[ref]);
+    const values = selected.map((a) => {
+      if (a.c.k === 2) return null;
+      const diff = (appreciation: number) => {
+        const p = { ...a.c.p, appreciation };
+        const trial = calculate({ ...d, cards: [{ ...a.c, p }] }).results[0];
+        return gain(trial) - target;
+      };
+      try {
+        let lo = -5,
+          hi = 10;
+        if (diff(lo) > 0 || diff(hi) < 0) return null;
+        for (let step = 0; step < 16; step++) {
+          const mid = (lo + hi) / 2;
+          if (diff(mid) >= 0) hi = mid;
+          else lo = mid;
+        }
+        return hi;
+      } catch {
+        return null;
+      }
+    });
+    pages.push({
+      title: "Quelle hausse pour égaler la SCPI ?",
+      labels,
+      values,
+      unit: "%",
+      display: values.map((v, i) =>
+        i === ref
+          ? "Référence"
+          : cards[i].k === 2
+            ? "—"
+            : v === null
+              ? "N/D"
+              : pct(v),
+      ),
+      detail: selected.map((a, i) =>
+        i === ref
+          ? "Gain cible " + fmt(target)
+          : a.c.k === 2
+            ? "Autre portefeuille"
+            : "Variation actuelle " + pct(a.price) + "/an",
+      ),
+      calculation: selected.map((a, i) =>
+        i === ref
+          ? "Prix des parts " + pct(a.price) + "/an"
+          : a.c.k === 2
+            ? "Hors comparaison"
+            : "Gain actuel " + fmt(gain(a.r)) + " · cible " + fmt(target),
+      ),
+      note: "Variation annuelle du prix du logement à gain net égal, sans réinvestissement.",
+      info: "Seul le prix du logement varie. Recherche entre −5 % et +10 % par an, fiscalité de vente recalculée. N/D si seuil non déterminé.",
+    });
+  }
+  return pages;
+}
