@@ -678,7 +678,19 @@ export function project(
       if (eligible > relief) globalLoss.apply(y, relief - eligible, 6);
       base = losses.apply(y, domestic - deductible + eligible);
     }
-    reliefs.push((relief * tmi) / 100);
+    // Incremental gross IR before tax credits. Legacy callers without a
+    // household only supply a marginal rate.
+    const incomeOutside = household
+      ? p.retire && y >= p.retire
+        ? exampleIncome(tmi) * household.parts
+        : household.income
+      : 0;
+    const taxAt = (delta: number) => household
+      ? grossIR(Math.max(0, incomeOutside + delta), household.parts)
+      : delta * tmi / 100;
+    const taxableDelta = base - priorGlobalUsed - relief;
+    const netDelta = taxableDelta - (p.csg ? prevCsg : 0);
+    reliefs.push(taxAt(netDelta + relief) - taxAt(netDelta));
     const local = overseasTax;
     let foreignIR =
       overseasIR *
@@ -687,10 +699,8 @@ export function project(
       // 8TK : base avant impôt local. Taux effectif : net de l’impôt étranger.
       // Le crédit égal à l’IR français et l’exonération laissent le taux
       // moyen mondial sur les seuls revenus domestiques. Impôt local payé une fois.
-      const { parts, income } = household;
-      const domestic =
-        (p.retire && y >= p.retire ? exampleIncome(tmi) * parts : income) +
-        base;
+      const { parts } = household;
+      const domestic = Math.max(0, incomeOutside + netDelta);
       const ratio = gross
         ? Math.max(0, p.taxRatio / 100 - loanCost / gross)
         : 0;
@@ -706,10 +716,9 @@ export function project(
           )
         : 0;
     }
-    const csgSaving = p.csg ? (prevCsg * tmi) / 100 : 0;
+    const csgSaving = taxAt(taxableDelta) - taxAt(netDelta);
     prevCsg = base * deductibleCSG;
-    const ir =
-      ((base - relief - priorGlobalUsed) * tmi) / 100 + foreignIR - csgSaving;
+    const ir = taxAt(netDelta) - taxAt(0) + foreignIR;
     const social = base * (lm ? law.bic : law.foncier);
     const initialValue =
       invested *
@@ -981,3 +990,4 @@ export function equalEffort(p: Inputs, results: ReturnType<typeof project>[]) {
     totals: results.map((r, i) => r.last.Récupérable + savings[i]),
   };
 }
+
