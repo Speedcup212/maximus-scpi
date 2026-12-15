@@ -2,12 +2,20 @@ import { useState } from "react";
 import Presentation from "../components/Presentation";
 import { Contact } from "./Contact";
 import { scpiData } from "../data/scpiData";
-import { defaults, project, equalEffort, type Inputs, type Fund } from "./engine";
+import {
+  bracket,
+  rates2026,
+  exampleIncome,
+  defaults,
+  project,
+  equalEffort,
+  type Inputs,
+  type Fund,
+} from "./engine";
 type Result = ReturnType<typeof project>;
 const fmt = (x: number) => Math.round(x).toLocaleString("fr-FR") + " €";
 const pct = (x: number | null) =>
   x === null ? "Indéterminé" : x.toFixed(2).replace(".", ",") + " %";
-const colors = ["#2563eb", "#8246cd", "#00856b"];
 
 export const french = (name: string) =>
   /^(France|Île-de-France|Ile-de-France|PACA|Occitanie|Auvergne|Hauts-de-France|Pays de la Loire|Bretagne|Grand Est|La Réunion|Nouvelle-Aquitaine|Bourgogne|Centre-Val|Normandie|12 métropoles|Nice|Métropoles|Grand Paris|Paris|Régions|Autres régions)/i.test(
@@ -94,6 +102,8 @@ function initial() {
   return {
     common: { ...defaults, capital: 150000, credit: 0 },
     safe: 0,
+    income: 40000,
+    parts: 1,
     stress: false,
     seconds: 7,
     cards: [0, 3, 8].map(card),
@@ -156,7 +166,10 @@ function calculate(d: Config) {
       if (c.code === 9 && !c.funds.length)
         throw Error("Ajoutez au moins une SCPI.");
       const p = { ...c.p, ...shared, total: shared.capital + c.loan };
-      return project(p, c.k === 2 ? 2 : +(c.mode !== 0), c.funds, d.stress);
+      return project(p, c.k === 2 ? 2 : +(c.mode !== 0), c.funds, d.stress, {
+        income: d.income ?? exampleIncome(tmi),
+        parts: d.parts ?? 1,
+      });
     } catch (e) {
       throw Error(i + 1 + " · " + title(c) + " — " + (e as Error).message);
     }
@@ -174,7 +187,7 @@ const fields = {
   professional: "Revenus professionnels €",
   otherRent: "Autres loyers nus €",
   otherBic: "Autres recettes meublées €",
-  global: "Revenu global €",
+  global: "Plafond imputable sur le revenu global €",
   prior: "Recettes N−2 €",
   previous: "Recettes N−1 €",
   rate: "Taux %",
@@ -230,7 +243,7 @@ const fields = {
   priceGrowth: "Hausse des parts %",
   divGrowth: "Hausse dividendes %",
   fee: "Frais additionnels %",
-  taxRatio: "Base imposable FR %",
+  taxRatio: "Ratio fiscal / brut %",
 };
 export default function Multi({ onContact }: { onContact: () => void }) {
   const [d, set] = useState(initial),
@@ -297,26 +310,28 @@ export default function Multi({ onContact }: { onContact: () => void }) {
   const limit = cards.length >= 6;
   return (
     <section className="project mxmulti">
-      <style>{`.mxmulti .gridm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:12px;margin:12px 0}.mxmulti label{display:flex;flex-direction:column;font-size:13px;gap:4px}.mxmulti :is(input,select){min-width:0;width:100%;border:1px solid #bacadd;border-radius:8px;padding:8px;background:white;color:#123}.mxmulti input[type=checkbox]{width:auto}.mxmulti details{background:white;color:#122844;border:1px solid #dae5ef;border-radius:12px;padding:14px;margin:10px 0}.mxmulti summary{cursor:pointer;font-weight:700}.mxmulti button{margin:3px;padding:8px 11px;border:1px solid #cadbe9;border-radius:9px;color:#143453;background:#f1f7ff}.mxmulti button:hover,.mxmulti button[aria-pressed=true]{background:#12428a;color:white}.mxmulti button:disabled{opacity:.42}.mxmulti table{width:100%;font-size:14px;font-variant-numeric:tabular-nums}.mxmulti :is(td,th){padding:10px;text-align:right;min-width:134px}.mxmulti tr:nth-child(even){background:#eff6fc}.mxmulti th:first-child{position:sticky;left:0;background:#f6f9fc;color:#163758;text-align:left;min-width:130px}.mxmulti th{overflow-wrap:anywhere}.mxmulti [role=alert]{color:#a22}`}</style>
+      <div className="mxstep">01　/　Scénarios</div>
       <h2>Que souhaitez-vous comparer ?</h2>
       <p>
         Sélectionnez les stratégies immobilières que vous souhaitez comparer et
         personnalisez leurs caractéristiques.
       </p>
-      {Object.entries(quick).map(([label, list]) => (
-        <button
-          key={label}
-          onClick={() => {
-            const next = { ...d, cards: list.map(card) };
-            if (label === "Micro vs réel") next.cards[0].p.bareMicro = 1;
-            if (label === "Comptant vs crédit") next.cards[1].p.credit = 1;
-            set(next);
-            tell("");
-          }}
-        >
-          {label}
-        </button>
-      ))}
+      <div className="mxquick">
+        {Object.entries(quick).map(([label, list]) => (
+          <button
+            key={label}
+            onClick={() => {
+              const next = { ...d, cards: list.map(card) };
+              if (label === "Micro vs réel") next.cards[0].p.bareMicro = 1;
+              if (label === "Comptant vs crédit") next.cards[1].p.credit = 1;
+              set(next);
+              tell("");
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <details>
         <summary>
           Comparaison personnalisée · ajouter une stratégie ({cards.length}/6)
@@ -340,16 +355,38 @@ export default function Multi({ onContact }: { onContact: () => void }) {
           ),
         )}
       </details>
-      <div className="gridm">
+      <div className="mxstep">02　/　Votre projet</div>
+      <div className="gridm mxbase">
         {inputs(
           common,
           (common) => update({ common }),
           "capital",
           "years",
-          "tmi",
+
           "alternative",
           "inflation",
         )}
+        <label>
+          TMI du foyer
+          <select
+            value={common.tmi}
+            onChange={(e) => {
+              const tmi = +e.target.value,
+                parts = d.parts || 1;
+              update({
+                common: { ...common, tmi },
+                parts,
+                income: exampleIncome(tmi) * parts,
+              });
+            }}
+          >
+            {rates2026.map((t) => (
+              <option key={t} value={t}>
+                {t} %
+              </option>
+            ))}
+          </select>
+        </label>
         {number("Réserve hors projet €", d.safe, (safe) => update({ safe }))}
         <label>
           Comparaison
@@ -365,6 +402,25 @@ export default function Multi({ onContact }: { onContact: () => void }) {
         </label>
         {common.equal === 1 &&
           inputs(common, (common) => update({ common }), "budget")}
+      </div>
+      <p className="mxhint">
+        Une TMI sélectionnée préremplit un revenu illustratif. Ajustez le revenu
+        net imposable hors projet et les parts pour recalculer la tranche et la
+        fiscalité étrangère.
+      </p>
+      <div className="gridm">
+        {number("Revenu imposable du foyer (€ / an)", d.income, (income) =>
+          update({
+            income,
+            common: { ...common, tmi: bracket(income, d.parts) },
+          }),
+        )}
+        {number("Parts fiscales", d.parts, (parts) =>
+          update({
+            parts,
+            common: { ...common, tmi: bracket(d.income, parts) },
+          }),
+        )}
       </div>
       <details>
         <summary>Situation du foyer · montants annuels</summary>
@@ -386,6 +442,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
         bien est déduit de l’enveloppe après frais. Les raccourcis remplacent
         les cartes. Enregistrez avant de changer de scénario.
       </p>
+      <div className="mxstep">03　/　Vos stratégies</div>
       {cards.map((c, i) => {
         const { p, k, mode } = c,
           sc = k === 2,
@@ -402,13 +459,12 @@ export default function Multi({ onContact }: { onContact: () => void }) {
         const micro = lm ? "bicMicro" : "bareMicro",
           lock = lm ? "lockLM" : "lockBare";
         return (
-          <div
-            key={i}
-            style={{ borderLeft: "4px solid " + colors[k], paddingLeft: 10 }}
-          >
+          <div key={i} className={"mxchoice family" + k}>
             <details>
-              <summary style={{ color: colors[k] }}>
-                {labels[i]} · {p.credit ? "Crédit" : "Comptant"} · Modifier
+              <summary>
+                {labels[i]}
+                {p.credit ? "" : " · Comptant"}{" "}
+                <span className="mxedit">Modifier</span>
               </summary>
               <div className="gridm">
                 <label>
@@ -484,9 +540,11 @@ export default function Multi({ onContact }: { onContact: () => void }) {
               {sc ? (
                 <>
                   <p>
-                    Fiscalité indicative. Vérifiez les conventions et les taux
-                    avec les documents fiscaux de chaque société. La géographie
-                    est modifiable pour un portefeuille théorique.
+                    Fiscalité indicative des revenus fonciers. Vérifiez la
+                    répartition des revenus, les conventions et les taux sur le
+                    relevé fiscal de la société de gestion. La répartition
+                    patrimoniale ne donne qu’une approximation des revenus par
+                    pays.
                   </p>
                   {c.code === 9 && (
                     <>
@@ -516,7 +574,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                                   (a, b) => a + b.value,
                                   0,
                                 ),
-                              method: 1,
+                              method: 0,
                               local: p.local,
                               residual: p.residual,
                             }));
@@ -587,18 +645,36 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                             {f.zones?.map((z, b) => (
                               <div key={b} className="gridm">
                                 {z.name} · {z.share.toFixed(1)} %
-                                {(["local", "residual"] as const).map((key) =>
-                                  number(
-                                    key === "local"
-                                      ? "Impôt local %"
-                                      : "IR résiduel %",
-                                    z[key],
-                                    (v) =>
+                                <label>
+                                  Convention à vérifier
+                                  <select
+                                    value={z.method}
+                                    onChange={(e) =>
                                       fund({
                                         zones: f.zones?.map((a, t) =>
-                                          b === t ? { ...a, [key]: v } : a,
+                                          b === t
+                                            ? { ...a, method: +e.target.value }
+                                            : a,
                                         ),
-                                      }),
+                                      })
+                                    }
+                                  >
+                                    <option value={0}>
+                                      Ventilation commune
+                                    </option>
+                                    <option value={1}>
+                                      Crédit égal à l’impôt français
+                                    </option>
+                                    <option value={2}>Taux effectif</option>
+                                  </select>
+                                </label>
+                                {(["local"] as const).map((key) =>
+                                  number("Impôt local %", z[key], (v) =>
+                                    fund({
+                                      zones: f.zones?.map((a, t) =>
+                                        b === t ? { ...a, [key]: v } : a,
+                                      ),
+                                    }),
                                   ),
                                 )}
                               </div>
@@ -613,9 +689,18 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                       group("distribution", "spread", "wait", "france")}
                     {c.code !== 9 &&
                       p.france < 100 &&
-                      group("local", "creditShare", "residual", "effective")}
+                      group("local", "creditShare")}
+                    {c.code === 9 && group("creditShare")}
                     {group("priceGrowth", "divGrowth", "fee", "taxRatio")}
                   </div>
+                  {(c.code === 9 || p.france < 100) && (
+                    <p className="mxhint">
+                      Part étrangère ouvrant droit au crédit égal à l’impôt
+                      français. Le solde est modélisé au taux effectif après
+                      impôt local. Les taux locaux sont des hypothèses
+                      modifiables. Les autres conventions ne sont pas couvertes.
+                    </p>
+                  )}
                 </>
               ) : (
                 <>
@@ -754,7 +839,11 @@ export default function Multi({ onContact }: { onContact: () => void }) {
           <button
             key={n}
             onClick={() => {
-              const v = saved[n];
+              const v = {
+                ...saved[n],
+                income: saved[n].income ?? exampleIncome(saved[n].common.tmi),
+                parts: saved[n].parts ?? 1,
+              };
               try {
                 if (
                   v.cards.some((c) =>
@@ -776,7 +865,11 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                 calculate(v);
                 set(v);
                 rename(n);
-                tell("Configuration restaurée.");
+                tell(
+                  saved[n].income == null
+                    ? "Ancienne simulation recalculée au barème. Vérifiez le foyer et les conventions, les anciens surcoûts fixes ne sont plus appliqués."
+                    : "Configuration restaurée.",
+                );
               } catch {
                 tell("Configuration incompatible.");
               }
@@ -787,12 +880,18 @@ export default function Multi({ onContact }: { onContact: () => void }) {
         ))}
         {notice}
       </details>
+      <div className="mxstep">04　/　Résultats et sensibilité</div>
       <button
         aria-pressed={d.stress}
         onClick={() => update({ stress: !d.stress })}
       >
         Stress test {d.stress ? "activé" : "désactivé"}
       </button>
+      <p className="mxhint">
+        Chocs du stress test {d.stress ? "appliqués" : "désactivés"} · valeurs
+        −15 %, loyers −10 %, vacance doublée, charges courantes +20 %,
+        distributions SCPI −20 %. Chocs maintenus sans cumul.
+      </p>
       <p>
         Hypothèses illustratives. Capital, revenus et liquidité non garantis. Le
         contrôle des seuils dépend des données du foyer. Simulation hors régimes
@@ -802,6 +901,24 @@ export default function Multi({ onContact }: { onContact: () => void }) {
       {output &&
         (() => {
           const { results, parity } = output;
+          const full = (i: number) => {
+            const c = cards[i];
+            const delay =
+              c.k !== 2
+                ? 0
+                : c.funds.length
+                  ? Math.max(...c.funds.map((f) => f.delay))
+                  : c.p.wait;
+            return results[i].rows[Math.ceil(delay / 12)];
+          };
+          const help: Record<number, string> = {
+            3: "Prix du bien hors frais, travaux et mobilier, ou montant des parts souscrites.",
+            9: "Flux après charges, impôts, provisions et crédit, divisé par 12. Le délai de jouissance réduit les premiers revenus.",
+            7: "Impôt français, prélèvements sociaux et impôt étranger estimés sur la première année.",
+            15: "Vente après frais, fiscalité et dette, réserves comprises. La liquidité dépend du marché.",
+            16: "Valeur nette et flux disponibles, après déduction des apports. Les revenus ne sont comptés qu’une fois.",
+            19: "Revente nette et excédents placés avec le même effort annuel pour toutes les stratégies.",
+          };
           const metrics: [string, (r: Result, i: number) => number | null][] = [
             ["Budget initial", (r) => r.down + r.debt],
             ["Apport", (r) => r.down],
@@ -841,25 +958,86 @@ export default function Multi({ onContact }: { onContact: () => void }) {
           return (
             <>
               <h2 id="multi-results">Comparaison sur {common.years} ans</h2>
+              {cards.some(
+                (c) => c.k === 2 && (c.code === 9 || c.p.france < 100),
+              ) && (
+                <p className="mxhint">
+                  Revenus étrangers · estimation au barème pour {fmt(d.income)}{" "}
+                  de revenu imposable hors projet et {d.parts} part(s). Vérifiez
+                  la convention et les hypothèses locales dans chaque carte
+                  SCPI.
+                </p>
+              )}
+              <div className="mxstats">
+                {results.map((r, i) => (
+                  <div key={i} className={"family" + cards[i].k}>
+                    <b>{labels[i]}</b>
+                    <span>Patrimoine à effort égal</span>
+                    <strong>{fmt(parity.totals[i])}</strong>
+                    <span>TRI net　{pct(r.tri)}</span>
+                    <span>
+                      Flux moyen · an 1　{fmt(r.rows[0].Mensuel)}/mois
+                    </span>
+                    {cards[i].k === 2 && full(i) && (
+                      <span>
+                        Année pleine · an {full(i).Année}　
+                        {fmt(full(i).Mensuel)}/mois
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
               <p>
                 À effort égal, chaque solution reçoit{" "}
                 {fmt(parity.contributions)} de versements complémentaires
                 cumulés. Les flux disponibles sont placés à {common.alternative}{" "}
                 % net. Le patrimoine final inclut déjà cette épargne.
               </p>
+              <details>
+                <summary>Comprendre la fiscalité et les flux</summary>
+                <p>
+                  Barème 2026 sur les revenus 2025, constant sur la projection,
+                  sans décote ni plafonnement du quotient familial. IR
+                  domestique estimé à la TMI. Surcoût étranger estimé par
+                  différence entre l’impôt au taux moyen mondial sur le revenu
+                  français et l’impôt sans revenus étrangers. Impôt local compté
+                  une seule fois. Charges financières ventilées au prorata. Les
+                  conventions doivent être vérifiées individuellement.
+                </p>
+                <p>
+                  Le flux est une moyenne mensuelle. Pour les SCPI, la première
+                  année civile complète après jouissance inclut les variations
+                  de distribution et de crédit prévues au scénario.
+                </p>
+                <a href="https://www.service-public.gouv.fr/particuliers/actualites/A18045">
+                  Barème de référence
+                </a>{" "}
+                ·{" "}
+                <a href="https://www.impots.gouv.fr/formulaire/2047/declaration-des-revenus-encaisses-letranger">
+                  Déclaration 2047
+                </a>
+              </details>
               <div style={{ overflowX: "auto" }}>
                 <table>
                   <thead>
                     <tr>
                       <th>Indicateur</th>
                       {labels.map((l, i) => (
-                        <th key={i} style={{ color: colors[cards[i].k] }}>
+                        <th key={i} className={"family" + cards[i].k}>
                           {l}
                         </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
+                    <tr>
+                      <th>Flux mensuel en année pleine</th>
+                      {results.map((_, i) => (
+                        <td key={i}>
+                          {fmt(full(i).Mensuel)} · an {full(i).Année}
+                        </td>
+                      ))}
+                    </tr>
                     {metrics.map(([label, get]) => (
                       <tr key={label}>
                         <th>{label}</th>
@@ -870,9 +1048,26 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                         ))}
                       </tr>
                     ))}
+                    {cards.some((c) => c.k === 2) && (
+                      <>
+                        <tr>
+                          <th>Impôt étranger · inclus an 1</th>
+                          {results.map((r, i) => (
+                            <td key={i}>{fmt(r.rows[0].Étranger)}</td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <th>Progressivité · incluse an 1</th>
+                          {results.map((r, i) => (
+                            <td key={i}>{fmt(r.rows[0].Progressivité)}</td>
+                          ))}
+                        </tr>
+                      </>
+                    )}
                   </tbody>
                 </table>
               </div>
+              <Sensitivity config={d} labels={labels} />
               <h3>Sélectionnez 2 ou 3 stratégies à présenter</h3>
               <label>
                 Défilement
@@ -904,6 +1099,19 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                   }
                   slides={[3, 9, 7, 15, 16, 19].map((j) => ({
                     title: metrics[j][0],
+                    info: help[j],
+                    detail:
+                      j === 9
+                        ? ids.map((i) =>
+                            cards[i].k === 2
+                              ? "Année pleine (an " +
+                                full(i).Année +
+                                ") · " +
+                                fmt(full(i).Mensuel) +
+                                "/mois"
+                              : "Moyenne mensuelle",
+                          )
+                        : undefined,
                     labels: ids.map((i) => labels[i]),
                     values: ids.map((i) => metrics[j][1](results[i], i)),
                     note:
@@ -924,5 +1132,115 @@ export default function Multi({ onContact }: { onContact: () => void }) {
           );
         })()}
     </section>
+  );
+}
+
+function Sensitivity({ config, labels }: { config: Config; labels: string[] }) {
+  const [open, toggle] = useState(false);
+  const [spread, adjust] = useState(0.5);
+  const ref = config.cards.findIndex((c) => c.k === 2);
+  function compare() {
+    if (!Number.isFinite(spread) || spread <= 0 || spread > 10)
+      return (
+        <p role="alert">
+          Choisissez un écart supérieur à 0 et inférieur ou égal à 10 points.
+        </p>
+      );
+    function totals(shift: number, only?: number) {
+      return calculate({
+        ...config,
+        cards: config.cards.map((c, i) => {
+          if (only !== undefined && i !== only) return c;
+          const key = c.k === 2 ? "priceGrowth" : "appreciation";
+          return { ...c, p: { ...c.p, [key]: c.p[key] + shift } };
+        }),
+      }).parity.totals;
+    }
+    try {
+      const low = totals(-spread),
+        base = totals(0),
+        high = totals(spread);
+      function crossing(i: number) {
+        if (ref < 0 || config.cards[i].k === 2) return "—";
+        const current = config.cards[i].p.appreciation;
+        const diff = (rate: number) => {
+          const v = totals(rate - current, i);
+          return v[i] - v[ref];
+        };
+        let l = -5,
+          h = 10;
+        if (diff(l) > 0 || diff(h) < 0) return "Hors plage";
+        for (let n = 0; n < 15; n++) {
+          const mid = (l + h) / 2;
+          if (diff(mid) >= 0) h = mid;
+          else l = mid;
+        }
+        return pct(h);
+      }
+      return (
+        <>
+          <div style={{ overflowX: "auto" }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Patrimoine final</th>
+                  <th>Prudent</th>
+                  <th>Central</th>
+                  <th>Favorable</th>
+                  {ref >= 0 && <th>Seuil annuel du logement</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {labels.map((label, i) => (
+                  <tr key={i}>
+                    <th>{label}</th>
+                    <td>{fmt(low[i])}</td>
+                    <td>{fmt(base[i])}</td>
+                    <td>{fmt(high[i])}</td>
+                    {ref >= 0 && <td>{crossing(i)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {ref >= 0 && (
+            <p>
+              Le seuil est la revalorisation annuelle du logement qui égalise le
+              patrimoine à effort égal avec « {labels[ref]} », hypothèses de
+              cette SCPI inchangées. Recherche indicative entre −5 % et +10 %
+              par an.
+            </p>
+          )}
+        </>
+      );
+    } catch {
+      return (
+        <p role="alert">
+          Écart incompatible avec les hypothèses sélectionnées.
+        </p>
+      );
+    }
+  }
+  return (
+    <details onToggle={(e) => toggle(e.currentTarget.open)}>
+      <summary>Sensibilité à la revalorisation des biens et des parts</summary>
+      <p>
+        Les scénarios prudent et favorable retranchent ou ajoutent le même écart
+        à la variation annuelle du prix de chaque actif. Les revenus et les
+        autres paramètres restent identiques.
+      </p>
+      <label>
+        Écart annuel en points
+        <input
+          type="number"
+          step="0.1"
+          min="0.1"
+          max="10"
+          value={Number.isFinite(spread) ? spread : ""}
+          onChange={(e) => adjust(e.target.valueAsNumber)}
+        />
+      </label>
+      {open && compare()}
+    </details>
   );
 }
