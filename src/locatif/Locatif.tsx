@@ -1475,8 +1475,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
               Approximation à ajuster aux conventions et à l’IFU de chaque
               fonds. La répartition des actifs sert à estimer celle des revenus.
               Le taux propre à une ligne prime sur les scénarios, sauf choc de
-              distribution. Les deux surcoûts français représentent des taux
-              marginaux résiduels à estimer, après mécanisme conventionnel.
+              distribution. {manualTax ? "En mode manuel, les surcoûts saisis restent fixes si la TMI change." : "Le barème indicatif estime la progressivité sur les revenus français. Le crédit modélisé est égal à l’impôt français."}
             </p>
           </details>
         </div>
