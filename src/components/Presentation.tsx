@@ -258,9 +258,9 @@ function Studio({
             type="button"
             aria-pressed={cam}
             onClick={() => setCam(!cam)}
-            title="Réserver une zone vide pour la webcam OBS (V)"
+            title="Réserver un espace pour la caméra (V)"
           >
-            Zone webcam
+            Espace caméra
           </button>
           <button
             type="button"
@@ -384,7 +384,7 @@ function Studio({
           </div>
           {cam && (
             <div className="mxfilm-camera" aria-hidden="true">
-              {!clean && "Zone webcam OBS"}
+              {!clean && "Espace caméra"}
             </div>
           )}
           <div className="mxfilm-risk">

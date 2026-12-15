@@ -234,7 +234,7 @@ const fields = {
 };
 export default function Multi({ onContact }: { onContact: () => void }) {
   const [d, set] = useState(initial),
-    [name, rename] = useState("Tournage 1"),
+    [name, rename] = useState("Simulation 1"),
     [notice, tell] = useState("");
   const { cards, common } = d;
   const update = (patch: Partial<Config>) => set({ ...d, ...patch });
@@ -706,7 +706,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
               disabled={!c.video && ids.length >= 3}
               onClick={() => patch({ video: !c.video })}
             >
-              OBS {c.video ? "✓" : ""}
+              Inclure dans la présentation {c.video ? "✓" : ""}
             </button>
             <button
               disabled={limit}
@@ -873,7 +873,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                   </tbody>
                 </table>
               </div>
-              <h3>Présentation · sélectionnez 2 ou 3 cartes OBS</h3>
+              <h3>Sélectionnez 2 ou 3 stratégies à présenter</h3>
               <label>
                 Défilement
                 <select
