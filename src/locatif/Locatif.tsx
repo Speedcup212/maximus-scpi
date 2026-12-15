@@ -1,3 +1,4 @@
+import Multi, { catalog, french } from "./Multi";
 import Presentation, { percentVideo } from "../components/Presentation";
 import { ApportRapide } from "./ApportRapide";
 import * as seo from "./seo.mjs";
@@ -52,10 +53,6 @@ const titles = [
   "IR, PS, impôt étranger et taxe d’habitation cumulés",
   "Revente nette de dette et d’impôts",
 ];
-const french = (name: string) =>
-  /^(France|Île-de-France|Ile-de-France|PACA|Occitanie|Auvergne|Hauts-de-France|Pays de la Loire|Bretagne|Grand Est|La Réunion|Nouvelle-Aquitaine|Bourgogne|Centre-Val|Normandie|12 métropoles|Nice|Métropoles|Grand Paris|Paris|Régions|Autres régions)/i.test(
-    name,
-  );
 const cadenceOf = (v?: string) =>
   /^mensuel/i.test(v || "")
     ? 1
@@ -64,41 +61,6 @@ const cadenceOf = (v?: string) =>
       : /^annuel/i.test(v || "")
         ? 12
         : 0;
-const catalog = scpiData.map((s) => {
-  const geo = s.repartitionGeo || [];
-  const sum = geo.reduce((a, x) => a + x.value, 0);
-  const reason =
-    s.maximusPublicationStatus === "published_with_reserves"
-      ? "réserves de publication"
-      : s.maximusLifecycleStatus && s.maximusLifecycleStatus !== "normal"
-        ? "situation exceptionnelle"
-        : s.versementLoyers?.startsWith("Aucune") ||
-            s.liquidityRegimeChanged ||
-            s.liquidityBasis === "secondary_market_order_book"
-          ? "liquidité à vérifier"
-          : !(
-                s.price > 0 &&
-                Number(s.valeurRetrait) > 0 &&
-                Number.isFinite(s.delaiJouissance) &&
-                Math.abs(sum - 100) <= 1
-              )
-            ? "données incomplètes"
-            : "";
-  return {
-    s,
-    reason,
-    france:
-      (100 *
-        geo
-          .filter(
-            (g) =>
-              french(g.name) ||
-              (s.geography === "france" && g.name === "Autres"),
-          )
-          .reduce((a, x) => a + x.value, 0)) /
-      sum,
-  };
-});
 const sample = scpiData
   .filter(
     (s) =>
@@ -601,6 +563,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
             : fmt(r.rows[0].Mensuel) + "/mois"),
       )
       .join(" • ");
+  const [classic, setClassic] = useState(() => typeof location !== "undefined" && location.hash.startsWith("#v5="));
   const begin = () => {
     if (!started.current) {
       started.current = true;
@@ -608,7 +571,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
     }
   };
   useEffect(() => {
-    const el = document.getElementById("loc-results");
+    const el = document.getElementById(classic ? "loc-results" : "multi-results");
     if (!el || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver((entries) => {
       if (
@@ -623,7 +586,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [!!first]);
+  }, [!!first, classic]);
   return (
     <main className="loc" onChangeCapture={begin}>
       <div className="loc-intro">
@@ -635,6 +598,12 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
         </p>
         <p>{seo.intro}</p>
       </div>
+      <div className="bar">
+        <button aria-pressed={!classic} onClick={() => setClassic(false)}>Comparaison libre</button>
+        <button aria-pressed={classic} onClick={() => setClassic(true)}>Parcours classique et exports</button>
+      </div>
+      <div hidden={classic}><Multi onContact={onContact} /></div>
+      {classic && <>
       <section className="project">
         {issue && <p role="alert">{issue}</p>}
         <div className="bar">
@@ -1951,6 +1920,7 @@ export default function Locatif({ onContact }: { onContact: () => void }) {
           onContact={onContact}
         />
       </section>
+      </>}
     </main>
   );
 }
