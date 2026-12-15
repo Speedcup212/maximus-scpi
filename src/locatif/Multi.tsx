@@ -105,7 +105,7 @@ function initial() {
     income: 40000,
     parts: 1,
     stress: false,
-    seconds: 7,
+    seconds: 0,
     cards: [0, 3, 8].map(card),
   };
 }
@@ -431,8 +431,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
       </div>
       <p className="mxhint">
         Une TMI sélectionnée préremplit un revenu illustratif. Ajustez le revenu
-        net imposable hors projet et les parts pour recalculer la tranche et la
-        fiscalité étrangère.
+        net imposable hors projet et les parts pour recalculer la tranche et les impôts du projet.
       </p>
       <div className="gridm">
         {number("Revenu imposable du foyer (€ / an)", d.income, (income) =>
@@ -962,10 +961,10 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                   : cards[i].p.works +
                     (cards[i].k === 1 ? cards[i].p.furniture : 0)),
             ],
-            ["Brut an 1", (r) => r.rows[0].Brut],
-            ["Charges an 1", (r) => r.rows[0].Charges],
-            ["Fiscalité an 1", (r) => r.rows[0].Fiscalité],
-            ["Net an 1", (r) => r.rows[0].Net],
+            ["Brut 1ʳᵉ année", (r) => r.rows[0].Brut],
+            ["Charges 1ʳᵉ année", (r) => r.rows[0].Charges],
+            ["Fiscalité 1ʳᵉ année", (r) => r.rows[0].Fiscalité],
+            ["Net 1ʳᵉ année", (r) => r.rows[0].Net],
             ["Flux mensuel · 1ʳᵉ année", (r) => r.rows[0].Mensuel],
             ["Effort cumulé", (r) => r.last.Effort],
             ["Revenus nets cumulés", (r) => r.last.NetCumulé],
@@ -1002,11 +1001,11 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                     <strong>{fmt(parity.totals[i])}</strong>
                     <span>TRI net　{pct(r.tri)}</span>
                     <span>
-                      Flux moyen (an 1) · {fmt(r.rows[0].Mensuel)}/mois
+                      Flux moyen (1ʳᵉ année) · {fmt(r.rows[0].Mensuel)}/mois
                     </span>
                     {cards[i].k === 2 && full(i) && (
                       <span>
-                        {`Année pleine (an ${full(i).Année}) · ${fmt(full(i).Mensuel)}/mois`}
+                        {`Année pleine (année ${full(i).Année}) · ${fmt(full(i).Mensuel)}/mois`}
                       </span>
                     )}
                   </div>
@@ -1023,7 +1022,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                 <p>
                   Barème 2026 sur les revenus 2025, constant sur la projection,
                   sans décote ni plafonnement du quotient familial. IR
-                  domestique estimé à la TMI. Surcoût étranger estimé par
+                  domestique calculé par différence au barème progressif avec et sans projet. Surcoût étranger estimé par
                   différence entre l’impôt au taux moyen mondial sur le revenu
                   français et l’impôt sans revenus étrangers. Impôt local compté
                   une seule fois. Charges financières ventilées au prorata. Les
@@ -1059,7 +1058,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                       <th>Flux mensuel en année pleine</th>
                       {results.map((_, i) => (
                         <td key={i}>
-                          {fmt(full(i).Mensuel)} · an {full(i).Année}
+                          {fmt(full(i).Mensuel)} · année {full(i).Année}
                         </td>
                       ))}
                     </tr>
@@ -1076,13 +1075,13 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                     {cards.some((c) => c.k === 2) && (
                       <>
                         <tr>
-                          <th>Impôt étranger · inclus an 1</th>
+                          <th>Impôt étranger · inclus 1ʳᵉ année</th>
                           {results.map((r, i) => (
                             <td key={i}>{fmt(r.rows[0].Étranger)}</td>
                           ))}
                         </tr>
                         <tr>
-                          <th>Progressivité · incluse an 1</th>
+                          <th>Progressivité · incluse 1ʳᵉ année</th>
                           {results.map((r, i) => (
                             <td key={i}>{fmt(r.rows[0].Progressivité)}</td>
                           ))}
@@ -1154,7 +1153,7 @@ export default function Multi({ onContact }: { onContact: () => void }) {
                             j === 9
                               ? ids.map((i) =>
                                   cards[i].k === 2
-                                    ? "Moyenne mensuelle · année pleine (an " +
+                                    ? "Moyenne mensuelle · année pleine (année " +
                                       full(i).Année +
                                       ") · " +
                                       fmt(full(i).Mensuel) +
@@ -1301,6 +1300,7 @@ function Sensitivity({ config, labels }: { config: Config; labels: string[] }) {
 }
 
 type Page = {
+  largeDetail?: boolean;
   title: string;
   labels: string[];
   values: (number | null)[];
@@ -1340,7 +1340,13 @@ function story(d: Config, ids: number[], results: Result[]): Page[] {
     rows = ids.map((i) => results[i]);
   const { years } = d.common,
     capital = d.common.capital - d.safe;
-  const names = cards.map(videoName);
+  const names = cards.map((c) => {
+    if (c.name.trim() || c.k === 2) return videoName(c);
+    const kind = c.k ? "LMNP" : "Location nue";
+    const micro = c.k ? c.p.bicMicro : c.p.bareMicro;
+    return kind + (micro ? " micro" : " au réel") +
+      ["", " · agence", " · conciergerie"][c.mode];
+  });
   const labels = names.map(
     (name, i) =>
       name +
@@ -1420,18 +1426,12 @@ function story(d: Config, ids: number[], results: Result[]): Page[] {
       rateText,
       purchase:
         c.k === 2
-          ? "Écart de retrait " + pct(100 * (1 - r.withdrawal! / r.invested))
+          ? "Écart de retrait " + fmt(r.invested - r.withdrawal!) + (fees > 0.5 ? " · frais " + fmt(fees) : "")
           : text([
               [p.agency || p.credit ? "Frais" : "Notaire", fees],
               ["Travaux", p.works],
               ["Mobilier", c.k === 1 ? p.furniture : 0],
             ]) || "Sans frais initiaux",
-      charges:
-        text([
-          ["Charges hors gestion", y.Charges - y.Gestion],
-          ["Gestion", y.Gestion],
-          ["Impôts", tax],
-        ]) || "Sans charges ni impôts",
       out: text([
         ["Provision", y.Provision],
         ["Prêt", 12 * y.Mensualité],
@@ -1439,11 +1439,12 @@ function story(d: Config, ids: number[], results: Result[]): Page[] {
       ]),
       sale:
         text([
-          ["Frais et décote", z.Sortie],
-          ["Impôts et indemnités", costs],
-          ["Dette", z.Dette],
-          ["Réserve", reserve],
-          ["Solde", r.unused],
+          ["− Frais", z.Sortie],
+          ["− Impôt de vente", z.ImpôtPV],
+          ["− Autres retenues", costs - z.ImpôtPV],
+          ["− Dette", z.Dette],
+          ["+ Réserve", reserve],
+          ["+ Solde", r.unused],
         ]) || "Sans retenue",
     };
   });
@@ -1458,6 +1459,7 @@ function story(d: Config, ids: number[], results: Result[]): Page[] {
     calc: (a: Item) => string,
   ) {
     pages.push({
+      largeDetail: true,
       title,
       labels,
       note,
@@ -1469,15 +1471,17 @@ function story(d: Config, ids: number[], results: Result[]): Page[] {
   }
   add(
     "Que faire de " + fmt(capital) + " ?",
-    "Même apport pour chaque stratégie. Les taux sont des hypothèses.",
+    "Même apport · taux hypothétiques · foyer " + fmt(d.income) + "/an · " + d.parts + (d.parts > 1 ? " parts fiscales" : " part fiscale"),
     "Budget du projet = apport personnel + emprunt.",
     (a) => a.r.down + a.r.debt,
-    (a) => a.rateText + " · " + (a.r.debt ? "avec crédit" : "au comptant"),
+    (a) => a.rateText + (a.c.k === 2 && !a.c.funds.length ? " · France " + a.c.p.france + " %" : "") + " · " + (a.r.debt ? "avec crédit" : "au comptant"),
     (a) => fmt(a.r.down) + " d’apport + " + fmt(a.r.debt) + " de prêt",
   );
+  if (rows.every((r) => !r.debt)) pages[0].display = rows.map(r => fmt(r.down));
+  const period = year === 1 ? "1ʳᵉ année" : year + "ᵉ année";
   add(
-    "Combien est réellement investi ?",
-    "Prix du bien hors frais, travaux et mobilier ou prix de souscription des parts.",
+    "Que finance le budget ?",
+    "Prix du logement hors frais et aménagements. Pour les parts, l’écart de retrait intervient à la sortie.",
     "Le prix de retrait des parts intervient à la revente. Les frais bancaires sont déduits à l’achat.",
     (a) => a.r.invested,
     (a) => a.purchase,
@@ -1490,31 +1494,44 @@ function story(d: Config, ids: number[], results: Result[]): Page[] {
           " de frais et aménagements",
   );
   add(
-    "Quels revenus bruts en année pleine ?",
-    "Revenus bruts de l’an " + year + ", avant charges et impôts.",
-    "Pour le logement, les loyers tiennent compte de la vacance et des impayés. Pour les parts, on attend la pleine jouissance.",
+    "Quels revenus bruts par an ?",
+    period + " · avant charges et fiscalité. Loyers après vacance et impayés.",
+    "Les premiers versements de SCPI dépendent du délai de jouissance.",
     (a) => a.y.Brut,
-    (a) => a.rateText + " · an 1 " + fmt(a.r.rows[0].Brut),
-    (a) =>
-      a.c.k === 2
-        ? a.c.funds.length
-          ? "Jouissance propre à chaque fonds"
-          : "Délai de jouissance de " + a.c.p.wait + " mois"
-        : "Vacance " +
-          pct(Math.min(100, a.c.p.vacancy * (d.stress ? 2 : 1))) +
-          " · impayés " +
-          pct(a.c.p.unpaid),
+    (a) => a.rateText + (year > 1 ? " · 1ʳᵉ année " + fmt(a.r.rows[0].Brut) : ""),
+    (a) => a.c.k === 2
+      ? a.c.funds.length ? "Délais propres à chaque SCPI" : "Délai de jouissance " + a.c.p.wait + " mois"
+      : "Vacance " + pct(Math.min(100, a.c.p.vacancy * (d.stress ? 2 : 1))) +
+        " · impayés " + pct(a.c.p.unpaid),
   );
   add(
-    "Combien reste-t-il par mois ?",
-    "Année " +
-      year +
-      " · après charges, impôts, provisions et crédit éventuel.",
-    "Montants annuels divisés par 12 après déductions. Les versements peuvent être irréguliers.",
+    "Quelles charges par an ?",
+    period + " · la réserve est mise de côté en plus des charges.",
+    "La taxe foncière et la CFE éventuelle figurent dans les charges. Les réserves inutilisées sont récupérées à la sortie.",
+    (a) => a.y.Charges,
+    (a) => a.c.k === 2 ? "Gestion déjà intégrée à la distribution" :
+      a.text([["Gestion", a.y.Gestion], ["Réserve en plus", a.y.Provision]]) || "Hors crédit",
+    (a) => a.c.k === 2 ? "Aucune charge de gestion ajoutée" :
+      a.text([["Gestion", a.y.Gestion], ["Autres charges", a.y.Charges - a.y.Gestion],
+        ["Réserve en plus", a.y.Provision]]) || "Aucune charge",
+  );
+  add(
+    "Quels impôts par an ?",
+    period + " · impôt sur le revenu, prélèvements sociaux, impôt étranger et IFI éventuel.",
+    "Impôt estimé par tranches. L’effet des revenus étrangers sur le taux français est isolé. Vérifier les conventions par pays.",
+    (a) => a.tax,
+    (a) => a.text([["IR français", a.y.IR], ["Prélèvements sociaux", a.y.PS],
+      ["Étranger", a.y.Étranger], ["IFI", a.y.IFI]]) || "Aucun impôt estimé",
+    (a) => a.text([["IR hors progressivité étrangère", a.y.IR - a.y.Progressivité],
+      ["Progressivité", a.y.Progressivité], ["Prélèvements sociaux", a.y.PS],
+      ["Étranger", a.y.Étranger], ["IFI", a.y.IFI]]) || "Aucun impôt estimé",
+  );
+  add(
+    "Quel revenu net par mois ?",
+    period + " · moyenne après charges, impôts, réserves et crédit éventuel.",
+    "Flux annuel disponible divisé par 12. Les versements peuvent être irréguliers.",
     (a) => a.y.Mensuel,
-    (a) =>
-      (year > 1 ? "An 1 · " + fmt(a.r.rows[0].Mensuel) + "/mois — " : "") +
-      a.charges,
+    (a) => year > 1 ? "1ʳᵉ année " + fmt(a.r.rows[0].Mensuel) + "/mois" : "Moyenne mensuelle",
     (a) =>
       fmt(a.y.Brut) +
       " bruts − " +
@@ -1528,14 +1545,14 @@ function story(d: Config, ids: number[], results: Result[]): Page[] {
       "/an",
   );
   add(
-    "Combien reste-t-il au total sur " + years + " ans ?",
+    "Quels revenus nets sur " + years + " ans ?",
     "Somme des flux disponibles, sans placer les excédents.",
     "Chaque année compte pour son montant réel. Les dépenses et les mois sans revenus sont inclus.",
     (a) => cash(a.r),
     (a) =>
-      "An 1 " +
+      "1ʳᵉ année " +
       fmt(a.r.rows[0].Flux) +
-      " · suite " +
+      " · années 2 à " + years + " → " +
       fmt(cash(a.r) - a.r.rows[0].Flux),
     (a) =>
       fmt(a.z.NetCumulé) +
@@ -1544,12 +1561,12 @@ function story(d: Config, ids: number[], results: Result[]): Page[] {
       " de provisions, crédit et autres sorties",
   );
   add(
-    "Que récupérez-vous à la revente ?",
+    "Quel capital à la sortie ?",
     "Après frais, impôts et remboursement du prêt. La réserve inutilisée est restituée.",
     "Valeur à terme − frais de sortie − fiscalité − dette + réserves et solde non investi.",
     (a) => a.z.Récupérable,
-    (a) => "Valeur " + fmt(a.z.Valeur) + " · variation " + pct(a.price) + "/an",
-    (a) => a.sale,
+    (a) => "Valeur " + fmt(a.z.Valeur) + " · " + a.sale,
+    (a) => pct(a.price) + "/an · " + a.sale,
   );
   add(
     "Quel gain net en " + years + " ans ?",
@@ -1590,7 +1607,7 @@ function story(d: Config, ids: number[], results: Result[]): Page[] {
       }
     });
     pages.push({
-      title: "Quelle hausse pour égaler la SCPI ?",
+      title: "Quelle évolution pour égaler la SCPI ?",
       labels,
       values,
       unit: "%",
@@ -1601,7 +1618,7 @@ function story(d: Config, ids: number[], results: Result[]): Page[] {
             ? "—"
             : v === null
               ? "N/D"
-              : pct(v),
+              : pct(v) + "/an",
       ),
       detail: selected.map((a, i) =>
         i === ref
