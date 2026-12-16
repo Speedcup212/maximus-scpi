@@ -21,6 +21,8 @@ export type SurveillanceDashboardRow = {
   liquidity_regime_changed: boolean | null;
   liquidity_signal_certification: string | null;
   endettement: number | string | null;
+  endettement_known?: number | string | null;
+  endettement_period?: string | null;
   endettement_delta_last: number | string | null;
   prix_souscription: number | string | null;
   prix_reconstitution: number | string | null;
@@ -57,6 +59,8 @@ export const SURVEILLANCE_DASHBOARD_SELECT = [
   'liquidity_regime_changed',
   'liquidity_signal_certification',
   'endettement',
+  'endettement_known',
+  'endettement_period',
   'endettement_delta_last',
   'prix_souscription',
   'prix_reconstitution',

@@ -1,14 +1,15 @@
 import React, { useEffect } from 'react';
 import { supabase } from '../lib/supabase';
+import { debtEvidence, type DebtEvidence } from '../utils/radarEvidence';
 import cohort from '../data/certified_scpi_cohort.json';
 import { buildSurveillanceSignals, getSurveillanceStatus, observedAxes, statusLabels,
   SURVEILLANCE_DASHBOARD_SELECT, type SurveillanceDashboardRow } from '../utils/surveillanceSignals';
 
 const colors = { clear: '#5eead4', pending: '#64748b', info: '#7dd3fc', watch: '#fbbf24', critical: '#fb7185' };
 const keys = ['liquidity','valuation','debt','tof'] as const;
-type Snapshot = { row: SurveillanceDashboardRow; source?: string };
+type Snapshot = { row: SurveillanceDashboardRow; source?: string; evidence?: DebtEvidence };
 
-export function RiskPanel({ row, source }: Partial<Snapshot>) {
+export function RiskPanel({ row, source, evidence }: Partial<Snapshot>) {
   const values = observedAxes(row);
   const signals = row ? buildSurveillanceSignals(row) : [];
   const status = getSurveillanceStatus(row);
@@ -20,6 +21,19 @@ export function RiskPanel({ row, source }: Partial<Snapshot>) {
   const labels = { liquidity: row?.liquidity_basis?.startsWith('secondary') ? 'Pression secondaire' : row?.liquidity_basis?.startsWith('withdrawal') ? 'File de retraits' : 'Liquidité',
     valuation: 'Écart prix / reconstitution', debt: 'Endettement', tof: 'Occupation financière' };
   const level = (key: typeof keys[number]) => values[key] === null ? 'pending' : signals.find(s => s.kind === key)?.level ?? 'clear';
+  const past = evidence?.historical;
+  const missing = (key: typeof keys[number]) => {
+    if (!row) return 'Non documenté';
+    if (key === 'debt') {
+      if (evidence?.unpublished) return <a className="underline" href={evidence.unpublished} target="_blank" rel="noopener noreferrer">Non publié ce trimestre</a>;
+      if (row.endettement != null) return 'À vérifier';
+      if (past) return 'Donnée ancienne';
+      if (row.endettement_known != null) return 'À vérifier';
+    }
+    if (key === 'valuation' && row.prix_souscription != null && row.prix_reconstitution != null)
+      return row.liquidity_basis === 'withdrawal_queue' && !row.liquidity_regime_changed ? 'À vérifier' : 'Non comparable';
+    return 'Non documenté';
+  };
   return <section className="rounded-2xl bg-slate-950 p-4 text-slate-100" aria-label="Radar des risques">
     <div className="flex items-center justify-between gap-2 text-xs text-slate-300">
       <strong className="uppercase tracking-wider text-teal-300">Radar des risques</strong>
@@ -49,15 +63,21 @@ export function RiskPanel({ row, source }: Partial<Snapshot>) {
       <dl className="min-w-0 flex-1 basis-52 text-xs">{keys.map(key =>
         <div key={key} className="flex flex-wrap justify-between gap-1 border-b border-slate-800 py-2">
           <dt title={statusLabels[level(key)]}><span style={{color:colors[level(key)]}}>● </span>{labels[key]}</dt>
-          <dd className="font-semibold">{values[key] === null ? 'Non documenté' : values[key].toLocaleString('fr-FR',{maximumFractionDigits:key === 'liquidity' ? 3 : 2}) + ' %'}</dd>
+          <dd className="font-semibold">{values[key] === null ? missing(key) : values[key].toLocaleString('fr-FR',{maximumFractionDigits:key === 'liquidity' ? 3 : 2}) + ' %'}</dd>
+          {key === 'debt' && values.debt === null && past && <dd className="w-full text-slate-300">
+            Dernière observation vérifiée dans cet historique · <a className="underline" target="_blank" rel="noopener noreferrer" href={past.url}>
+              {past.value.toLocaleString('fr-FR',{maximumFractionDigits:3})} % ({past.period})
+            </a>. Exclue des alertes et de la couverture actuelles.
+          </dd>}
         </div>)}</dl>
     </div>
-    <p className="mt-2 text-xs text-slate-300">Couverture documentaire · <strong>{count * 100 / keys.length + ' %'}</strong></p>
+    <p className="mt-2 text-xs text-slate-300">Couverture documentaire du diagnostic · <strong>{count * 100 / keys.length + ' %'}</strong></p>
     {signals.map(s => <p key={s.kind} className="mt-2 text-sm"><strong style={{color:colors[s.level]}}>{s.title}</strong> · {s.detail}</p>)}
     {values.liquidity === 0 && <p className="mt-2 text-xs">Une pression nulle ne mesure ni le volume des échanges ni le délai de sortie.</p>}
     <details className="mt-3 text-xs leading-5 text-slate-300">
       <summary className="cursor-pointer text-teal-300">Méthode et source</summary>
-      Le gris indique une donnée absente ou non comparable. Lecture des quatre axes dans le sens horaire depuis le haut. Turquoise pour aucune alerte détectée, bleu pour information, orange pour vigilance et rose pour vigilance forte.
+      Le gris signale un axe exclu du diagnostic. « À vérifier » indique une validation en attente ou un écart entre sources.
+      « Non documenté » signifie que le Radar ne dispose pas de preuve exploitable. Lecture des quatre axes dans le sens horaire depuis le haut. Turquoise pour aucune alerte détectée, bleu pour information, orange pour vigilance et rose pour vigilance forte.
       La période est celle du dernier dossier, chaque mesure peut avoir une date différente.
       La file de retraits passe en information à 1 %, en vigilance à 2 % et en vigilance forte à 10 %. Une dégradation ou plusieurs signaux concordants peuvent relever la vigilance.
       Le marché secondaire est étudié séparément. Dividende, collecte et diversification restent hors diagnostic. Le rendement ne modifie aucun signal.
@@ -80,11 +100,26 @@ export default function RiskRadar({ slug }: { slug: string }) {
       if (!active || result.error || !row || row.scpi_slug !== slug) return;
       setSnapshot({ row });
       if (!row.latest_period || row.data_gate !== 'PASS') return;
-      const doc = await supabase.from('scpi_trajectory_pilot_history').select('source_url')
+      const client = supabase;
+      const doc = await client.from('scpi_trajectory_pilot_history').select('source_url')
         .eq('scpi_slug',slug).eq('source_period',row.latest_period).gte('source_confidence',0.95).maybeSingle();
-      if (active && !doc.error && doc.data?.source_url) setSnapshot({row, source:doc.data.source_url});
+      if (!active) return;
+      const source = doc.error ? undefined : doc.data?.source_url;
+      setSnapshot({row, source});
+      if (row.endettement != null) return;
+      const periods = [row.latest_period, ...(row.endettement_period ? [row.endettement_period] : [])];
+      const [history, proofs] = await Promise.all([
+        client.from('scpi_trajectory_pilot_history')
+          .select('scpi_slug,source_period,source_url,qa_status,source_confidence,endettement')
+          .eq('scpi_slug',slug).in('source_period',periods),
+        client.from('scpi_metric_certifications')
+          .select('scpi_slug,source_period,source_url,verification_status,value_numeric')
+          .eq('scpi_slug',slug).eq('metric','endettement').in('source_period',periods),
+      ]);
+      if (active && !history.error && !proofs.error) setSnapshot({row, source,
+        evidence:debtEvidence(row, history.data ?? [], proofs.data ?? [])});
     }
-    void read().catch(() => { if (active) setSnapshot(null); });
+    void read().catch(() => { /* Keep any already loaded current row if secondary sources fail. */ });
     return () => { active = false; };
   }, [slug]);
   return <RiskPanel {...(snapshot?.row.scpi_slug === slug ? snapshot : {})} />;

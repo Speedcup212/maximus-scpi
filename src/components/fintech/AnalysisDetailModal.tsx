@@ -989,7 +989,7 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
                   )}
                   {(scpi.ltv !== undefined || scpiForAnalysis?.debt !== undefined) && (
                     <div className="bg-slate-800/50 rounded-lg p-4 border border-slate-600">
-                      <div className="text-xs text-slate-400">Endettement{debtYear!==null ? ` (rapport annuel ${debtYear})` : ''}</div>
+                      <div className="text-xs text-slate-400">Endettement{debtYear!==null ? ` (rapport annuel ${debtYear})` : ' · date à vérifier'}</div>
                       <div className="text-lg font-bold text-white">{(scpi.ltv ?? scpiForAnalysis?.debt)?.toFixed(1)} %</div>
                     </div>
                   )}

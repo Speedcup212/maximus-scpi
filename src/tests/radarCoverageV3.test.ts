@@ -67,3 +67,40 @@ describe('Radar des risques • lisibilité de la couverture', () => {
     expect(html).not.toContain('Analyse partielle');
   });
 });
+
+import { debtEvidence, type DebtDocument, type DebtProof } from '../utils/radarEvidence';
+
+describe('Preuves datées hors diagnostic', () => {
+  const row = {scpi_slug:'test', latest_period:'2026-T3', data_gate:'PASS', debt_gate:'PASS_EVOLUTION',
+    endettement:null, endettement_period:'2025-T4', endettement_known:'45'} as SurveillanceDashboardRow;
+  const doc: DebtDocument = {scpi_slug:'test',source_period:'2025-T4',endettement:45,
+    qa_status:'manual_verified_official', source_url:'https://example.org/doc.pdf',source_confidence:1};
+  const proof: DebtProof = {scpi_slug:'test',source_period:'2026-T3',source_url:doc.source_url,
+    verification_status:'manual_verified_official_not_reported',value_numeric:null};
+  it('ne compte jamais une ancienne valeur comme axe actuel ou alerte', () => {
+    const evidence = debtEvidence(row,[doc],[]);
+    const html = renderToStaticMarkup(createElement(RiskPanel,{row,evidence}));
+    expect(html).toContain('45 % (2025-T4)');
+    expect(html).toContain('0 axes documentés sur 4');
+    expect(html).not.toContain('Non publié ce trimestre');
+    expect(getSurveillanceStatus(row)).toBe('pending');
+  });
+  it('exige une attestation explicite de non-publication', () => {
+    expect(debtEvidence(row,[],[proof]).unpublished).toBe(doc.source_url);
+    expect(debtEvidence(row,[],[{...proof,source_period:'2026-T2'}]).unpublished).toBeUndefined();
+  });
+  it('respecte le zéro et la preuve de contrôle automatique', () => {
+    const automatic = {...doc,endettement:0,qa_status:'auto_verified'};
+    const zero = {...row,endettement_known:0};
+    expect(debtEvidence(zero,[automatic],[]).historical).toBeUndefined();
+    expect(debtEvidence(zero,[automatic],[{...proof,source_period:doc.source_period,
+      verification_status:'auto_verified_with_evidence',value_numeric:0}]).historical?.value).toBe(0);
+  });
+  it('bloque sources contradictoires, indisponibles, ambiguës ou non vérifiées', () => {
+    for (const docs of [[],[doc,doc],[{...doc,endettement:44}],[{...doc,scpi_slug:'other'}],
+      [{...doc,source_url:'javascript:void(0)'}],[{...doc,source_confidence:.5}],[{...doc,qa_status:'pending'}],
+      [doc,{...doc,source_period:'2026-T3'}]]) expect(debtEvidence(row,docs,[]).historical).toBeUndefined();
+    for (const change of [{endettement:0},{data_gate:'FAIL'},{debt_gate:'FAIL'},{endettement_period:'2027-T1'}])
+      expect(debtEvidence({...row,...change},[doc],[]).historical).toBeUndefined();
+  });
+});
