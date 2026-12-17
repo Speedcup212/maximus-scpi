@@ -1,7 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import OptimizedScpiLandingPage from './components/OptimizedScpiLandingPage';
 import ScpiQuarterlyAnalysis from './components/ScpiQuarterlyAnalysis';
-import ScpiPageVisualPolish from './components/ScpiPageVisualPolish';
 
 const RdvModal = lazy(() => import('./components/RdvModal'));
 
@@ -45,7 +44,7 @@ const ScpiApp: React.FC = () => {
         toggleTheme={() => setIsDarkMode(v => !v)}
       />
 
-      <ScpiPageVisualPolish scpiSlug={scpiKey} />
+      {/* The shared SCPI template owns the layout; no DOM rewriting of its financial content. */}
       <ScpiQuarterlyAnalysis scpiKey={scpiKey} />
 
       <Suspense fallback={null}>
