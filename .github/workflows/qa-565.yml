@@ -23,9 +23,10 @@ jobs:
            with u.urlopen(url,timeout=20) as res: return res.read()
           pages=[e.text for e in ET.fromstring(get(host+'/sitemap.xml')).iter() if e.tag.endswith('}loc')]
           urls=set(pages)
-          paths=[a[len(host):] for a in pages]
+          paths=[a[len(host):] for a in pages if '/societe-gestion/' in a]
+paths+= [p.replace('/societe-gestion/','/articles/') for p in paths]+['/articles/cgp-cif-scpi/','/cgp-cif-scpi/']
           for path in list(paths):
-           if path.startswith('/articles/') and path.count('/')==3 and path[10:] not in paths: paths.append(path[9:])
+           if False and path.startswith('/articles/') and path.count('/')==3 and path[10:] not in paths: paths.append(path[9:])
           def scan(p):
            try:
             with u.urlopen(host+p,timeout=15) as res:
@@ -44,21 +45,10 @@ jobs:
             if p in original: print('ERROR',p,str(e)[:60])
           original=set(a[len(host):] for a in pages)
           with ThreadPoolExecutor(5) as pool: data={a[0]:a for a in pool.map(scan,sorted(set(paths))) if a}
-          print('TOTAL',len(original),len(original&data.keys()),len(data))
-          for i in [1,2]:
-           groups=defaultdict(list)
-           for p,a in data.items():
-            if p in original: groups[a[i]].append(p)
-           for key,v in groups.items():
-            if len(v)>1: print('GROUP',i,len(v),key[:85],v[:4])
-          for p,a in data.items():
-           if p not in original and host+p!=a[6]: continue
-           if p in original and p.startswith('/articles/') and p.count('/')==3 and p[9:] in data:
-            b=data[p[9:]]
-            if b[6]==host+p[9:]: print('PAIR',p,a[3],b[3],round(len(a[4]&b[4])/max(1,len(a[4]|b[4])),2),a[1]==b[1])
-           if 'cgp-cif-scpi' in p or 'praemia-reim' in p:
-            print('DETAIL',p,a[1][:95],a[2][:95],a[3],sum(p in b[5] for b in data.values()),a[6])
-          for p,a in data.items():
-           if p not in original or not p.startswith('/articles/'): continue
-           print('ARTICLE',p,a[3],sum(p in data[q][5] for q in original&data.keys() if p!=q))
+                    for p,a in sorted(data.items()):
+           if not p.startswith('/articles/'): continue
+           q='/societe-gestion/'+p[10:] if 'cgp-cif-scpi' not in p else '/cgp-cif-scpi/'
+           if q not in data: continue
+           b=data[q]
+           print('DUO',p,q,a[3],b[3],round(len(a[4]&b[4])/max(1,len(a[4]|b[4])),3),a[1]==b[1],a[6]==host+p,b[6]==host+q)
           PY
