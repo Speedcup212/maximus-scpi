@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { PieChart, Calculator } from 'lucide-react';
+import { ArticleNextSteps, ArticleRiskNotice } from './PremiumArticleBlocks';
 import SEOHead from './SEOHead';
 import SemanticLinks from './SemanticLinks';
 import MoneyPageTools from './MoneyPageTools';
@@ -142,8 +142,10 @@ const SupabaseArticlePage: React.FC<{ slug: string }> = ({ slug }) => {
         schemaData={[breadcrumbSchema, articleSchema]}
       />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <MoneyPageTools slug={slug} />
+      <div className="premium-article premium-dark pa-raw" data-testid="premium-article">
+        <ArticleRiskNotice />
+        <div className="pa-layout">
+        <div className="pa-reading pa-raw-reading">
 
         {hasContentHtml ? (
           <article className="max-w-none">
@@ -162,28 +164,11 @@ const SupabaseArticlePage: React.FC<{ slug: string }> = ({ slug }) => {
           </div>
         )}
 
-        <div className="my-16 bg-gradient-to-r from-blue-600 to-blue-800 dark:from-blue-800 dark:to-blue-900 rounded-2xl p-8 text-center text-white shadow-2xl">
-          <h2 className="text-3xl font-bold mb-4">Besoin d'un conseil personnalisé ?</h2>
-          <p className="text-xl mb-6 text-blue-100 max-w-2xl mx-auto">
-            Nos conseillers certifiés ORIAS analysent votre situation et vous proposent une stratégie SCPI adaptée à votre profil.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <a
-              href="/comparateur-scpi"
-              className="bg-white text-blue-700 font-bold py-4 px-8 rounded-xl hover:bg-blue-50 transition-all shadow-lg hover:scale-105 inline-flex items-center justify-center gap-2"
-            >
-              <PieChart className="w-5 h-5" />
-              Comparer 50+ SCPI
-            </a>
-            <a
-              href="/simulateur-enveloppes"
-              className="bg-blue-500 text-white font-bold py-4 px-8 rounded-xl hover:bg-blue-600 transition-all border-2 border-white/30 hover:scale-105 inline-flex items-center justify-center gap-2"
-            >
-              <Calculator className="w-5 h-5" />
-              Simuler mon allocation
-            </a>
-          </div>
         </div>
+        <ArticleNextSteps slug={slug} rail simulatorHref="/simulateur-enveloppes/" simulatorLabel="Comparer les modes de détention" />
+        </div>
+        <MoneyPageTools slug={slug} />
+        <ArticleNextSteps slug={slug} simulatorHref="/simulateur-enveloppes/" simulatorLabel="Comparer les modes de détention" />
 
         <SemanticLinks
           currentPage={`/articles/${slug}`}

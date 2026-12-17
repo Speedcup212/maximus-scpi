@@ -1,0 +1,992 @@
+{
+  "version": "2026-12-17-pilote-a-valider",
+  "sourcesConsulted": "2026-12-17",
+  "articles": [
+    {
+      "slug": "fonds-euros-ou-scpi",
+      "title": "Fonds euros ou SCPI : que choisir en 2026 ?",
+      "description": "Fonds euros ou SCPI : comparez garantie du capital, liquidité, revenus, frais et fiscalité. Scénarios chiffrés et critères de décision, sans rendement garanti.",
+      "cta": {
+        "href": "/simulateur-enveloppes-scpi/",
+        "label": "Comparer les modes de détention"
+      },
+      "sections": [
+        {
+          "id": "reponse",
+          "title": "Fonds euros ou SCPI : la réponse en bref",
+          "paragraphs": [
+            "Le fonds euros est généralement préférable pour la part du patrimoine qui doit rester stable ou disponible pour un projet proche. La SCPI peut compléter ce socle lorsque l’investisseur peut immobiliser une partie de son épargne durablement, souhaite s’exposer à l’immobilier locatif et accepte une perte de capital. Les deux supports ne remplissent pas le même rôle.",
+            "Une personne disposant de 100 000 € sur une assurance-vie n’a donc pas automatiquement intérêt à arbitrer vers les SCPI. Il faut d’abord isoler le montant nécessaire aux dépenses imprévues, aux projets et au remboursement des dettes. Ensuite seulement, mesurer la part réellement disponible pour un investissement immobilier de long terme."
+          ],
+          "links": [
+            {
+              "label": "AMF — comprendre l’assurance-vie",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/supports-dinvestissement/assurance-vie"
+            },
+            {
+              "label": "AMF — fonctionnement des SCPI",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier"
+            }
+          ]
+        },
+        {
+          "id": "comparaison",
+          "title": "Comparatif : deux placements qui répondent à des besoins différents",
+          "paragraphs": [
+            "Le support en euros appartient à un contrat d’assurance-vie. Une SCPI est un placement immobilier collectif qui peut être détenu directement ou, lorsqu’elle est référencée, sous forme d’unité de compte dans un contrat. C’est pourquoi il faut distinguer le support de l’enveloppe."
+          ],
+          "table": {
+            "caption": "Comparatif financier et patrimonial",
+            "headers": [
+              "Critère",
+              "Fonds euros",
+              "SCPI détenue en direct"
+            ],
+            "rows": [
+              [
+                "Capital",
+                "Garantie selon les conditions du contrat, parfois hors frais",
+                "Non garanti ; valeur de part susceptible de baisser"
+              ],
+              [
+                "Revenus",
+                "Intérêts crédités au contrat ; taux annuel variable",
+                "Distributions variables ; versements selon le calendrier de la SCPI"
+              ],
+              [
+                "Sortie",
+                "Rachat du contrat selon ses modalités et délais",
+                "Retrait ou marché secondaire ; prix et délai incertains"
+              ],
+              [
+                "Frais",
+                "Versement, gestion, rachat éventuel selon contrat",
+                "Souscription, gestion et cession selon documents"
+              ],
+              [
+                "Fiscalité",
+                "Règles de l’assurance-vie ; prélèvements sociaux selon le support",
+                "Revenus imposés selon leur nature et leur provenance"
+              ],
+              [
+                "Horizon",
+                "Selon le contrat et le besoin de disponibilité",
+                "Placement immobilier de long terme"
+              ]
+            ]
+          },
+          "note": "Le rendement crédité du fonds euros et le taux de distribution d’une SCPI ne mesurent pas la même chose. Comparer les flux après frais et fiscalité, puis la valeur de sortie."
+        },
+        {
+          "id": "scenario",
+          "title": "Exemple : 50 000 € et trois issues possibles",
+          "paragraphs": [
+            "Les hypothèses ci-dessous sont choisies uniquement pour montrer le mécanisme. Elles ne représentent ni les moyennes du marché 2026 ni les performances d’un produit recommandé. Horizon d’un an volontairement retenu pour illustrer le risque de sortie, et non pour préconiser une détention courte.",
+            "Nous supposons un fonds euros créditant 2 % avant fiscalité personnelle et une SCPI distribuant 4 % du montant initial, soit 2 000 € effectivement encaissés sur l’année. Pour la SCPI, les valeurs réalisables de sortie sont supposées nettes de frais de cession ; la fiscalité personnelle, les frais de versement éventuels, l’inflation et le délai de jouissance ne sont pas modélisés."
+          ],
+          "table": {
+            "caption": "Scénarios purement hypothétiques, montants en euros",
+            "headers": [
+              "Cas",
+              "Flux / intérêt",
+              "Valeur de sortie supposée",
+              "Résultat total avant impôt personnel"
+            ],
+            "rows": [
+              [
+                "Fonds euros à 2 %",
+                "1 000 € crédités",
+                "51 000 € (intérêt inclus)",
+                "+1 000 €"
+              ],
+              [
+                "SCPI : valeur en hausse",
+                "2 000 € versés",
+                "52 500 €",
+                "+4 500 €"
+              ],
+              [
+                "SCPI : valeur en baisse",
+                "2 000 € versés",
+                "45 000 €",
+                "−3 000 €"
+              ]
+            ]
+          },
+          "note": "Si aucune revente ne trouve preneur, la valeur de sortie hypothétique ne devient pas du cash. Le scénario défavorable n’est pas une perte maximale : la baisse peut être plus importante et les revenus diminuer."
+        },
+        {
+          "id": "fiscalite",
+          "title": "Fiscalité : le bon arbitrage se fait sur le revenu disponible",
+          "paragraphs": [
+            "Un rachat en assurance-vie comporte une fraction de capital et une fraction de produit. La taxation des produits dépend notamment de la date des versements, de l’ancienneté du contrat et des règles en vigueur ; les conditions des prélèvements sociaux doivent également être regardées. En direct, la quote-part de résultat fiscal d’une SCPI peut différer des distributions reçues.",
+            "Les revenus immobiliers étrangers suivent les conventions fiscales applicables. Il ne faut donc pas appliquer mécaniquement une tranche marginale d’imposition à la totalité d’une distribution ni conclure à un taux net uniforme pour les SCPI européennes."
+          ],
+          "links": [
+            {
+              "label": "Service Public — fonctionnement du contrat et rachats",
+              "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F15274"
+            },
+            {
+              "label": "Impôts — revenus de source étrangère",
+              "href": "https://www.impots.gouv.fr/international-particulier/imposition-des-revenus-de-source-etrangere"
+            },
+            {
+              "label": "Direct ou assurance-vie : comprendre les différences",
+              "href": "/articles/scpi-en-direct-ou-assurance-vie/"
+            }
+          ]
+        },
+        {
+          "id": "decision",
+          "title": "Quel choix selon votre situation ?",
+          "paragraphs": [
+            "Pour un projet proche ou une épargne que vous ne pouvez pas perdre, ne cherchez pas à gagner un point de distribution au prix d’une immobilisation. Vérifiez la disponibilité réelle des fonds et les conditions du contrat. Pour diversifier un patrimoine déjà doté d’une réserve disponible, une allocation limitée aux fonds dont vous pouvez vous passer peut être étudiée, si elle respecte votre capacité de perte.",
+            "Le raisonnement doit porter sur l’exposition totale à l’immobilier : résidence, biens locatifs, SCPI déjà détenues, dettes et besoins futurs. Une SCPI diversifiée ne rend pas à elle seule un patrimoine diversifié."
+          ],
+          "bullets": [
+            "Ne pas arbitrer l’intégralité d’un contrat uniquement parce qu’un taux de distribution affiché est supérieur.",
+            "Comparer les valeurs de retrait, les risques, les frais et les possibilités de sortie, pas seulement la distribution annuelle.",
+            "Consulter le DIC, la note d’information, les bulletins et le contrat avant de choisir une SCPI ou un mode de détention."
+          ],
+          "links": [
+            {
+              "label": "AMF — vérifier si les SCPI correspondent à votre situation",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/investir-en-scpi-est-ce-pour-vous"
+            },
+            {
+              "label": "Vérifier les risques des SCPI",
+              "href": "/articles/risques-scpi-vacance-locative-liquidite/"
+            }
+          ]
+        },
+        {
+          "id": "conclusion",
+          "title": "Conclusion : conserver une logique de complémentarité",
+          "paragraphs": [
+            "Le fonds euros répond principalement à un besoin de stabilité ; la SCPI à un projet d’exposition immobilière longue, avec un risque sensiblement différent. Il n’existe pas de gagnant universel. Le montant éventuel de SCPI se décide après examen de l’horizon, du besoin de liquidité, de la fiscalité, de l’exposition immobilière existante et de la capacité de perte."
+          ],
+          "links": [
+            {
+              "label": "Comparer les caractéristiques des SCPI",
+              "href": "/comparateur-scpi/"
+            }
+          ]
+        },
+        {
+          "id": "sources",
+          "title": "Sources réglementaires et méthodologiques",
+          "paragraphs": [
+            "Sources publiques consultées le 17 décembre 2026. Vérifiez également les documents datés de la SCPI ou du contrat étudié. Les calculs de cet article sont des illustrations pédagogiques et non des prévisions."
+          ],
+          "links": [
+            {
+              "label": "AMF — investir dans une assurance-vie",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/supports-dinvestissement/assurance-vie"
+            },
+            {
+              "label": "AMF — un autre moyen d’investir dans l’immobilier",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier"
+            },
+            {
+              "label": "Service Public — contrat d’assurance-vie",
+              "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F15274"
+            },
+            {
+              "label": "Direction générale des finances publiques — revenus étrangers",
+              "href": "https://www.impots.gouv.fr/international-particulier/imposition-des-revenus-de-source-etrangere"
+            }
+          ]
+        }
+      ],
+      "category": "comparatifs",
+      "mainKeyword": "fonds euros ou SCPI",
+      "searchIntent": "comparer les garanties, la liquidité, les revenus et les risques des deux placements",
+      "targetAudience": "épargnants souhaitant comparer leurs options",
+      "wordCount": 1018,
+      "keywords": [
+        "fonds euros ou SCPI",
+        "garantie du capital",
+        "revenus SCPI",
+        "liquidité",
+        "assurance-vie"
+      ],
+      "featured": true
+    },
+    {
+      "slug": "scpi-investir-50000-euros",
+      "title": "Investir 50 000 € en SCPI : revenus, frais et risques",
+      "description": "Combien peuvent rapporter 50 000 € en SCPI ? Scénarios de revenus, délai de jouissance, frais, diversification et risque de perte en capital.",
+      "cta": {
+        "href": "/simulateur-revenus-nets-scpi/",
+        "label": "Simuler les revenus nets"
+      },
+      "sections": [
+        {
+          "id": "reponse",
+          "title": "Combien rapportent 50 000 € en SCPI ?",
+          "paragraphs": [
+            "À titre d’illustration, une distribution annuelle de 4 % effectivement versée par rapport à 50 000 € investis représente 2 000 € avant impôt personnel, soit un équivalent de 167 € par mois. À 2 %, ce serait 1 000 € par an ; à 6 %, 3 000 €. Ces taux sont des hypothèses de calcul, pas des rendements attendus, garantis ou estimés pour une SCPI précise.",
+            "Investir 50 000 € n’est pertinent que si ce capital peut rester immobilisé sur un horizon long, après conservation d’une réserve disponible et vérification de la capacité de perte. Un versement de revenus ne constitue pas un remboursement du capital."
+          ],
+          "table": {
+            "caption": "Hypothèses de distribution en numéraire sur une année pleine",
+            "headers": [
+              "Hypothèse",
+              "Revenu annuel avant impôt personnel",
+              "Équivalent mensuel"
+            ],
+            "rows": [
+              [
+                "2 %",
+                "1 000 €",
+                "83 €"
+              ],
+              [
+                "4 %",
+                "2 000 €",
+                "167 €"
+              ],
+              [
+                "6 %",
+                "3 000 €",
+                "250 €"
+              ]
+            ]
+          },
+          "note": "Les versements peuvent être trimestriels, mensuels ou suivre un autre calendrier. Le taux de distribution officiel peut intégrer des éléments fiscaux qui ne correspondent pas au montant réellement encaissé ; partir des distributions effectivement versées pour estimer le cash-flow."
+        },
+        {
+          "id": "premiere-annee",
+          "title": "Première année : pourquoi 167 € par mois peuvent devenir 83 €",
+          "paragraphs": [
+            "Le délai de jouissance détermine à partir de quelle date les parts donnent droit aux distributions. Si 50 000 € sont investis et que, dans un exemple simplifié, six mois seulement ouvrent droit à des distributions de 4 % en rythme annuel, le flux de première année est de 1 000 € avant impôt personnel, et non 2 000 €. La durée réelle est indiquée dans les documents de souscription.",
+            "Les frais doivent être distingués entre ceux déjà intégrés au prix de souscription, ceux prélevés sur les revenus ou la valeur, et ceux associés à la sortie. Retrancher deux fois une commission déjà intégrée à la valeur de retrait fausserait le calcul."
+          ],
+          "links": [
+            {
+              "label": "AMF — frais, achat et revente de parts",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier"
+            }
+          ]
+        },
+        {
+          "id": "sortie",
+          "title": "Frais et revente : le capital reste exposé",
+          "paragraphs": [
+            "Exemple fictif d’une part souscrite à une valeur telle que le montant de retrait réalisable soit inférieur de 8 % au montant versé, à valeurs d’immeubles inchangées. Sur 50 000 €, la valeur de retrait théorique est de 46 000 €. Si elle subit en plus une baisse de 10 %, elle devient 41 400 € (46 000 × 0,90). Il ne s’agit pas d’un barème général : les modalités varient selon les SCPI, et les ordres ne sont pas toujours exécutables.",
+            "Le revenu supposé de 2 000 € ne suffit pas à compenser une baisse de valeur de 8 600 €. Inversement, les valeurs peuvent augmenter. Pour prendre une décision, simulez la valeur de sortie à la baisse et à la hausse, les frais réellement applicables et le cumul des distributions sur votre horizon."
+          ],
+          "table": {
+            "caption": "Hypothèse illustrative de sortie, délai non garanti",
+            "headers": [
+              "Situation",
+              "Montant théorique"
+            ],
+            "rows": [
+              [
+                "Capital versé",
+                "50 000 €"
+              ],
+              [
+                "Valeur de retrait supposée (−8 %)",
+                "46 000 €"
+              ],
+              [
+                "Après baisse additionnelle de 10 %",
+                "41 400 €"
+              ],
+              [
+                "Écart au capital initial",
+                "−8 600 €"
+              ]
+            ]
+          },
+          "note": "Le montant peut rester inaccessible pendant une durée indéterminée. Ne pas traiter la valeur de retrait comme un solde bancaire."
+        },
+        {
+          "id": "portefeuille",
+          "title": "Comment répartir 50 000 € sans empiler les SCPI ?",
+          "paragraphs": [
+            "Exemple de travail, non recommandé individuellement : 20 000 € dans un immobilier diversifié, 15 000 € dans une exposition géographique complémentaire et 15 000 € dans un patrimoine dont les locataires et les secteurs diffèrent des deux premières lignes. Trois positions ne sont utiles que si leur exposition économique diverge réellement.",
+            "Plusieurs sociétés de gestion, une concentration locative réduite et des durées de baux différentes sont des pistes à examiner. Il faut vérifier que chaque allocation respecte les tickets minimums, le coût des parts et les plafonds de concentration recherchés. Les montants ne sont pas une cible valable pour tous."
+          ],
+          "links": [
+            {
+              "label": "Guide dédié à la répartition des 50 000 €",
+              "href": "/articles/investir-50000-euros-scpi-repartition/"
+            },
+            {
+              "label": "Comparer les SCPI et leurs patrimoines",
+              "href": "/comparateur-scpi/"
+            }
+          ]
+        },
+        {
+          "id": "impot",
+          "title": "Revenus nets : pourquoi le profil fiscal change le résultat",
+          "paragraphs": [
+            "En direct, le cash distribué et la quote-part de revenus figurant sur le relevé fiscal peuvent être différents. La provenance des revenus, leur nature, la fiscalité du foyer et les crédits d’impôt éventuels doivent être pris en compte. Sous assurance-vie, les frais, le reversement des distributions et la fiscalité des rachats dépendent aussi du contrat. Une estimation unique de « revenu net selon la TMI » serait trompeuse sans ces informations.",
+            "Pour une simulation, renseignez le capital, les modalités de la SCPI, l’enveloppe, la provenance des flux, les frais et votre situation fiscale. Contrôlez séparément la première année, une année pleine et la sortie. Si un chiffre est manquant, il doit rester inconnu plutôt que transformé en zéro."
+          ],
+          "links": [
+            {
+              "label": "Simuler vos revenus nets (estimation, pas une promesse)",
+              "href": "/simulateur-revenus-nets-scpi/"
+            },
+            {
+              "label": "Détenir en direct ou via assurance-vie",
+              "href": "/articles/scpi-en-direct-ou-assurance-vie/"
+            },
+            {
+              "label": "Fiscalité des revenus immobiliers étrangers",
+              "href": "https://www.impots.gouv.fr/international-particulier/imposition-des-revenus-de-source-etrangere"
+            }
+          ]
+        },
+        {
+          "id": "conclusion",
+          "title": "Les vérifications à faire avant d’investir 50 000 €",
+          "paragraphs": [
+            "La première question n’est pas quelle SCPI rapporte le plus, mais combien peuvent rester immobilisés et quelle perte serait supportable. Il faut ensuite comparer les résultats de plusieurs véhicules à données homogènes, leurs valeurs, leur liquidité et leurs frais. La souscription à une ou plusieurs SCPI ne se décide qu’après vérification de la cohérence avec le patrimoine et les objectifs."
+          ],
+          "bullets": [
+            "Réserve disponible et dépenses futures couvertes.",
+            "DIC et note d’information à jour ; délai de jouissance et modalités de cession connus.",
+            "Distribution réellement versée, valeur de retrait, exposition locative et endettement documentés.",
+            "Scénarios de baisse des revenus et du capital, fiscalité et sortie examinés."
+          ]
+        },
+        {
+          "id": "sources",
+          "title": "Sources réglementaires et méthodologiques",
+          "paragraphs": [
+            "Sources publiques consultées le 17 décembre 2026. Vérifiez également les documents datés de la SCPI ou du contrat étudié. Les calculs de cet article sont des illustrations pédagogiques et non des prévisions."
+          ],
+          "links": [
+            {
+              "label": "AMF — fonctionnement et frais des SCPI",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier"
+            },
+            {
+              "label": "AMF — est-ce un placement pour vous ?",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/investir-en-scpi-est-ce-pour-vous"
+            },
+            {
+              "label": "AMF — délai de retrait indéterminé",
+              "href": "https://www.amf-france.org/fr/le-mediateur/journal-de-bord-du-mediateur/dossiers-du-mois/scpi-une-demande-de-retrait-meme-reguliere-peut-etre-executee-dans-un-delai-indetermine"
+            },
+            {
+              "label": "Administration fiscale — revenus étrangers",
+              "href": "https://www.impots.gouv.fr/international-particulier/imposition-des-revenus-de-source-etrangere"
+            }
+          ]
+        }
+      ],
+      "category": "strategies-patrimoniales",
+      "mainKeyword": "investir 50000 euros en SCPI",
+      "searchIntent": "estimer les revenus, frais et risques pour 50 000 € investis",
+      "targetAudience": "investisseurs disposant de 50 000 €",
+      "wordCount": 1019,
+      "keywords": [
+        "investir 50000 euros SCPI",
+        "revenus SCPI",
+        "délai de jouissance",
+        "frais SCPI",
+        "diversification"
+      ],
+      "featured": false
+    },
+    {
+      "slug": "scpi-europeennes-avantages-ps-0-rendement",
+      "title": "SCPI françaises ou européennes : fiscalité et rendement net",
+      "description": "SCPI françaises ou européennes : comparez les revenus réellement encaissés, les conventions fiscales, la diversification et les risques. Pas d’exonération automatique.",
+      "cta": {
+        "href": "/simulateur-revenus-nets-scpi/",
+        "label": "Comparer les revenus nets"
+      },
+      "sections": [
+        {
+          "id": "reponse",
+          "title": "SCPI européennes : l’avantage fiscal est-il automatique ?",
+          "paragraphs": [
+            "Non. Une SCPI européenne peut diversifier les marchés immobiliers et présenter une fiscalité différente de celle d’une SCPI investie en France, mais une implantation hors France ne garantit ni un meilleur revenu net ni l’absence de prélèvements sociaux. Le traitement dépend notamment du pays d’origine, de la nature des revenus, de la convention applicable et du mode de détention.",
+            "Une SCPI domiciliée en France peut détenir un patrimoine à l’étranger ; une SCPI annoncée comme européenne peut conserver des actifs français. C’est la ventilation des revenus par pays et par nature, et non l’étiquette commerciale ni la seule capitalisation, qui permet une comparaison fiscale."
+          ],
+          "links": [
+            {
+              "label": "Impôts — imposition des revenus de source étrangère",
+              "href": "https://www.impots.gouv.fr/international-particulier/imposition-des-revenus-de-source-etrangere"
+            },
+            {
+              "label": "BOFiP — conventions fiscales en vigueur au 1er janvier 2026",
+              "href": "https://bofip.impots.gouv.fr/bofip/2509-PGP.html/identifiant%3DBOI-ANNX-000306-20260429"
+            }
+          ]
+        },
+        {
+          "id": "mecanisme",
+          "title": "Comment fonctionne l’élimination de la double imposition ?",
+          "paragraphs": [
+            "Les revenus immobiliers étrangers sont généralement taxés dans le pays où se trouve l’immeuble, puis traités suivant la convention avec la France. Selon le texte applicable, l’imposition peut être organisée avec une exemption prise en compte dans le calcul du taux applicable aux revenus français, ou avec un crédit d’impôt. Il faut vérifier les conditions exactes, notamment le traitement des prélèvements sociaux, à partir de la convention et du relevé fiscal.",
+            "Il ne suffit donc pas d’écrire « prélèvements sociaux à 0 % » ou « aucun impôt français ». Une même SCPI peut distribuer des revenus de plusieurs pays, ainsi que des revenus financiers. Le montant inscrit dans son relevé fiscal ne correspond pas nécessairement aux sommes reçues sur le compte."
+          ],
+          "table": {
+            "caption": "Deux méthodes conventionnelles à distinguer",
+            "headers": [
+              "Mécanisme",
+              "Ce qu’il faut vérifier"
+            ],
+            "rows": [
+              [
+                "Exonération avec taux effectif",
+                "Revenu étranger à déclarer pour déterminer le taux applicable aux autres revenus imposables ; méthode de calcul selon convention."
+              ],
+              [
+                "Crédit d’impôt",
+                "Montant à déclarer, nature et plafond du crédit d’impôt, traitement de chaque composante."
+              ],
+              [
+                "Revenus français ou financiers",
+                "Catégorie et règles propres à ces revenus, même pour une SCPI dite européenne."
+              ]
+            ]
+          },
+          "note": "Aucune liste de pays « exonérés » n’est suffisante sans le texte conventionnel et la qualification des flux. Vérifiez la notice fiscale de la société de gestion et les instructions de l’administration."
+        },
+        {
+          "id": "comparaison",
+          "title": "Comparer des SCPI françaises et européennes sur une base homogène",
+          "paragraphs": [
+            "Le taux de distribution ne décrit pas seul ce que vous recevrez. Certaines publications intègrent des impôts étrangers acquittés pour le compte des associés, tandis que le cash versé peut les avoir déjà déduits. Avant de calculer le rendement net, identifiez l’impôt déjà supporté et évitez de le déduire une seconde fois.",
+            "À titre de calcul pédagogique, considérons 50 000 € et 2 500 € de revenu avant les charges fiscales retenues dans l’exemple. Les montants d’impôt sont entièrement fictifs, sans correspondance avec une convention ou un profil : ils servent à illustrer pourquoi une SCPI européenne ne gagne pas systématiquement."
+          ],
+          "table": {
+            "caption": "Exemple fictif, hors autres frais et variation du capital",
+            "headers": [
+              "Cas",
+              "Revenu de départ",
+              "Charge étrangère supposée",
+              "Charge française résiduelle supposée",
+              "Solde"
+            ],
+            "rows": [
+              [
+                "France",
+                "2 500 €",
+                "0 €",
+                "700 €",
+                "1 800 €"
+              ],
+              [
+                "Europe A",
+                "2 500 €",
+                "400 €",
+                "150 €",
+                "1 950 €"
+              ],
+              [
+                "Europe B",
+                "2 500 €",
+                "900 €",
+                "150 €",
+                "1 450 €"
+              ]
+            ]
+          },
+          "note": "Calculs arithmétiques seulement. Pour une estimation réelle, remplacer chaque montant par les données documentées de la SCPI et du foyer ; les exemples ne représentent aucun taux légal."
+        },
+        {
+          "id": "risques",
+          "title": "Au-delà de l’impôt : quels risques supplémentaires analyser ?",
+          "paragraphs": [
+            "Un patrimoine en plusieurs pays peut réduire certaines concentrations nationales sans éliminer le risque immobilier. Il faut vérifier les secteurs, la vacance, la solidité des locataires et les échéances de dette, mais également les coûts locaux, la liquidité du marché, la réglementation immobilière et le risque de change lorsque des actifs ou financements sont libellés dans une autre monnaie.",
+            "Une SCPI diversifiée en zone euro n’est pas nécessairement comparable à une SCPI exposée au Royaume-Uni ou à d’autres monnaies. Un meilleur taux affiché peut s’expliquer par un prix d’acquisition plus décoté, une prise de risque différente ou une distribution exceptionnelle plutôt que par une plus grande qualité."
+          ],
+          "links": [
+            {
+              "label": "Guide : lire les signaux de risque",
+              "href": "/articles/risques-scpi-vacance-locative-liquidite/"
+            },
+            {
+              "label": "AMF — documents et performance historique",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-comment-bien-sinformer"
+            }
+          ]
+        },
+        {
+          "id": "declaration",
+          "title": "Quelles informations demander pour remplir la déclaration ?",
+          "paragraphs": [
+            "Récupérez le relevé fiscal établi par la société de gestion avec la répartition par pays et nature de revenu. Comparez les sommes encaissées, les montants à déclarer, les impôts déjà prélevés et les instructions du gestionnaire. Reportez-vous à la déclaration 2047 et aux formulaires de report qui correspondent à votre situation ; les rubriques varient en fonction des revenus et des conventions.",
+            "Lorsque les informations sont incomplètes ou ambiguës, demandez un éclaircissement documenté plutôt que de reprendre un taux d’exonération trouvé dans une publicité. Pour une détention dans un contrat d’assurance-vie ou une structure sociétaire, la fiscalité du porteur n’est pas celle d’une détention directe simple."
+          ],
+          "links": [
+            {
+              "label": "Impôts — comment déclarer les revenus perçus de l’étranger",
+              "href": "https://www.impots.gouv.fr/particulier/questions/comment-seront-imposes-mes-revenus-percus-de-letranger"
+            },
+            {
+              "label": "SCPI directe ou assurance-vie",
+              "href": "/articles/scpi-en-direct-ou-assurance-vie/"
+            }
+          ]
+        },
+        {
+          "id": "conclusion",
+          "title": "Conclusion : privilégier l’allocation cohérente, pas une exonération",
+          "paragraphs": [
+            "Une SCPI européenne peut compléter une exposition française si sa stratégie immobilière, ses frais et ses risques justifient ce choix. Comparez les flux effectivement disponibles après impôt, les valeurs de parts et les conditions de sortie. Une forte TMI peut motiver une analyse fiscale plus approfondie sans rendre obligatoire une allocation internationale."
+          ],
+          "links": [
+            {
+              "label": "Comparer les SCPI par géographie et secteur",
+              "href": "/comparateur-scpi/"
+            },
+            {
+              "label": "Estimer le revenu net après fiscalité",
+              "href": "/simulateur-revenus-nets-scpi/"
+            }
+          ]
+        },
+        {
+          "id": "sources",
+          "title": "Sources réglementaires et méthodologiques",
+          "paragraphs": [
+            "Sources publiques consultées le 17 décembre 2026. Vérifiez également les documents datés de la SCPI ou du contrat étudié. Les calculs de cet article sont des illustrations pédagogiques et non des prévisions."
+          ],
+          "links": [
+            {
+              "label": "DGFiP — imposition des revenus de source étrangère",
+              "href": "https://www.impots.gouv.fr/international-particulier/imposition-des-revenus-de-source-etrangere"
+            },
+            {
+              "label": "DGFiP — déclaration des revenus étrangers",
+              "href": "https://www.impots.gouv.fr/particulier/questions/comment-seront-imposes-mes-revenus-percus-de-letranger"
+            },
+            {
+              "label": "BOFiP — liste des conventions fiscales en vigueur au 1er janvier 2026",
+              "href": "https://bofip.impots.gouv.fr/bofip/2509-PGP.html/identifiant%3DBOI-ANNX-000306-20260429"
+            },
+            {
+              "label": "AMF — information et risques SCPI",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier"
+            }
+          ]
+        }
+      ],
+      "category": "guides",
+      "mainKeyword": "SCPI françaises ou européennes",
+      "searchIntent": "comparer les revenus nets et les conventions fiscales selon l’origine des revenus",
+      "targetAudience": "investisseurs résidents fiscaux français",
+      "wordCount": 998,
+      "keywords": [
+        "SCPI européennes",
+        "SCPI françaises",
+        "fiscalité SCPI européenne",
+        "conventions fiscales",
+        "revenus nets"
+      ],
+      "featured": false
+    },
+    {
+      "slug": "risques-scpi-vacance-locative-liquidite",
+      "title": "Risques des SCPI : comment détecter les signaux d’alerte ?",
+      "description": "Détecter une SCPI en difficulté : distribution, occupation, dette, valeurs immobilières, collecte et parts en attente. Méthode de lecture des bulletins et exemple.",
+      "cta": {
+        "href": "/comparateur-scpi/",
+        "label": "Comparer les indicateurs SCPI"
+      },
+      "sections": [
+        {
+          "id": "reponse",
+          "title": "Comment reconnaître une SCPI qui se fragilise ?",
+          "paragraphs": [
+            "Un rendement élevé ou une baisse ponctuelle du prix n’est pas, seul, un diagnostic. Les signaux les plus utiles sont la détérioration conjointe de l’occupation et des revenus locatifs, la baisse des valeurs du patrimoine, des difficultés de refinancement ou une file de cession qui s’allonge. Pour les détecter, comparez des données homogènes sur plusieurs périodes et cherchez une explication dans les documents réglementaires.",
+            "Une SCPI peut rencontrer des difficultés sans cesser ses distributions ; inversement une baisse de distribution peut résulter d’une décision de gestion prudente. Cette méthode permet de repérer des points à vérifier, pas de prédire une faillite ni un rendement."
+          ],
+          "links": [
+            {
+              "label": "AMF — lire les rapports et bulletins",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-comment-bien-sinformer"
+            }
+          ]
+        },
+        {
+          "id": "signaux",
+          "title": "Les indicateurs à croiser dans les bulletins",
+          "paragraphs": [
+            "Le tableau indique ce qu’il faut chercher et ce qui pourrait justifier une revue plus poussée. Il ne propose aucun seuil automatique : le contexte sectoriel, la période, le régime de capital et la définition exacte des métriques importent."
+          ],
+          "table": {
+            "caption": "Grille de vigilance MaximusSCPI, interprétation non prédictive",
+            "headers": [
+              "Indicateur",
+              "Pourquoi le suivre",
+              "Signal à approfondir"
+            ],
+            "rows": [
+              [
+                "Occupation financière (TOF)",
+                "Renseigne sur l’occupation économique selon la définition du rapport",
+                "Tendance à la baisse, vacance durable, impayés ou franchises expliquées"
+              ],
+              [
+                "Distribution et résultat",
+                "Distinguer revenus récurrents, cessions exceptionnelles et réserves utilisées",
+                "Distribution maintenue alors que le résultat récurrent se dégrade"
+              ],
+              [
+                "Valeur de réalisation et reconstitution",
+                "Lire les évaluations du patrimoine et actifs/passifs ; la reconstitution ajoute des coûts théoriques",
+                "Baisse répétée des valeurs et écarts au prix de souscription"
+              ],
+              [
+                "Endettement et échéances",
+                "Apprécier le financement, la maturité, le coût et la capacité de remboursement",
+                "Refinancement proche, taux en hausse, covenants ou dette devenant concentrée"
+              ],
+              [
+                "Collecte et parts en attente",
+                "Observer souscriptions, retraits ou ordres de vente, selon le régime",
+                "Collecte insuffisante face aux demandes ; stock en attente qui augmente"
+              ],
+              [
+                "Concentration locative et sectorielle",
+                "Identifier expositions communes et échéances de baux",
+                "Départ de locataire majeur ou travaux importants dans un segment déjà fragile"
+              ]
+            ]
+          },
+          "links": [
+            {
+              "label": "ASPIM — définitions et fonctionnement des SCPI",
+              "href": "https://www.aspim.fr/je-veux-comprendre-la-scpi/"
+            }
+          ]
+        },
+        {
+          "id": "exemple",
+          "title": "Exemple fictif : un rendement stable peut masquer une dégradation",
+          "paragraphs": [
+            "Prenons une SCPI variable imaginaire avec les données suivantes à deux trimestres comparables. Les valeurs sont volontairement simplifiées et ne correspondent à aucun fonds réel. Le rendement annuel affiché reste identique ; les autres signaux évoluent."
+          ],
+          "table": {
+            "caption": "Données illustratives, non rattachées à un produit réel",
+            "headers": [
+              "Métrique",
+              "Trimestre A",
+              "Trimestre B"
+            ],
+            "rows": [
+              [
+                "TOF",
+                "94 %",
+                "88 %"
+              ],
+              [
+                "Valeur de réalisation par part",
+                "180 €",
+                "165 €"
+              ],
+              [
+                "Ratio d’endettement selon une même définition",
+                "22 %",
+                "29 %"
+              ],
+              [
+                "Parts en attente de retrait",
+                "800",
+                "3 200"
+              ],
+              [
+                "Dernier taux de distribution annuel publié",
+                "5 %",
+                "5 %"
+              ]
+            ]
+          },
+          "note": "Ce tableau ne prouve pas une défaillance : il déclenche une recherche des causes. Le stock de parts a été multiplié par quatre, mais il faut le rapporter au nombre total de parts et vérifier son évolution sur des trimestres comparables."
+        },
+        {
+          "id": "liquidite",
+          "title": "La liquidité se lit différemment selon le régime de capital",
+          "paragraphs": [
+            "Pour une SCPI à capital variable, les conditions de retrait dépendent notamment des souscriptions compensatrices et des mécanismes prévus dans les documents. Au capital fixe, la cession repose sur un marché de confrontation des ordres et le prix peut évoluer. Un changement de régime ou de mode de publication peut rendre les chiffres historiques non comparables.",
+            "La file d’attente n’est pas une durée annoncée de vente. Ne transformez pas le nombre de parts en attente en délai garanti, même si les derniers retraits ont été exécutés rapidement. La possibilité de récupérer le capital reste incertaine."
+          ],
+          "links": [
+            {
+              "label": "AMF — demande de retrait à délai indéterminé",
+              "href": "https://www.amf-france.org/fr/le-mediateur/journal-de-bord-du-mediateur/dossiers-du-mois/scpi-une-demande-de-retrait-meme-reguliere-peut-etre-executee-dans-un-delai-indetermine"
+            }
+          ]
+        },
+        {
+          "id": "documents",
+          "title": "Les documents à réunir avant de décider",
+          "paragraphs": [
+            "Rassemblez le DIC et la note d’information en vigueur, les derniers bulletins, les rapports annuels et les éventuelles communications de la société de gestion. Relevez les dates et les unités ; comparez le même périmètre et notez les données manquantes. La valeur de reconstitution représente un coût théorique de reconstitution du patrimoine, pas un prix futur de rachat garanti.",
+            "Le TRI historique intègre les flux et la variation du prix de part sur une période ; il ne remplace pas un diagnostic actuel. L’indicateur de risque du DIC, le Score MaximusSCPI et le radar de vigilance ne sont pas des garanties et ne constituent pas une recommandation personnalisée. Si une donnée n’est pas publiée ou non comparable, la conclusion doit rester réservée."
+          ],
+          "links": [
+            {
+              "label": "AMF — comment s’informer avant d’investir",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-comment-bien-sinformer"
+            },
+            {
+              "label": "Méthodologie et sources MaximusSCPI",
+              "href": "/methodologie-donnees-scpi/"
+            }
+          ]
+        },
+        {
+          "id": "conclusion",
+          "title": "Conclusion : surveiller avant de décider, sans verdict automatique",
+          "paragraphs": [
+            "Une dégradation répétée sur plusieurs indicateurs mérite une analyse documentée. Vérifiez les explications du gestionnaire, les échéances et les frais éventuels avant tout nouvel investissement ou demande de retrait. L’arbitrage dépend de votre horizon, de votre capacité à subir une perte et de votre patrimoine global. Ni un score, ni une décote, ni un taux de distribution ne suffit."
+          ],
+          "links": [
+            {
+              "label": "Comparer les données et les fiches des SCPI",
+              "href": "/comparateur-scpi/"
+            }
+          ]
+        },
+        {
+          "id": "sources",
+          "title": "Sources réglementaires et méthodologiques",
+          "paragraphs": [
+            "Sources publiques consultées le 17 décembre 2026. Vérifiez également les documents datés de la SCPI ou du contrat étudié. Les calculs de cet article sont des illustrations pédagogiques et non des prévisions."
+          ],
+          "links": [
+            {
+              "label": "AMF — comment bien s’informer",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-comment-bien-sinformer"
+            },
+            {
+              "label": "AMF — fonctionnement des SCPI",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier"
+            },
+            {
+              "label": "AMF — liquidité et retrait",
+              "href": "https://www.amf-france.org/fr/le-mediateur/journal-de-bord-du-mediateur/dossiers-du-mois/scpi-une-demande-de-retrait-meme-reguliere-peut-etre-executee-dans-un-delai-indetermine"
+            },
+            {
+              "label": "ASPIM — définitions des indicateurs SCPI",
+              "href": "https://www.aspim.fr/je-veux-comprendre-la-scpi/"
+            }
+          ]
+        }
+      ],
+      "category": "guides",
+      "mainKeyword": "risques SCPI",
+      "searchIntent": "détecter les signaux de fragilité financière et immobilière",
+      "targetAudience": "investisseurs SCPI et porteurs de parts",
+      "wordCount": 901,
+      "keywords": [
+        "risques SCPI",
+        "liquidité",
+        "parts en attente",
+        "TOF",
+        "endettement",
+        "valeur de réalisation"
+      ],
+      "featured": false
+    },
+    {
+      "slug": "scpi-en-direct-ou-assurance-vie",
+      "title": "SCPI en direct ou en assurance-vie : quelles différences ?",
+      "description": "Comparer SCPI en direct et assurance-vie : propriété, distribution, frais du contrat, fiscalité du rachat, liquidité et transmission. Exemples hypothétiques.",
+      "cta": {
+        "href": "/simulateur-enveloppes-scpi/",
+        "label": "Comparer direct et assurance-vie"
+      },
+      "sections": [
+        {
+          "id": "reponse",
+          "title": "SCPI en direct ou assurance-vie : comment choisir ?",
+          "paragraphs": [
+            "La détention directe donne des parts de SCPI à l’investisseur et des droits d’associé ; les distributions lui sont versées suivant les modalités de la SCPI. En assurance-vie, la SCPI est une unité de compte référencée par l’assureur : celui-ci détient les actifs et le souscripteur possède un droit contractuel dont la valeur varie. La fiscalité et les modalités de sortie sont celles du contrat, avec des conditions qui dépendent de l’assureur.",
+            "Le direct peut être étudié pour percevoir les distributions en dehors d’une enveloppe, et l’assurance-vie pour une stratégie de capitalisation ou de transmission compatible avec le contrat. Aucun mode de détention ne garantit le capital d’une SCPI. Le choix dépend du contrat disponible, des frais, des flux dont vous avez besoin et de votre situation fiscale."
+          ],
+          "links": [
+            {
+              "label": "AMF — les unités de compte et fonds euros",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/supports-dinvestissement/assurance-vie"
+            }
+          ]
+        },
+        {
+          "id": "comparatif",
+          "title": "Les différences concrètes",
+          "paragraphs": [
+            "Il faut comparer les deux modes de détention sur le même support immobilier lorsque cela est possible, et vérifier les limites de référencement dans l’assurance-vie. Un contrat ne propose pas nécessairement toutes les SCPI du marché et peut appliquer un prix d’entrée spécifique."
+          ],
+          "table": {
+            "caption": "Comparaison sur des critères de décision",
+            "headers": [
+              "Critère",
+              "SCPI en direct",
+              "SCPI dans une assurance-vie"
+            ],
+            "rows": [
+              [
+                "Propriété",
+                "L’investisseur est associé",
+                "L’investisseur détient une unité de compte ; assureur propriétaire des actifs"
+              ],
+              [
+                "Distribution",
+                "Flux selon calendrier et jouissance",
+                "Reversement partiel ou total, capitalisation ou modalités prévues au contrat"
+              ],
+              [
+                "Frais",
+                "Frais propres à la SCPI",
+                "Frais propres à la SCPI et à l’enveloppe ; conditions tarifaires du contrat"
+              ],
+              [
+                "Fiscalité",
+                "Quote-part fiscale selon nature/origine du revenu",
+                "Imposition des produits lors du rachat selon les règles de l’assurance-vie et prélèvements sociaux applicables"
+              ],
+              [
+                "Sortie",
+                "Retrait ou cession de parts ; délai et prix incertains",
+                "Rachat ou arbitrage selon les modalités et conditions contractuelles"
+              ],
+              [
+                "Transmission",
+                "Règles civiles et fiscales de transmission des parts",
+                "Clause bénéficiaire et régime de l’assurance-vie selon le contrat et les versements"
+              ]
+            ]
+          },
+          "note": "Aucune règle générale ne permet de considérer que l’assurance-vie supprime la liquidité limitée sous-jacente. Vérifier les conditions de rachat et les éventuelles restrictions."
+        },
+        {
+          "id": "flux",
+          "title": "Exemple : les frais de l’assurance-vie peuvent modifier le flux",
+          "paragraphs": [
+            "Comparons un capital initial fictif de 50 000 € et une distribution réellement encaissable sur une année pleine de 4 %, soit 2 000 €, avant fiscalité personnelle. Supposons un contrat illustratif qui crédite 80 % des distributions et prélève 0,6 % de frais annuels sur une assiette constante de 50 000 €. Ces conditions ne sont celles d’aucun contrat identifié."
+          ],
+          "table": {
+            "caption": "Hypothèse simplifiée avant fiscalité et variation de la valeur",
+            "headers": [
+              "Mode de détention",
+              "Calcul",
+              "Flux ou accroissement crédité"
+            ],
+            "rows": [
+              [
+                "Direct",
+                "2 000 € de distribution",
+                "2 000 €"
+              ],
+              [
+                "AV : 80 % crédités",
+                "2 000 × 80 % − 300 €",
+                "1 300 €"
+              ],
+              [
+                "AV alternative : 100 % crédités",
+                "2 000 − 300 €",
+                "1 700 €"
+              ]
+            ]
+          },
+          "note": "L’assiette réelle des frais évolue et leur périodicité varie. Les frais de la SCPI déjà intégrés à la distribution ne doivent pas être déduits deux fois. Les montants crédités au contrat ne sont pas des revenus bancaires disponibles sans rachat."
+        },
+        {
+          "id": "rachat",
+          "title": "Fiscalité du rachat : la totalité du retrait n’est pas un gain",
+          "paragraphs": [
+            "Exemple simplifié : vous versez 50 000 € sur un contrat, sans rachat antérieur ; sa valeur au moment du premier rachat est de 55 000 €. Vous retirez 5 000 €. La fraction de gain est de 5 000 − (50 000 × 5 000 / 55 000), soit environ 455 €. Le reste correspond au capital remboursé. Ce montant est une base de calcul, pas l’impôt dû.",
+            "Le taux d’imposition éventuel dépend notamment de l’ancienneté du contrat et des dates de versement. Après certains rachats antérieurs ou en présence de régimes différents, la méthode exige des données supplémentaires. En direct, le calcul se fonde sur la quote-part fiscale communiquée, et non sur la seule somme des distributions."
+          ],
+          "links": [
+            {
+              "label": "BOFiP — détermination des produits lors d’un rachat partiel",
+              "href": "https://bofip.impots.gouv.fr/bofip/3951-PGP.html/identifiant%3DBOI-RPPM-RCM-20-10-20-50-20220630"
+            },
+            {
+              "label": "Service Public — fiscalité et fonctionnement du rachat",
+              "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F15274"
+            }
+          ]
+        },
+        {
+          "id": "verification",
+          "title": "Les clauses à contrôler avant de souscrire",
+          "paragraphs": [
+            "Demandez le DIC du support, les conditions générales et la notice de l’unité de compte. Comparez le prix retenu à l’acquisition et au retrait, les frais de l’enveloppe, la part des distributions créditée, le délai de jouissance, les plafonds de souscription et les modalités de valorisation. Sans offre de contrat précise, un calcul de rendement net ne peut être considéré comme fiable.",
+            "Pour la transmission, la clause bénéficiaire doit être adaptée aux objectifs et à la situation civile ; le régime dépend des versements et de la réglementation applicable. Ne transférez pas des parts ou un contrat existant sur le seul critère d’impôt affiché."
+          ],
+          "links": [
+            {
+              "label": "Simulation comparative des enveloppes",
+              "href": "/simulateur-enveloppes-scpi/"
+            },
+            {
+              "label": "Fiscalité des SCPI étrangères",
+              "href": "/articles/scpi-europeennes-avantages-ps-0-rendement/"
+            }
+          ]
+        },
+        {
+          "id": "conclusion",
+          "title": "Conclusion : comparer le résultat patrimonial et non une fiscalité théorique",
+          "paragraphs": [
+            "Le direct et l’assurance-vie peuvent répondre à des besoins différents. Le meilleur mode de détention pour un cas donné est celui qui reste cohérent après analyse du contrat réel, de la fiscalité, des frais, des revenus, de la liquidité et de la transmission. Une tranche marginale élevée n’impose pas mécaniquement une assurance-vie, tout comme une tranche faible ne rend pas préférables toutes les SCPI en direct."
+          ],
+          "links": [
+            {
+              "label": "Lire les fiches et comparer les SCPI",
+              "href": "/comparateur-scpi/"
+            }
+          ]
+        },
+        {
+          "id": "sources",
+          "title": "Sources réglementaires et méthodologiques",
+          "paragraphs": [
+            "Sources publiques consultées le 17 décembre 2026. Vérifiez également les documents datés de la SCPI ou du contrat étudié. Les calculs de cet article sont des illustrations pédagogiques et non des prévisions."
+          ],
+          "links": [
+            {
+              "label": "AMF — investir dans une assurance-vie",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/supports-dinvestissement/assurance-vie"
+            },
+            {
+              "label": "AMF — fonctionnement des SCPI et liquidité",
+              "href": "https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier"
+            },
+            {
+              "label": "Service Public — fonctionnement du contrat d’assurance-vie",
+              "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F15274"
+            },
+            {
+              "label": "BOFiP — détermination du produit imposable lors du rachat",
+              "href": "https://bofip.impots.gouv.fr/bofip/3951-PGP.html/identifiant%3DBOI-RPPM-RCM-20-10-20-50-20220630"
+            }
+          ]
+        }
+      ],
+      "category": "comparatifs",
+      "mainKeyword": "SCPI en direct ou assurance vie",
+      "searchIntent": "comparer la détention directe et via assurance-vie",
+      "targetAudience": "épargnants équipés ou non en assurance-vie",
+      "wordCount": 968,
+      "keywords": [
+        "SCPI direct",
+        "SCPI assurance-vie",
+        "fiscalité",
+        "frais",
+        "liquidité",
+        "transmission"
+      ],
+      "featured": true
+    }
+  ]
+}
