@@ -15,7 +15,7 @@ jobs:
           python -u - <<'PY'
           import json, re
           from playwright.sync_api import sync_playwright
-          base = 'https://6b23b7746ed7b41cea473f6e--maximusscpi.netlify.app'
+          base = 'https://maximusscpi.com'
           prod = 'https://maximusscpi.com'
           guides = ["/amf-scpi/","/articles/walt-walb-scpi-duree-baux-risque-locatif/","/articles/scpi-duree-detention-optimale/","/articles/scpi-ou-etf-immobilier/","/articles/investir-10000-euros-scpi/","/articles/scpi-investir-50000-euros/","/articles/investir-100000-euros-scpi/","/articles/1000-euros-par-mois-scpi-capital-necessaire/"]
           routes = ["/simulateur-immobilier-locatif-vs-scpi/","/simulateur-revenus-nets-scpi/","/simulateur-scpi/","/simulateur-credit-scpi/","/simulateur-demembrement-scpi/","/comparateur-demembrement-scpi/","/simulateur-enveloppes-scpi/","/simulateur-tresorerie-is/","/simulateur-impact-fiscal-scpi/","/simulateur-marche-secondaire-scpi/","/simulateur-profil-investisseur/","/comparateur-scpi/"]
@@ -27,11 +27,11 @@ jobs:
            b=pw.chromium.launch(channel="chrome")
            ctx=b.new_context(viewport={'width':390,'height':844})
            import time
-           for n in range(36):
+           for n in range(55):
             try:
-             if ctx.request.get(base+'/simulateurs/',timeout=5000).status==200: break
+             if ctx.request.get(base+'/page-introuvable-qa-566/',timeout=5000).status==404: break
             except Exception: pass
-            time.sleep(10)
+            time.sleep(18)
            def get(path,code=200):
             r=ctx.request.get(base+path,max_redirects=0)
             print(path,r.status)
