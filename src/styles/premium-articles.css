@@ -78,7 +78,7 @@ body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale
   body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"])>div:first-child>nav,
   body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"])>div:first-child>div:has(>a[aria-label="Accéder aux espaces professionnels"]){display:none!important}
   body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"])>div:first-child>button[aria-label="Toggle menu"]{display:inline-flex!important;margin-left:auto}
-  body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"])>div:nth-child(2){display:block!important}
+  body:has(.premium-article) header:not(.site-header):has(>div>nav[aria-label="Navigation principale"])>div:nth-child(2){display:block!important}
   body:has(.premium-article) .site-header .nav-desktop,body:has(.premium-article) .site-header .nav-right{display:none!important}
   body:has(.premium-article) .site-header .mobile-menu-btn{display:flex!important}
 }
@@ -100,3 +100,19 @@ body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale
 .premium-article [data-pilot-article] section{scroll-margin-top:100px;margin-bottom:32px}
 .premium-article.pa-pilot .pa-hero{padding:clamp(20px,3vw,34px)}
 .premium-article.pa-pilot .pa-author{margin-top:16px;padding-top:12px}
+
+/* Article headers remain in document flow; an expanded mobile menu pushes
+   the guide down instead of obscuring its title or first section. */
+body:has(.premium-article) .site-header,
+body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"]){
+  position:relative!important;top:auto!important
+}
+@media(max-width:1535px){
+  body:has(.premium-article) .site-header .mobile-menu{
+    position:static;top:auto;left:auto;right:auto;max-height:none;overflow-y:visible;box-shadow:none;display:none!important
+  }
+  body:has(.premium-article) .site-header .mobile-menu.active{display:flex!important}
+  body:has(.premium-article) .site-header .header-container{gap:12px}
+  body:has(.premium-article) .site-header .logo-link{min-width:0;max-width:calc(100% - 64px)}
+  body:has(.premium-article) .site-header .logo-img{max-width:100%;height:auto;max-height:48px;object-fit:contain}
+}
