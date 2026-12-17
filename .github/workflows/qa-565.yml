@@ -15,7 +15,7 @@ jobs:
           python -u - <<'PY'
           import json, re
           from playwright.sync_api import sync_playwright
-          base = 'https://maximusscpi.com'
+          base = 'https://6b23b7746ed7b41cea473f6e--maximusscpi.netlify.app'
           prod = 'https://maximusscpi.com'
           guides = ["/amf-scpi/","/articles/walt-walb-scpi-duree-baux-risque-locatif/","/articles/scpi-duree-detention-optimale/","/articles/scpi-ou-etf-immobilier/","/articles/investir-10000-euros-scpi/","/articles/scpi-investir-50000-euros/","/articles/investir-100000-euros-scpi/","/articles/1000-euros-par-mois-scpi-capital-necessaire/"]
           routes = ["/simulateur-immobilier-locatif-vs-scpi/","/simulateur-revenus-nets-scpi/","/simulateur-scpi/","/simulateur-credit-scpi/","/simulateur-demembrement-scpi/","/comparateur-demembrement-scpi/","/simulateur-enveloppes-scpi/","/simulateur-tresorerie-is/","/simulateur-impact-fiscal-scpi/","/simulateur-marche-secondaire-scpi/","/simulateur-profil-investisseur/","/comparateur-scpi/"]
@@ -27,11 +27,11 @@ jobs:
            b=pw.chromium.launch(channel="chrome")
            ctx=b.new_context(viewport={'width':390,'height':844})
            import time
-           for n in range(50):
-            res=ctx.request.get(base+'/articles/scpi-ou-etf-immobilier/')
-            if 'SCPI ou ETF immobilier : différences et risques' in res.text() and len(re.findall(r'<h1\b',res.text(),re.I))==1: break
-            time.sleep(20)
-           else: raise Exception('Publication non détectée')
+           for n in range(36):
+            try:
+             if ctx.request.get(base+'/simulateurs/',timeout=5000).status==200: break
+            except Exception: pass
+            time.sleep(10)
            def get(path,code=200):
             r=ctx.request.get(base+path,max_redirects=0)
             print(path,r.status)
@@ -42,7 +42,12 @@ jobs:
            sm=get('/sitemap.xml').text()
            for other in ['/page-introuvable-qa-565/','/articles/guide-introuvable-qa-565/']:
             r=ctx.request.get(base+other,max_redirects=0)
+            check(r.status==404,other,'missing',r.status)
             print('unknown',other,r.status,'noindex' in r.text().lower(),r.headers.get('x-robots-tag'))
+           for test in ['/','/app/','/app/client/','/espace-client/','/expert-comptable/','/pro/','/actualites/','/articles/','/analyses/','/surveillance/','/parcours-guide/','/comparateur/','/professionnels/','/scpi-sante/','/faq/']:
+            resp=ctx.request.get(base+test,max_redirects=0)
+            print('spa',test,resp.status)
+            check(resp.status in [200,301,302,307,308],test,'SPA')
            rb=get('/robots.txt').text()
            ll=get('/llms.txt').text()
            check('Allow: /llms.txt' in rb and '/simulateur-revenus-nets-scpi/' in ll,'robots/llms')
@@ -70,6 +75,9 @@ jobs:
             check(prod+path in sm,path,'sitemap')
             if path in titles: check(titles[path] in title,path,'title')
             expected={'/simulateurs/':routes,'/comparateur-scpi/':guides[:4],'/simulateur-revenus-nets-scpi/':guides[4:]}.get(path,[])
+            if path in titles and not ('100000-euros' in path or 'walt-walb' in path):
+             check('https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier' in links,path,'AMF')
+             if 'ou-etf' in path: check('https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/trackers-etf' in links,path,'ETF')
             for url in expected: check(url in links,path,url)
             if path in guides or path in ['/simulateurs/','/comparateur-scpi/','/simulateur-revenus-nets-scpi/']:
              p=ctx.new_page()
@@ -79,6 +87,7 @@ jobs:
              print('mobile',p.title(),p.locator('h1').all_text_contents()[:2],p.evaluate('performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd'))
              check(p.evaluate('document.documentElement.scrollWidth <= innerWidth+2') and p.locator('h1').count()==1,path,'mobile')
              if path in titles: check('Bellaiche' in p.locator('body').inner_text(),path,'expert')
+             check(p.evaluate('window.v.cls')<0.1,path,'shift')
              print('lab',path,p.evaluate('window.v'))
              if path in titles:
               check(p.locator('a[href*="calendly.com/eric-bellaiche/rdv-strategique-scpi"]').count()>0,path,'Calendly')
@@ -99,6 +108,28 @@ jobs:
             path='/'+slug+'/'
             resp=get(path)
             check(prod+path in resp.text(),path,'cohort URL')
+           from concurrent.futures import ThreadPoolExecutor
+           from urllib.request import urlopen,Request
+           from urllib.parse import urlsplit
+           def probe(url):
+            route=urlsplit(url).path
+            try:
+             with urlopen(Request(base+route,headers={'User-Agent':'MaximusSCPI-ReleaseQA/1.0'}),timeout=20) as res:
+              html=res.read(150000).decode('utf8','ignore')
+              canonical=re.search(r'<link[^>]*rel=["\x27]canonical["\x27][^>]*>',html,re.I)
+              return (route,res.status,canonical and url in canonical.group(),urlsplit(res.url).path==route)
+            except Exception as e: return (route,str(e),False,False)
+           with ThreadPoolExecutor(max_workers=4) as pool:
+            report=list(pool.map(probe,locs))
+           print('sitemap live',len(report),'exact',sum(bool(x[2] and x[3]) for x in report))
+           for row in report:
+            if row[1]!=200: check(False,*row)
+            elif not row[2] or not row[3]: print('review',row)
+           for url in ["https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier","https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/trackers-etf"]:
+            try:
+             res=ctx.request.get(url,timeout=14000)
+             print('reference',url,res.status,res.url)
+            except Exception as e: print('reference unavailable',str(e)[:90])
            b.close()
           assert not errors,errors
           PY
