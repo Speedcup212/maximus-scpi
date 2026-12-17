@@ -1,0 +1,69 @@
+name: Audit public immutable preview 565
+on:
+  push:
+    branches: ['qa/seo-565-c0f83885']
+    paths: ['.github/workflows/qa-565.yml']
+permissions: {}
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Public pages only
+        run: |
+          python -m pip install playwright==1.51.0
+          python -u - <<'PY'
+          import json, re
+          from playwright.sync_api import sync_playwright
+          base = 'https://6b23b233c2c1b0b463ca0675--maximusscpi.netlify.app'
+          prod = 'https://maximusscpi.com'
+          guides = ["/amf-scpi/","/articles/walt-walb-scpi-duree-baux-risque-locatif/","/articles/scpi-duree-detention-optimale/","/articles/scpi-ou-etf-immobilier/","/articles/investir-10000-euros-scpi/","/articles/scpi-investir-50000-euros/","/articles/investir-100000-euros-scpi/","/articles/1000-euros-par-mois-scpi-capital-necessaire/"]
+          routes = ["/simulateur-immobilier-locatif-vs-scpi/","/simulateur-revenus-nets-scpi/","/simulateur-scpi/","/simulateur-credit-scpi/","/simulateur-demembrement-scpi/","/comparateur-demembrement-scpi/","/simulateur-enveloppes-scpi/","/simulateur-tresorerie-is/","/simulateur-impact-fiscal-scpi/","/simulateur-marche-secondaire-scpi/","/simulateur-profil-investisseur/","/comparateur-scpi/"]
+          titles = {"/articles/scpi-investir-50000-euros/":"Investir 50 000 € en SCPI : revenus, frais et risques","/articles/scpi-duree-detention-optimale/":"Combien de temps garder ses SCPI ? Durée et risques","/articles/1000-euros-par-mois-scpi-capital-necessaire/":"1 000 € par mois en SCPI : quel capital investir ?","/articles/scpi-ou-etf-immobilier/":"SCPI ou ETF immobilier : différences et risques","/articles/walt-walb-scpi-duree-baux-risque-locatif/":"WALT et WALB SCPI : définition, calcul et différence","/articles/investir-100000-euros-scpi/":"Investir 100 000 € en SCPI : revenus et répartition"}
+          errors=[]
+          def check(ok,*msg):
+           if not ok: errors.append(msg);print('FAIL',*msg)
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(channel="chrome")
+           ctx=b.new_context(viewport={'width':390,'height':844})
+           def get(path,code=200):
+            r=ctx.request.get(base+path,max_redirects=0)
+            print(path,r.status)
+            check(r.status==code,path,r.status)
+            return r
+           get('/wp-content/uploads/seo-565-missing.pdf',404)
+           check(get('/mentions_legales_maximusscpi.pdf').body().startswith(b'%PDF'),'PDF')
+           sm=get('/sitemap.xml').text()
+           rb=get('/robots.txt').text()
+           ll=get('/llms.txt').text()
+           check('Allow: /llms.txt' in rb and '/simulateur-revenus-nets-scpi/' in ll,'robots/llms')
+           off=ctx.new_page()
+           for path in ['/simulateurs/']+routes+guides:
+            html=get(path).text()
+            off.set_content('<html></html>')
+            info=off.evaluate("""h=>{
+              let d=new DOMParser().parseFromString(h,'text/html');
+              return [d.title,[...d.querySelectorAll('link[rel=canonical]')].map(e=>e.getAttribute('href')),d.querySelectorAll('h1').length,[...d.links].map(e=>e.getAttribute('href')),[...d.querySelectorAll('script[type="application/ld+json"]')].map(e=>{try{return !!JSON.parse(e.textContent)}catch{return false}})]
+            }""",html)
+            title,canon,h,links,ld=info
+            print(title,canon,h,len(links),ld)
+            check(canon==[prod+path] and h==1 and ld and all(ld),path,'head')
+            check(prod+path in sm,path,'sitemap')
+            if path in titles: check(titles[path] in title,path,'title')
+            expected={'/simulateurs/':routes,'/comparateur-scpi/':guides[:4],'/simulateur-revenus-nets-scpi/':guides[4:]}.get(path,[])
+            for url in expected: check(url in links,path,url)
+            if path in guides or path in ['/simulateurs/','/comparateur-scpi/','/simulateur-revenus-nets-scpi/']:
+             p=ctx.new_page()
+             p.goto(base+path,wait_until='domcontentloaded')
+             p.wait_for_timeout(1750)
+             print('mobile',p.title(),p.locator('h1').all_text_contents()[:2],p.evaluate('performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd'))
+             check(p.evaluate('document.documentElement.scrollWidth <= innerWidth+2') and p.locator('h1').count()==1,path,'mobile')
+             if path in titles: check('Bellaiche' in p.locator('body').inner_text(),path,'expert')
+             p.close()
+           p=ctx.new_page()
+           p.goto('https://calendly.com/eric-bellaiche/rdv-strategique-scpi',wait_until='domcontentloaded')
+           p.wait_for_timeout(3500)
+           print('Calendly',p.locator('body').inner_text()[:250])
+           b.close()
+          assert not errors,errors
+          PY
