@@ -22,8 +22,13 @@ function generateRobotsTxt() {
 
 User-agent: *
 Allow: /
+Allow: /llms.txt
+Allow: /.well-known/ard.json
+Allow: /.well-known/ai-catalog.json
+Allow: /.well-known/skills/
 
 Sitemap: ${siteUrl}/sitemap.xml
+Agentmap: ${siteUrl}/.well-known/ard.json
 
 Disallow: /app/
 Disallow: /api/
