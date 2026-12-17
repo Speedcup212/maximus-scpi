@@ -725,6 +725,23 @@ const generateHTML = (article, mgmtCompany = null, supabaseArticle = null) => {
   // Nettoyer le breadcrumb Supabase : classe sur <ol>/<ul> + suppression <li>/</li>
   let cleanedBody = articleBodyHtml.replace(/(<nav\s+class="article-breadcrumb">\s*)<(ol|ul)>/g, '$1<$2 class="article-breadcrumb">');
   cleanedBody = cleanedBody.replace(/<li>\s*\/\s*<\/li>/g, '');
+  // Le bandeau fournit déjà le H1. Conserver les ancres des titres éditoriaux.
+  const priorityGuides = new Set([
+    "walt-walb-scpi-duree-baux-risque-locatif",
+    "scpi-duree-detention-optimale",
+    "scpi-ou-etf-immobilier",
+    "investir-10000-euros-scpi",
+    "scpi-investir-50000-euros",
+    "investir-100000-euros-scpi",
+    "1000-euros-par-mois-scpi-capital-necessaire"
+  ]);
+  if (isSupabase && !isMgmt && priorityGuides.has(article.slug)) {
+    cleanedBody = cleanedBody.replace(/<h1\b([^>]*)>[\s\S]*?<\/h1\s*>/gi, (_, attrs) => {
+      const id = attrs.match(/\s(id\s*=\s*(?:"[^"]+"|'[^']+'))/i);
+      return id ? `<span ${id[1]}></span>` : '';
+    });
+  }
+
 
   return `<!doctype html>
 <html lang="fr" translate="no">
