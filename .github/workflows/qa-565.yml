@@ -86,13 +86,13 @@ jobs:
              if path=='/articles/scpi-ou-etf-immobilier/':
               p.locator('a[href*="calendly.com/eric-bellaiche/rdv-strategique-scpi"]').last.click(timeout=10000)
               landing=ctx.pages[-1]
-              landing.wait_for_timeout(3500)
+              landing.get_by_text('Rendez-vous stratégique SCPI',exact=True).first.wait_for(state='visible',timeout=30000)
               print('click',landing.url.split('?')[0],landing.locator('body').inner_text()[:100])
               check('Rendez-vous stratégique SCPI' in landing.locator('body').inner_text(),'booking')
              p.close()
            p=ctx.new_page()
            p.goto('https://calendly.com/eric-bellaiche/rdv-strategique-scpi',wait_until='domcontentloaded')
-           p.wait_for_timeout(3500)
+           p.get_by_text('Rendez-vous stratégique SCPI',exact=True).first.wait_for(state='visible',timeout=30000)
            print('Calendly',p.locator('body').inner_text()[:250])
            check('Rendez-vous stratégique SCPI' in p.locator('body').inner_text(),'Calendly event')
            for slug in cohort:
