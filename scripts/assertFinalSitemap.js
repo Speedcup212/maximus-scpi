@@ -75,3 +75,17 @@ const llms = readFileSync(join(__dirname, '..', 'dist', 'llms.txt'), 'utf8');
 if (!llms.includes('](' + canonical + ')') || !llms.includes('## Index des articles éditoriaux') || !llms.includes('| https://maximusscpi.com/articles/')) {
   throw new Error('llms.txt incomplet : outil locatif ou index éditorial absent');
 }
+
+
+/** P0 — vérifier les ressources GEO après l'ensemble des générateurs. */
+const robots = readFileSync(join(__dirname, '..', 'dist', 'robots.txt'), 'utf8');
+for (const route of ['/llms.txt','/.well-known/ard.json','/.well-known/ai-catalog.json','/.well-known/skills/']) {
+  if (!robots.split(/\r?\n/).some(line => line.trim() === 'Allow: ' + route)) {
+    throw new Error('robots.txt : autorisation GEO perdue pour ' + route);
+  }
+}
+for (const route of ['/simulateurs/','/simulateur-revenus-nets-scpi/','/simulateur-credit-scpi/','/comparateur-demembrement-scpi/','/simulateur-marche-secondaire-scpi/','/analyses/','/surveillance/']) {
+  if (!llms.includes('](https://maximusscpi.com' + route + ')')) {
+    throw new Error('llms.txt : lien outil GEO perdu pour ' + route);
+  }
+}
