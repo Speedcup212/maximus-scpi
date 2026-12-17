@@ -89,3 +89,15 @@ for (const route of ['/simulateurs/','/simulateur-revenus-nets-scpi/','/simulate
     throw new Error('llms.txt : lien outil GEO perdu pour ' + route);
   }
 }
+
+
+/** Legacy WordPress: fail if the non-forced 404 is missing or shadowed by SPA fallback. */
+const routingRules = readFileSync(join(__dirname, '..', 'dist', '_redirects'), 'utf8');
+const legacyRule = routingRules.indexOf('/wp-content/* /404.html 404');
+const spaRule = routingRules.indexOf('/* /index.html 200');
+if (legacyRule < 0 || spaRule < 0 || legacyRule >= spaRule || routingRules.includes('/wp-content/* /404.html 404!')) {
+  throw new Error('Legacy WordPress: non-forced 404 must precede SPA fallback');
+}
+if (!existsSync(join(__dirname, '..', 'dist', '404.html'))) {
+  throw new Error('Legacy WordPress: missing static 404 page');
+}
