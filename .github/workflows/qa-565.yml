@@ -24,7 +24,7 @@ jobs:
           pages=[e.text for e in ET.fromstring(get(host+'/sitemap.xml')).iter() if e.tag.endswith('}loc')]
           urls=set(pages)
           paths=[a[len(host):] for a in pages if '/societe-gestion/' in a]
-paths+= [p.replace('/societe-gestion/','/articles/') for p in paths]+['/articles/cgp-cif-scpi/','/cgp-cif-scpi/']
+          paths+= [p.replace('/societe-gestion/','/articles/') for p in paths]+['/articles/cgp-cif-scpi/','/cgp-cif-scpi/']
           for path in list(paths):
            if False and path.startswith('/articles/') and path.count('/')==3 and path[10:] not in paths: paths.append(path[9:])
           def scan(p):
@@ -45,7 +45,7 @@ paths+= [p.replace('/societe-gestion/','/articles/') for p in paths]+['/articles
             if p in original: print('ERROR',p,str(e)[:60])
           original=set(a[len(host):] for a in pages)
           with ThreadPoolExecutor(5) as pool: data={a[0]:a for a in pool.map(scan,sorted(set(paths))) if a}
-                    for p,a in sorted(data.items()):
+          for p,a in sorted(data.items()):
            if not p.startswith('/articles/'): continue
            q='/societe-gestion/'+p[10:] if 'cgp-cif-scpi' not in p else '/cgp-cif-scpi/'
            if q not in data: continue
