@@ -1,4 +1,4 @@
-name: Recette Zoom PR 567
+name: Recette publique Zoom après publication 567
 on:
   push:
     branches: ['qa/seo-565-c0f83885']
@@ -15,7 +15,7 @@ jobs:
           python -u - <<'PY'
           import json, re
           from playwright.sync_api import sync_playwright
-          base = 'https://6b23dba4c7c3a781e14d6f7e--maximusscpi.netlify.app'
+          base = 'https://maximusscpi.com'
           prod = 'https://maximusscpi.com'
           guides = ["/amf-scpi/","/articles/walt-walb-scpi-duree-baux-risque-locatif/","/articles/scpi-duree-detention-optimale/","/articles/scpi-ou-etf-immobilier/","/articles/investir-10000-euros-scpi/","/articles/scpi-investir-50000-euros/","/articles/investir-100000-euros-scpi/","/articles/1000-euros-par-mois-scpi-capital-necessaire/"]
           import time
@@ -24,9 +24,9 @@ jobs:
            probe=b.new_page()
            for i in range(50):
             try:
-             if probe.request.get(base+guides[1],timeout=6000).status==200: break
+             if 'Choisir un créneau Zoom' in probe.request.get(base+guides[1],timeout=6000).text(): break
             except Exception: pass
-            time.sleep(8)
+            time.sleep(16)
            target='https://calendly.com/eric-bellaiche/rdv-strategique-scpi'
            for width in [390,1440]:
             ctx=b.new_context(viewport={'width':width,'height':860})
