@@ -1,4 +1,4 @@
-name: Audit public immutable preview 565
+name: Audit public des accès Calendly
 on:
   push:
     branches: ['qa/seo-565-c0f83885']
@@ -18,118 +18,18 @@ jobs:
           base = 'https://maximusscpi.com'
           prod = 'https://maximusscpi.com'
           guides = ["/amf-scpi/","/articles/walt-walb-scpi-duree-baux-risque-locatif/","/articles/scpi-duree-detention-optimale/","/articles/scpi-ou-etf-immobilier/","/articles/investir-10000-euros-scpi/","/articles/scpi-investir-50000-euros/","/articles/investir-100000-euros-scpi/","/articles/1000-euros-par-mois-scpi-capital-necessaire/"]
-          routes = ["/simulateur-immobilier-locatif-vs-scpi/","/simulateur-revenus-nets-scpi/","/simulateur-scpi/","/simulateur-credit-scpi/","/simulateur-demembrement-scpi/","/comparateur-demembrement-scpi/","/simulateur-enveloppes-scpi/","/simulateur-tresorerie-is/","/simulateur-impact-fiscal-scpi/","/simulateur-marche-secondaire-scpi/","/simulateur-profil-investisseur/","/comparateur-scpi/"]
-          titles = {"/articles/scpi-investir-50000-euros/":"Investir 50 000 € en SCPI : revenus, frais et risques","/articles/scpi-duree-detention-optimale/":"Combien de temps garder ses SCPI ? Durée et risques","/articles/1000-euros-par-mois-scpi-capital-necessaire/":"1 000 € par mois en SCPI : quel capital investir ?","/articles/scpi-ou-etf-immobilier/":"SCPI ou ETF immobilier : différences et risques","/articles/walt-walb-scpi-duree-baux-risque-locatif/":"WALT et WALB SCPI : définition, calcul et différence","/articles/investir-100000-euros-scpi/":"Investir 100 000 € en SCPI : revenus et répartition"}
-          errors=[]
-          def check(ok,*msg):
-           if not ok: errors.append(msg);print('FAIL',*msg)
           with sync_playwright() as pw:
            b=pw.chromium.launch(channel="chrome")
-           ctx=b.new_context(viewport={'width':390,'height':844})
-           import time
-           for n in range(55):
-            try:
-             if ctx.request.get(base+'/page-introuvable-qa-566/',timeout=5000).status==404: break
-            except Exception: pass
-            time.sleep(18)
-           def get(path,code=200):
-            r=ctx.request.get(base+path,max_redirects=0)
-            print(path,r.status)
-            check(r.status==code,path,r.status)
-            return r
-           get('/wp-content/uploads/seo-565-missing.pdf',404)
-           check(get('/mentions_legales_maximusscpi.pdf').body().startswith(b'%PDF'),'PDF')
-           sm=get('/sitemap.xml').text()
-           for other in ['/page-introuvable-qa-565/','/articles/guide-introuvable-qa-565/']:
-            r=ctx.request.get(base+other,max_redirects=0)
-            check(r.status==404,other,'missing',r.status)
-            print('unknown',other,r.status,'noindex' in r.text().lower(),r.headers.get('x-robots-tag'))
-           for test in ['/','/app/','/app/client/','/espace-client/','/expert-comptable/','/pro/','/actualites/','/articles/','/analyses/','/surveillance/','/parcours-guide/','/comparateur/','/professionnels/','/scpi-sante/','/faq/']:
-            resp=ctx.request.get(base+test,max_redirects=0)
-            print('spa',test,resp.status)
-            check(resp.status in [200,301,302,307,308],test,'SPA')
-           rb=get('/robots.txt').text()
-           ll=get('/llms.txt').text()
-           check('Allow: /llms.txt' in rb and '/simulateur-revenus-nets-scpi/' in ll,'robots/llms')
-           import xml.etree.ElementTree as ET
-           locs=[e.text for e in ET.fromstring(sm).iter() if e.tag.endswith('}loc') or e.tag=='loc']
-           cohort=["acces-valeur-pierre","accimmo-pierre","activimmo","aestiam-agora","aestiam-horizon","alta-convictions","altixia-cadence-12","altixia-commerces","atream-hotel","buroboutic-metropoles","coeur-d-europe","coeur-de-region","coeur-de-ville","comete","corum-eurion","corum-origin","corum-usa","corum-xl","credit-mutuel-pierre-1","cristal-life","cristal-rente","edissimo","edr-europa","efimmo-1","epargne-fonciere","epargne-pierre","epargne-pierre-europe","epsicap-nano","esg-pierre-capital","ficommerce-proximite","fonciere-des-praticiens","grand-paris-residentiel","immorente","iroko-atlas","iroko-zen","kyaneos-pierre","lf-avenir-sante","lf-europimmo","lf-grand-paris-patrimoine","log-in","ncap-continent","ncap-education-sante","ncap-regions","novapierre-1","novapierre-residentiel","novaxia-neo","opportunite-immo","optimale","paref-evo","paref-hexa","patrimmo-commerce","patrimmo-croissance-impact","perial-grand-paris","perial-hospitalite-europe","perial-o2","perial-opportunites-europe","pierval-sante","praemia-hotels-europe","primovie","remake-live","remake-uk-2025","rivoli-avenir-patrimoine","selectinvest-1","selectipierre-2","sofidynamic","sofiprime","transitions-europe","urban-coeur-de-commerce","wemo-one"]
-           print('sitemap',len(locs),'unique',len(set(locs)))
-           check(len(locs)==len(set(locs)) and all(prod+'/'+s+'/' in locs for s in cohort),'sitemap cohort')
-           for path in ['/simulateurs','/comparateur-scpi','/simulateur-revenus-nets-scpi','/amf-scpi']:
-            r=ctx.request.get(base+path,max_redirects=0)
-            print('redirect',path,r.status,r.headers.get('location'))
-            if r.status in (301,302,307,308): check(r.headers.get('location','').endswith(path+'/'),path,'redirect')
-            else: check(r.status==200 and prod+path+'/' in r.text(),path,'alias')
-           off=ctx.new_page()
-           for path in ['/simulateurs/']+routes+guides:
-            html=get(path).text()
-            off.set_content('<html></html>')
-            info=off.evaluate("""h=>{
-              let d=new DOMParser().parseFromString(h,'text/html');
-              return [d.title,[...d.querySelectorAll('link[rel=canonical]')].map(e=>e.getAttribute('href')),d.querySelectorAll('h1').length,[...d.links].map(e=>e.getAttribute('href')),[...d.querySelectorAll('script[type="application/ld+json"]')].map(e=>{try{return !!JSON.parse(e.textContent)}catch{return false}})]
-            }""",html)
-            title,canon,h,links,ld=info
-            print(title,canon,h,len(links),ld)
-            check(canon==[prod+path] and h==1 and ld and all(ld),path,'head')
-            check(prod+path in sm,path,'sitemap')
-            if path in titles: check(titles[path] in title,path,'title')
-            expected={'/simulateurs/':routes,'/comparateur-scpi/':guides[:4],'/simulateur-revenus-nets-scpi/':guides[4:]}.get(path,[])
-            if path in titles and not ('100000-euros' in path or 'walt-walb' in path):
-             check('https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier' in links,path,'AMF')
-             if 'ou-etf' in path: check('https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/trackers-etf' in links,path,'ETF')
-            for url in expected: check(url in links,path,url)
-            if path in guides or path in ['/simulateurs/','/comparateur-scpi/','/simulateur-revenus-nets-scpi/']:
+           for width in [390,1440]:
+            ctx=b.new_context(viewport={'width':width,'height':860})
+            ctx.route('**/api/funnel-event*',lambda route:route.abort())
+            for route in guides+['/simulateur-revenus-nets-scpi/']:
              p=ctx.new_page()
-             p.add_init_script("""window.v={cls:0,lcp:null};new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(!e.hadRecentInput)v.cls+=e.value})).observe({type:'layout-shift',buffered:true});new PerformanceObserver(l=>v.lcp=l.getEntries().at(-1).startTime).observe({type:'largest-contentful-paint',buffered:true})""")
-             p.goto(base+path,wait_until='domcontentloaded')
-             p.wait_for_timeout(1750)
-             print('mobile',p.title(),p.locator('h1').all_text_contents()[:2],p.evaluate('performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd'))
-             check(p.evaluate('document.documentElement.scrollWidth <= innerWidth+2') and p.locator('h1').count()==1,path,'mobile')
-             if path in titles: check('Bellaiche' in p.locator('body').inner_text(),path,'expert')
-             check(p.evaluate('window.v.cls')<0.1,path,'shift')
-             print('lab',path,p.evaluate('window.v'))
-             if path in titles:
-              check(p.locator('a[href*="calendly.com/eric-bellaiche/rdv-strategique-scpi"]').count()>0,path,'Calendly')
-              check(p.locator('link[rel=canonical]').first.get_attribute('href')==prod+path,path,'canonical mobile')
-             if path=='/articles/scpi-ou-etf-immobilier/':
-              p.locator('a[href*="calendly.com/eric-bellaiche/rdv-strategique-scpi"]').last.click(timeout=10000)
-              landing=ctx.pages[-1]
-              landing.get_by_text('Rendez-vous stratégique SCPI',exact=True).first.wait_for(state='visible',timeout=30000)
-              print('click',landing.url.split('?')[0],landing.locator('body').inner_text()[:100])
-              check('Rendez-vous stratégique SCPI' in landing.locator('body').inner_text(),'booking')
+             p.goto(base+route,wait_until='domcontentloaded')
+             p.wait_for_timeout(1600)
+             links=p.evaluate("""()=>[...document.querySelectorAll('a,button')].filter(a=>a.offsetWidth && (a.href?.includes('calendly.com')||a.getAttribute('href')==='#contact'||/rendez-vous|rdv|parler à un expert/i.test(a.innerText))).map(a=>[a.innerText.trim().slice(0,55),a.href?.split('?')[0].split('/').pop()||'button'])""")
+             print('CTA',width,route,json.dumps(links,ensure_ascii=False),'rappel24', 'rappelle gratuitement sous 24h' in p.locator('body').inner_text())
              p.close()
-           p=ctx.new_page()
-           p.goto('https://calendly.com/eric-bellaiche/rdv-strategique-scpi',wait_until='domcontentloaded')
-           p.get_by_text('Rendez-vous stratégique SCPI',exact=True).first.wait_for(state='visible',timeout=30000)
-           print('Calendly',p.locator('body').inner_text()[:250])
-           check('Rendez-vous stratégique SCPI' in p.locator('body').inner_text(),'Calendly event')
-           for slug in cohort:
-            path='/'+slug+'/'
-            resp=get(path)
-            check(prod+path in resp.text(),path,'cohort URL')
-           from concurrent.futures import ThreadPoolExecutor
-           from urllib.request import urlopen,Request
-           from urllib.parse import urlsplit
-           def probe(url):
-            route=urlsplit(url).path
-            try:
-             with urlopen(Request(base+route,headers={'User-Agent':'MaximusSCPI-ReleaseQA/1.0'}),timeout=20) as res:
-              html=res.read(150000).decode('utf8','ignore')
-              canonical=re.search(r'<link[^>]*rel=["\x27]canonical["\x27][^>]*>',html,re.I)
-              return (route,res.status,canonical and url in canonical.group(),urlsplit(res.url).path==route)
-            except Exception as e: return (route,str(e),False,False)
-           with ThreadPoolExecutor(max_workers=4) as pool:
-            report=list(pool.map(probe,locs))
-           print('sitemap live',len(report),'exact',sum(bool(x[2] and x[3]) for x in report))
-           for row in report:
-            if row[1]!=200: check(False,*row)
-            elif not row[2] or not row[3]: print('review',row)
-           for url in ["https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier","https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/trackers-etf"]:
-            try:
-             res=ctx.request.get(url,timeout=14000)
-             print('reference',url,res.status,res.url)
-            except Exception as e: print('reference unavailable',str(e)[:90])
+            ctx.close()
            b.close()
-          assert not errors,errors
           PY
