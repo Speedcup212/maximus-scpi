@@ -364,7 +364,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                     <section data-testid="scpi-td-metric"
                       className="min-w-0 rounded-xl border border-white/15 bg-[#17282E] p-3.5 sm:p-4 min-h-[132px]">
                       <div className="text-xs font-medium text-slate-200">
-                        Taux de distribution (TD){annualDistributionYear !== null ? ` ${annualDistributionYear}` : ''}
+                        Taux de distribution{annualDistributionYear !== null ? ` ${annualDistributionYear}` : ''}
                       </div>
                       <div className="mt-2 text-2xl sm:text-[32px] font-semibold text-white tabular-nums break-words">
                         {formatPercentage(realScpiData.yield)}
