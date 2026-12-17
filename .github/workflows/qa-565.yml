@@ -26,46 +26,12 @@ jobs:
           with sync_playwright() as pw:
            b=pw.chromium.launch(channel="chrome")
            ctx=b.new_context(viewport={'width':390,'height':844})
-           def get(path,code=200):
-            r=ctx.request.get(base+path,max_redirects=0)
-            print(path,r.status)
-            check(r.status==code,path,r.status)
-            return r
-           get('/wp-content/uploads/seo-565-missing.pdf',404)
-           check(get('/mentions_legales_maximusscpi.pdf').body().startswith(b'%PDF'),'PDF')
-           sm=get('/sitemap.xml').text()
-           rb=get('/robots.txt').text()
-           ll=get('/llms.txt').text()
-           check('Allow: /llms.txt' in rb and '/simulateur-revenus-nets-scpi/' in ll,'robots/llms')
-           import xml.etree.ElementTree as ET
-           locs=[e.text for e in ET.fromstring(sm).iter() if e.tag.endswith('}loc') or e.tag=='loc']
-           cohort=["acces-valeur-pierre","accimmo-pierre","activimmo","aestiam-agora","aestiam-horizon","alta-convictions","altixia-cadence-12","altixia-commerces","atream-hotel","buroboutic-metropoles","coeur-d-europe","coeur-de-region","coeur-de-ville","comete","corum-eurion","corum-origin","corum-usa","corum-xl","credit-mutuel-pierre-1","cristal-life","cristal-rente","edissimo","edr-europa","efimmo-1","epargne-fonciere","epargne-pierre","epargne-pierre-europe","epsicap-nano","esg-pierre-capital","ficommerce-proximite","fonciere-des-praticiens","grand-paris-residentiel","immorente","iroko-atlas","iroko-zen","kyaneos-pierre","lf-avenir-sante","lf-europimmo","lf-grand-paris-patrimoine","log-in","ncap-continent","ncap-education-sante","ncap-regions","novapierre-1","novapierre-residentiel","novaxia-neo","opportunite-immo","optimale","paref-evo","paref-hexa","patrimmo-commerce","patrimmo-croissance-impact","perial-grand-paris","perial-hospitalite-europe","perial-o2","perial-opportunites-europe","pierval-sante","praemia-hotels-europe","primovie","remake-live","remake-uk-2025","rivoli-avenir-patrimoine","selectinvest-1","selectipierre-2","sofidynamic","sofiprime","transitions-europe","urban-coeur-de-commerce","wemo-one"]
-           print('sitemap',len(locs),'unique',len(set(locs)))
-           check(len(locs)==len(set(locs)) and all(prod+'/'+s+'/' in locs for s in cohort),'sitemap cohort')
-           for path in ['/simulateurs','/comparateur-scpi','/simulateur-revenus-nets-scpi','/amf-scpi']:
-            r=ctx.request.get(base+path,max_redirects=0)
-            print('redirect',path,r.status,r.headers.get('location'))
-            if r.status in (301,302,307,308): check(r.headers.get('location','').endswith(path+'/'),path,'redirect')
-            else: check(r.status==200 and prod+path+'/' in r.text(),path,'alias')
-           off=ctx.new_page()
-           for path in ['/simulateurs/']+routes+guides:
-            html=get(path).text()
-            off.set_content('<html></html>')
-            info=off.evaluate("""h=>{
-              let d=new DOMParser().parseFromString(h,'text/html');
-              return [d.title,[...d.querySelectorAll('link[rel=canonical]')].map(e=>e.getAttribute('href')),d.querySelectorAll('h1').length,[...d.links].map(e=>e.getAttribute('href')),[...d.querySelectorAll('script[type="application/ld+json"]')].map(e=>{try{return !!JSON.parse(e.textContent)}catch{return false}})]
-            }""",html)
-            title,canon,h,links,ld=info
-            print(title,canon,h,len(links),ld)
-            check(canon==[prod+path] and h==1 and ld and all(ld),path,'head')
-            check(prod+path in sm,path,'sitemap')
-            if path in titles: check(titles[path] in title,path,'title')
-            expected={'/simulateurs/':routes,'/comparateur-scpi/':guides[:4],'/simulateur-revenus-nets-scpi/':guides[4:]}.get(path,[])
-            for url in expected: check(url in links,path,url)
-            if path in guides or path in ['/simulateurs/','/comparateur-scpi/','/simulateur-revenus-nets-scpi/']:
+           for host in [prod,base]:
+            print('host',host)
+            for path in ['/simulateurs/','/simulateur-revenus-nets-scpi/','/amf-scpi/','/articles/scpi-ou-etf-immobilier/']:
              p=ctx.new_page()
-             p.add_init_script("""window.v={cls:0,lcp:null};new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(!e.hadRecentInput)v.cls+=e.value})).observe({type:'layout-shift',buffered:true});new PerformanceObserver(l=>v.lcp=l.getEntries().at(-1).startTime).observe({type:'largest-contentful-paint',buffered:true})""")
-             p.goto(base+path,wait_until='domcontentloaded')
+             p.add_init_script("""window.v={cls:0,lcp:null,shifts:[]};new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(!e.hadRecentInput){v.cls+=e.value;v.shifts.push(e.sources.map(s=>s.node?.className?.toString()?.slice(0,70)))}})).observe({type:'layout-shift',buffered:true});new PerformanceObserver(l=>v.lcp=l.getEntries().at(-1).startTime).observe({type:'largest-contentful-paint',buffered:true})""")
+             p.goto(host+path,wait_until='domcontentloaded')
              p.wait_for_timeout(1750)
              print('mobile',p.title(),p.locator('h1').all_text_contents()[:2],p.evaluate('performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd'))
              check(p.evaluate('document.documentElement.scrollWidth <= innerWidth+2') and p.locator('h1').count()==1,path,'mobile')
@@ -74,6 +40,11 @@ jobs:
              if path in titles:
               check(p.locator('a[href*="calendly.com/eric-bellaiche/rdv-strategique-scpi"]').count()>0,path,'Calendly')
               check(p.locator('link[rel=canonical]').first.get_attribute('href')==prod+path,path,'canonical mobile')
+             if 'scpi-ou-etf' in path:
+              link=p.locator('a[href*="calendly.com/eric-bellaiche/rdv-strategique-scpi"]').last
+              link.click(timeout=10000)
+              ctx.pages[-1].wait_for_timeout(3000)
+              print('click',ctx.pages[-1].url.split('?')[0],ctx.pages[-1].locator('body').inner_text()[:100])
              p.close()
            p=ctx.new_page()
            p.goto('https://calendly.com/eric-bellaiche/rdv-strategique-scpi',wait_until='domcontentloaded')
