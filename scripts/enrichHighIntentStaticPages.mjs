@@ -26,6 +26,48 @@ const insertBeforeOuterSectionEnd = (html, content) => {
   return html.slice(0, sectionEnd) + content + html.slice(sectionEnd);
 };
 
+// Utiliser uniquement les pages réellement générées, y compris en CI sans Supabase.
+const readingLinks = (guides, color) => guides
+  .filter(([route]) => fs.existsSync(path.join(distDir, route.slice(1), 'index.html')))
+  .map(([route, label]) => `<a href="${route}" style="color:${color};font-weight:700">${label}</a>`)
+  .join(' · ');
+const riskGuides = readingLinks([
+  [
+    "/amf-scpi/",
+    "Comprendre le visa de l’AMF"
+  ],
+  [
+    "/articles/walt-walb-scpi-duree-baux-risque-locatif/",
+    "Lire les durées des baux avec le WALT et le WALB"
+  ],
+  [
+    "/articles/scpi-duree-detention-optimale/",
+    "Estimer la durée de détention"
+  ],
+  [
+    "/articles/scpi-ou-etf-immobilier/",
+    "Comparer SCPI et ETF immobilier"
+  ]
+], '#6ee7b7');
+const incomeGuides = readingLinks([
+  [
+    "/articles/investir-10000-euros-scpi/",
+    "Investir 10 000 €"
+  ],
+  [
+    "/articles/scpi-investir-50000-euros/",
+    "Investir 50 000 €"
+  ],
+  [
+    "/articles/investir-100000-euros-scpi/",
+    "Répartir 100 000 €"
+  ],
+  [
+    "/articles/1000-euros-par-mois-scpi-capital-necessaire/",
+    "Quel capital pour viser 1 000 € par mois ?"
+  ]
+], '#047857');
+
 const comparatorExtra = `
 <section id="comparator-seo-depth" style="margin-top:42px;border-top:1px solid #334155;padding-top:34px">
   <h2 style="font-size:26px;color:white;margin:0 0 14px">Quels critères regarder avant le rendement ?</h2>
@@ -60,6 +102,7 @@ const comparatorExtra = `
     <li>Pour comparer les acteurs : <a href="/societes-de-gestion-scpi/" style="color:#6ee7b7">sociétés de gestion SCPI</a>.</li>
     <li>Pour approfondir fiscalité, risques et stratégies : <a href="/articles/" style="color:#6ee7b7">guides SCPI MaximusSCPI</a>.</li>
   </ul>
+  ${riskGuides ? `<p style="line-height:1.75">${riskGuides}</p>` : ''}
   <p style="color:#94a3b8;line-height:1.65;margin:0">Les données et analyses doivent être vérifiées avec les documents les plus récents. Consultez la <a href="/methodologie-donnees-scpi/" style="color:#6ee7b7">méthodologie des données SCPI</a> pour comprendre les sources, la fraîcheur et les limites des indicateurs.</p>
 </section>`;
 
@@ -77,6 +120,7 @@ const simulatorExtra = `
 
   <h2 style="font-size:24px;margin:0 0 12px">Compléter la simulation par l’analyse de la SCPI</h2>
   <p style="color:#475569;line-height:1.75;margin:0 0 14px">Le revenu net n’est qu’un volet de la décision. Avant d’investir, comparez aussi la valorisation, les frais, le patrimoine, la dette, l’occupation et la liquidité. Pour une SCPI européenne, examinez également la provenance géographique des revenus et les règles fiscales applicables à votre situation.</p>
+  ${incomeGuides ? `<p style="line-height:1.75">${incomeGuides}</p>` : ''}
   <p style="line-height:1.75;margin:0"><a href="/comparateur-scpi/" style="color:#047857;font-weight:700">Comparer les SCPI</a> · <a href="/scpi-europeennes/" style="color:#047857;font-weight:700">Comprendre les SCPI européennes</a> · <a href="/comparateur-demembrement-scpi/" style="color:#047857;font-weight:700">Comparer le démembrement</a> · <a href="/articles/" style="color:#047857;font-weight:700">Guides SCPI</a> · <a href="/methodologie-donnees-scpi/" style="color:#047857;font-weight:700">Méthodologie</a></p>
 </section>`;
 

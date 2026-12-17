@@ -63,7 +63,23 @@ const PAGES = [
       ['Lire le résultat net','Frais, fiscalité, horizon et liquidité peuvent modifier sensiblement le résultat économique.'],
       ['Garder les risques visibles','Une simulation ne garantit ni le rendement, ni la valeur des parts, ni le délai de revente.']
     ],
-    links: [...(slug === "simulateurs" ? [[`/${locatif.slug}/`, "Immobilier locatif ou SCPI ? Comparer les trois solutions"]] : []), ["/comparateur-scpi/","Comparer les SCPI"],["/avertissements-risques-scpi/","Risques des SCPI"]]
+    links: [
+      ...(slug === "simulateurs" ? [
+        [`/${locatif.slug}/`, "Immobilier locatif ou SCPI ? Comparer les trois solutions"],
+        ["/simulateur-revenus-nets-scpi/", "Simulateur de revenus nets SCPI"],
+        ["/simulateur-scpi/", "Simulateur investissement SCPI"],
+        ["/simulateur-credit-scpi/", "Simulateur SCPI à crédit"],
+        ["/simulateur-demembrement-scpi/", "Simulateur SCPI en nue-propriété et usufruit"],
+        ["/comparateur-demembrement-scpi/", "Comparateur de démembrement SCPI"],
+        ["/simulateur-enveloppes-scpi/", "Comparateur des modes de détention SCPI"],
+        ["/simulateur-tresorerie-is/", "Simulateur trésorerie SCPI à l’IS"],
+        ["/simulateur-impact-fiscal-scpi/", "Simulateur de fiscalité SCPI"],
+        ["/simulateur-marche-secondaire-scpi/", "Diagnostic de revente SCPI"],
+        ["/simulateur-profil-investisseur/", "Questionnaire profil investisseur SCPI"]
+      ] : [["/simulateurs/", "Tous les simulateurs SCPI"]]),
+      ["/comparateur-scpi/","Comparer les SCPI"],
+      ["/avertissements-risques-scpi/","Risques des SCPI"]
+    ]
   })),
   ...SECTORS.map(([slug,label,criteria]) => ({
     slug,

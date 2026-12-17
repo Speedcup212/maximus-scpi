@@ -8,6 +8,12 @@
 
 - [Comparateur SCPI](https://maximusscpi.com/comparateur-scpi/) : comparer rendement, TOF, frais, capitalisation, valorisation, endettement, secteurs, géographie et indicateurs de liquidité.
 - [Simulateurs SCPI](https://maximusscpi.com/simulateurs/) : accéder aux simulateurs pédagogiques du site.
+- [Simulateur de revenus nets SCPI](https://maximusscpi.com/simulateur-revenus-nets-scpi/) : estimer les revenus selon le capital, les hypothèses de distribution, la fiscalité et le délai de jouissance.
+- [Simulateur SCPI à crédit](https://maximusscpi.com/simulateur-credit-scpi/) : étudier mensualités, effort d’épargne et coût de financement.
+- [Comparateur démembrement SCPI](https://maximusscpi.com/comparateur-demembrement-scpi/) : comparer les clés de démembrement et l’horizon de détention.
+- [Diagnostic revente SCPI](https://maximusscpi.com/simulateur-marche-secondaire-scpi/) : examiner les conditions de sortie, les indicateurs de liquidité et les sources.
+- [Analyse SCPI](https://maximusscpi.com/analyses/) : examiner historique, Radar et Trajectoire sans prévision de performance.
+- [Surveillance SCPI](https://maximusscpi.com/surveillance/) : repérer les variations documentées et leurs limites.
 - [Immobilier locatif ou SCPI ?](https://maximusscpi.com/simulateur-immobilier-locatif-vs-scpi/) — simulation à hypothèses modifiables de la gestion directe, de la gestion déléguée longue durée et des SCPI. Revenus, fiscalité indicative, temps de gestion, revente et risques. Aucune prévision de performance.
 - [Méthodologie des données](https://maximusscpi.com/methodologie-donnees-scpi/) : comprendre les sources, périodes de référence, contrôles et limites des données.
 - [Risques des SCPI](https://maximusscpi.com/risques-scpi/) : perte en capital, liquidité, valorisation, occupation, endettement et autres risques.

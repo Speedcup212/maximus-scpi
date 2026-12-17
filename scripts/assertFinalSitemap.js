@@ -75,3 +75,29 @@ const llms = readFileSync(join(__dirname, '..', 'dist', 'llms.txt'), 'utf8');
 if (!llms.includes('](' + canonical + ')') || !llms.includes('## Index des articles éditoriaux') || !llms.includes('| https://maximusscpi.com/articles/')) {
   throw new Error('llms.txt incomplet : outil locatif ou index éditorial absent');
 }
+
+
+/** P0 — vérifier les ressources GEO après l'ensemble des générateurs. */
+const robots = readFileSync(join(__dirname, '..', 'dist', 'robots.txt'), 'utf8');
+for (const route of ['/llms.txt','/.well-known/ard.json','/.well-known/ai-catalog.json','/.well-known/skills/']) {
+  if (!robots.split(/\r?\n/).some(line => line.trim() === 'Allow: ' + route)) {
+    throw new Error('robots.txt : autorisation GEO perdue pour ' + route);
+  }
+}
+for (const route of ['/simulateurs/','/simulateur-revenus-nets-scpi/','/simulateur-credit-scpi/','/comparateur-demembrement-scpi/','/simulateur-marche-secondaire-scpi/','/analyses/','/surveillance/']) {
+  if (!llms.includes('](https://maximusscpi.com' + route + ')')) {
+    throw new Error('llms.txt : lien outil GEO perdu pour ' + route);
+  }
+}
+
+
+/** Legacy WordPress: fail if the non-forced 404 is missing or shadowed by SPA fallback. */
+const routingRules = readFileSync(join(__dirname, '..', 'dist', '_redirects'), 'utf8');
+const legacyRule = routingRules.indexOf('/wp-content/* /404.html 404');
+const spaRule = routingRules.indexOf('/* /index.html 200');
+if (legacyRule < 0 || spaRule < 0 || legacyRule >= spaRule || routingRules.includes('/wp-content/* /404.html 404!')) {
+  throw new Error('Legacy WordPress: non-forced 404 must precede SPA fallback');
+}
+if (!existsSync(join(__dirname, '..', 'dist', '404.html'))) {
+  throw new Error('Legacy WordPress: missing static 404 page');
+}

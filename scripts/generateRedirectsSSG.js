@@ -203,6 +203,10 @@ ${buildScpiCanonicalRedirects()}
 # .html racine → dossier canonique (anti-duplication SEO)
 /comprendre-les-scpi.html /comprendre-les-scpi/ 301
 
+# Anciennes ressources WordPress : 404 uniquement si le fichier statique est absent.
+# Ne pas forcer (pas de !) : les documents existants restent servis par Netlify.
+/wp-content/* /404.html 404
+
 # Fallback pour toutes les autres routes vers la SPA
 /* /index.html 200
 `;

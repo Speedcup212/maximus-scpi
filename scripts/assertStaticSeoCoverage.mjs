@@ -294,6 +294,39 @@ for (const url of urls) {
   }
 }
 
+// P0 Search Console 17/12/2026 : le hub doit exposer les outils dès le HTML initial.
+{
+  const hubFile = path.join(distDir, 'simulateurs', 'index.html');
+  const requiredRoutes = [
+    '/simulateur-immobilier-locatif-vs-scpi/',
+    '/simulateur-revenus-nets-scpi/',
+    '/simulateur-scpi/',
+    '/simulateur-credit-scpi/',
+    '/simulateur-demembrement-scpi/',
+    '/comparateur-demembrement-scpi/',
+    '/simulateur-enveloppes-scpi/',
+    '/simulateur-tresorerie-is/',
+    '/simulateur-impact-fiscal-scpi/',
+    '/simulateur-marche-secondaire-scpi/',
+    '/simulateur-profil-investisseur/',
+    '/comparateur-scpi/',
+  ];
+  if (!fs.existsSync(hubFile)) {
+    failures.push('/simulateurs/ → hub HTML absent');
+  } else {
+    const html = fs.readFileSync(hubFile, 'utf8');
+    for (const route of requiredRoutes) {
+      if (!html.includes(`href="${route}"`)) {
+        failures.push(`/simulateurs/ → lien HTML direct ${route} absent`);
+      }
+      const target = path.join(distDir, route.replace(/^\/+|\/+$/g, ''), 'index.html');
+      if (!fs.existsSync(target)) {
+        failures.push(`/simulateurs/ → cible HTML ${route} absente`);
+      }
+    }
+  }
+}
+
 if (failures.length) {
   console.error(`❌ Couverture SEO statique incomplète : ${failures.length} anomalie(s) sur ${urls.length} URLs`);
   failures.slice(0, 60).forEach((failure) => console.error(`   - ${failure}`));
