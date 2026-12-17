@@ -1,3 +1,4 @@
+import RiskRadar from '../RiskRadar';
 import React, { useState, useMemo, useEffect } from 'react';
 import { X, TrendingUp, PieChart, DollarSign, Calendar, BarChart3, AlertCircle, Clock, Shield, Tag, Building2, Percent, TrendingDown, CheckCircle2, Star, FileText, Newspaper, Plus } from 'lucide-react';
 import { SCPIExtended } from '../../data/scpiDataExtended';
@@ -396,28 +397,34 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
           </div>
         )}
 
-        {/* Radar MaximusSCPI — décomposition de la note */}
+        <div data-risk-panel className="px-6 pb-6"><RiskRadar slug={createSlugFromName(scpi.name)} /></div>
+        {/* Score MaximusSCPI — décomposition de la note */}
         {radarData.length > 0 && (
-          <div className="px-6 pb-6">
+          <div data-comparative-score className="px-6 pb-6">
             <div className="bg-slate-700/30 rounded-xl border border-slate-700 p-5 sm:p-6 shadow-lg">
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-4">
                 <div>
                   <h3 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
                     <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400" />
-                    Radar MaximusSCPI
+                    Score MaximusSCPI
                   </h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Décomposition visuelle des cinq composantes de la note MaximusSCPI.
+                    Positionnement multicritère parmi les SCPI référencées. Ce score ne mesure pas le risque.
                   </p>
                 </div>
                 {effectiveScore != null && (
                   <div className="text-left sm:text-right">
-                    <div className="text-xs text-slate-500">Note globale</div>
                     <div className="text-xl font-bold text-white">{Math.round(effectiveScore)}/100</div>
                   </div>
                 )}
               </div>
 
+              <details className="mb-2 text-xs leading-5 text-slate-300">
+                <summary className="cursor-pointer text-teal-300">ⓘ Comment le score est-il calculé ?</summary>
+                Sur 100 points, le rendement compte pour 40 points au maximum, les secteurs pour 20,
+                la géographie pour 15, la qualité et la valorisation pour 15 et la capitalisation pour 10.
+                Le graphique ramène chaque composante sur 100 pour faciliter la comparaison.
+              </details>
               <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(220px,0.65fr)] gap-5 items-center">
                 <div className="h-72 sm:h-80 w-full">
                   <ResponsiveContainer width="100%" height="100%">
@@ -460,12 +467,12 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
                 <div className="space-y-2">
                   {radarData.map((item) => (
                     <div key={item.subject} className="flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-800/50 px-3 py-2">
-                      <span className="text-xs sm:text-sm text-slate-300">{item.subject}</span>
+                      <span className="text-xs sm:text-sm text-slate-300">{item.subject === 'Qualité' ? 'Qualité et valorisation' : item.subject === 'Taille' ? 'Capitalisation' : item.subject}</span>
                       <span className="text-sm font-bold text-emerald-400">{item.score}/100</span>
                     </div>
                   ))}
                   <p className="pt-2 text-[10px] leading-relaxed text-slate-500">
-                    Chaque sommet reprend exactement le score affiché à droite. Les anneaux correspondent à 0, 25, 50, 75 et 100. Le radar ne constitue ni une prévision de performance, ni une garantie de liquidité ou de capital.
+                    Ce score ne préjuge ni de la performance future ni de la possibilité de revendre ses parts.
                   </p>
                 </div>
               </div>
@@ -982,7 +989,7 @@ const AnalysisDetailModal: React.FC<AnalysisDetailModalProps> = ({ isOpen, onClo
                   )}
                   {(scpi.ltv !== undefined || scpiForAnalysis?.debt !== undefined) && (
                     <div className="bg-slate-800/50 rounded-lg p-4 border border-slate-600">
-                      <div className="text-xs text-slate-400">Endettement{debtYear!==null ? ` (rapport annuel ${debtYear})` : ''}</div>
+                      <div className="text-xs text-slate-400">Endettement{debtYear!==null ? ` (rapport annuel ${debtYear})` : ' · date à vérifier'}</div>
                       <div className="text-lg font-bold text-white">{(scpi.ltv ?? scpiForAnalysis?.debt)?.toFixed(1)} %</div>
                     </div>
                   )}

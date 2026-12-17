@@ -30,7 +30,7 @@ const ScpiVisualAnalysis: React.FC<ScpiVisualAnalysisProps> = ({
       ) : (
         <section id="radar-scpi" data-testid="scpi-radar-unavailable" className="bg-slate-950 py-10 text-white">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <h3 className="text-xl font-bold">Radar Maximus</h3>
+            <h3 className="text-xl font-bold">Radar des risques</h3>
             <p className="mt-2 text-sm text-slate-300">
               Données vérifiées insuffisantes pour construire le radar de cette SCPI.
               Aucun score de remplacement n'est calculé.

@@ -155,16 +155,22 @@ try{
          .find(el=>(el.textContent||'').includes('Analyse Détaillée - '+n));
       return Boolean(heading) &&
          Boolean(Array.from(document.querySelectorAll('h3'))
-           .find(el=>(el.textContent||'').includes('Radar MaximusSCPI'))) &&
+           .find(el=>(el.textContent||'').includes('Score MaximusSCPI'))) &&
          Boolean(document.querySelector('.recharts-radar'));
     },{timeout:15000},name);
+    await page.waitForFunction(()=>{
+      const score=document.querySelector('[data-comparative-score]');
+      const risk=document.querySelector('[data-risk-panel]');
+      return score && risk && Number(getComputedStyle(score).order)===30 &&
+        Number(getComputedStyle(risk).order)===35;
+    },{timeout:10000});
     const expectedVr=Number(draft.scpi.find(x=>x.scpi_slug===slug)?.publishing_fields?.reconstitution_value);
     if(!Number.isFinite(expectedVr)||expectedVr<=0)throw Error('Sourced official VR absent in private draft');
     const inspected=await page.evaluate((n,fundSlug,officialVr)=>{
       const headings=Array.from(document.querySelectorAll('h2'));
       const heading=headings.find(el=>(el.textContent||'').includes('Analyse Détaillée - '+n));
       const radarHeader=Array.from(document.querySelectorAll('h3'))
-        .find(el=>(el.textContent||'').includes('Radar MaximusSCPI'));
+        .find(el=>(el.textContent||'').includes('Score MaximusSCPI'));
       const radarSvg=document.querySelector('.recharts-radar')?.closest('svg');
       // Recharts's SVG may not serialize tick labels in a stable tag. Check
       // five visible score rows in the exact open modal and require a rendered radar.
@@ -172,9 +178,9 @@ try{
       const scoreContent=modal?.textContent||'';
       const tickLabels=Array.from(document.querySelectorAll('.recharts-polar-angle-axis text'))
         .map(el=>el.textContent||'');
-      const allFiveScores=['Rendement','Secteurs','Géographie','Solidité','Capitalisation']
+      const allFiveScores=['Rendement','Secteurs','Géographie','Qualité','Capitalisation']
         .every(axis=>tickLabels.includes(axis)) &&
-        scoreContent.includes('Solidité / valorisation');
+        scoreContent.includes('Qualité et valorisation') && scoreContent.includes('Radar des risques');
       const modalText=modal?.textContent||'';
       const sourceAnalysis=modal?.querySelector('[data-testid="scpi-source-based-analysis"]')?.textContent||'';
       const reconstitution=modal?.querySelector('[data-testid="scpi-reconstitution-value"]')?.textContent||'';
@@ -206,7 +212,7 @@ try{
            .find(x=>x.textContent?.includes('Analyse Détaillée -'));
         const modal=h?.closest('div.fixed');
         const radar=Array.from(document.querySelectorAll('h3'))
-           .find(x=>x.textContent?.includes('Radar MaximusSCPI'));
+           .find(x=>x.textContent?.includes('Score MaximusSCPI'));
         return {radarH3Found:!!radar,
            modalTail:modal?.textContent?.slice(-2300),
            radarText:radar?.parentElement?.parentElement?.parentElement?.textContent?.slice(0,1200),

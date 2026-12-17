@@ -113,3 +113,64 @@ describe('shared surveillance signal engine', () => {
     expect(getSurveillanceStatus(row({ data_gate: 'FAIL' }))).toBe('pending');
   });
 });
+
+import { observedAxes, toSurveillanceNumber } from '../utils/surveillanceSignals';
+import { annualRiskTrend } from '../utils/annualRiskTrend';
+import { aggregateGlobalPortfolioTrajectory } from '../utils/clientPortfolioTrajectory';
+import type { VerifiedAnnualScpiRow } from '../components/trajectory/scpiAnnualHistoryData';
+import cohort from '../data/certified_scpi_cohort.json';
+
+describe('V3 • diagnostic sans score global', () => {
+  const critical = row({ retrait_attente_pct:20, niveau_liquidite:'tension_tres_forte' });
+  it.each([
+    [0.1,'faible','clear'], [1,'surveillance','info'], [2,'tension_significative','watch'],
+    [5,'tension_forte','watch'], [10,'tension_tres_forte','critical'], [20,'tension_tres_forte','critical'],
+  ] as const)('1 • file %s', (retrait_attente_pct,niveau_liquidite,expected) => {
+    expect(getSurveillanceStatus(row({retrait_attente_pct,niveau_liquidite}))).toBe(expected);
+  });
+  const point = (fiscal_year:number, valeur_realisation_par_part:number) =>
+    ({scpi_slug:'test', fiscal_year, valeur_realisation_par_part} as VerifiedAnnualScpiRow);
+  it('3 • baisse de 20 %, rupture et répétition', () => {
+    const key = 'valeur_realisation_par_part';
+    const rows = [point(2024,100),point(2025,80)];
+    expect(annualRiskTrend(rows,key)).toMatchObject({repeated:false,change:-20});
+    expect(annualRiskTrend([point(2023,110),...rows],key)?.repeated).toBe(true);
+    expect(annualRiskTrend([point(2022,120),rows[1]],key)).toBeNull();
+  });
+  it('5 • TOF isolé de 78 % puis recul confirmé', () => {
+    expect(getSurveillanceStatus(row({tof:78, delta_4obs:null}))).toBe('watch');
+    expect(getSurveillanceStatus(row({tof:78,delta_4obs:-17,trajectoire_tof:'baisse_forte'}))).toBe('critical');
+  });
+  it('6–7 • dette 45 %, surcote et décote isolées', () => {
+    expect(getSurveillanceStatus(row({endettement:45}))).toBe('watch');
+    for (const prix_souscription of [150,250]) expect(getSurveillanceStatus(row({prix_souscription}))).toBe('watch');
+  });
+  it('8–9 • aucun axe artificiel, aucune bonification liée au rendement ou au TRI', () => {
+    const missing = row({tof:null,endettement:null,prix_souscription:null,retrait_attente_pct:null});
+    expect(getSurveillanceStatus(missing)).toBe('pending');
+    expect(observedAxes(missing)).toEqual({tof:null,debt:null,valuation:null,liquidity:null});
+    const recent = {...critical,td:8,tri:null};
+    expect(getSurveillanceStatus(recent)).toBe('critical');
+  });
+  it('10–11 • aucun report de la file au marché fixe ou changé', () => {
+    expect(observedAxes({...critical,liquidity_basis:'fixed_capital_market'}).liquidity).toBeNull();
+    expect(getSurveillanceStatus({...critical,liquidity_regime_changed:true})).toBe('info');
+  });
+  it('15 • conflit ou dernière donnée périmée', () => {
+    expect(observedAxes({...critical,niveau_liquidite:'faible'}).liquidity).toBeNull();
+    expect(observedAxes({...critical,liquidity_signal_certification:'stale_last_known'}).liquidity).toBeNull();
+  });
+  it('16–18 • indisponibilité et position de 1 % en vigilance forte', () => {
+    const positions = [critical,row()].map((trajectory,i)=>({trajectory,slug:String(i),name:String(i),currentValue:i?99:1}));
+    expect(aggregateGlobalPortfolioTrajectory(positions,true).unverifiedPercent).toBe(100);
+    expect(aggregateGlobalPortfolioTrajectory(positions)).toMatchObject({overallStatus:'critical',riskExposurePercent:1});
+  });
+  it('19 • entrée vide, non numérique ou hors domaine', () => {
+    for(const x of [null,' ',false,NaN,Infinity,'0xff',[]]) expect(toSurveillanceNumber(x)).toBeNull();
+    expect(observedAxes(row({endettement:-1,tof:101,prix_reconstitution:0,retrait_attente_pct:-1}))).toEqual({debt:null,tof:null,valuation:null,liquidity:null});
+  });
+  it('20 • cohorte 69 sans doublon', () => {
+    expect(new Set(cohort.slugs).size).toBe(69);
+    expect(cohort.slugs).toHaveLength(69);
+  });
+});

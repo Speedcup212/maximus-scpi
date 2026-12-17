@@ -83,6 +83,7 @@ const ORDER_STYLES = `
   [${ORDER_ATTR}="10"] { order: 10; }
   [${ORDER_ATTR}="20"] { order: 20; }
   [${ORDER_ATTR}="30"] { order: 30; }
+  [${ORDER_ATTR}="35"] { order: 35; }
   [${ORDER_ATTR}="40"] { order: 40; }
   [${ORDER_ATTR}="50"] { order: 50; }
   [${ORDER_ATTR}="60"] { order: 60; }
@@ -142,7 +143,7 @@ const ComparatorAnalysisTrajectoryPortal: React.FC = () => {
       ) || null;
       const sectorHeading = findHeading(modalRoot, 'h3', 'Répartition Sectorielle');
       const geoHeading = findHeading(modalRoot, 'h3', 'Répartition Géographique');
-      const radarHeading = findHeading(modalRoot, 'h3', 'Radar MaximusSCPI');
+      const scoreSection = modalPanel.querySelector<HTMLElement>('[data-comparative-score]');
       const technicalHeading = findHeading(modalRoot, 'h3', 'Tableau de Bord Technique');
       const quarterlyHeading = findHeading(modalRoot, 'h3', 'Actualité Trimestrielle');
       const sourceHeading = findHeading(modalRoot, 'h3', 'Source & fraîcheur des données');
@@ -151,7 +152,7 @@ const ComparatorAnalysisTrajectoryPortal: React.FC = () => {
       ) || null;
 
       const keySection = getDirectChild(modalPanel, keyHeading);
-      const radarSection = getDirectChild(modalPanel, radarHeading);
+      const radarSection = modalPanel.querySelector<HTMLElement>('[data-risk-panel]');
       const sourceSection = getDirectChild(modalPanel, sourceHeading);
       const quickSection = getDirectChild(modalPanel, quickHeading);
 
@@ -210,7 +211,8 @@ const ComparatorAnalysisTrajectoryPortal: React.FC = () => {
       markOrder(riskSection, 20, true);
       // Ordre commun du face-à-face : chiffres/SRI, radar, répartitions,
       // trajectoire, technique, synthèse de vigilance, puis sources.
-      markOrder(radarSection, 30);
+      markOrder(scoreSection, 30);
+      markOrder(radarSection, 35);
       markOrder(distributionsSection, 40, true);
       markOrder(technicalSection, 70, true);
       markOrder(rationaleHost, 75);

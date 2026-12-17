@@ -1,3 +1,7 @@
+import catalog from '../data/scpi_complet.json';
+import { createSlugFromName } from './scpiSlugMapper';
+import { isPrimaryMarketClosed } from './primaryMarket';
+import { normalizeLiquidityBasis } from './certifiedLiquidity';
 export type SurveillanceSignalLevel = 'critical' | 'watch' | 'info' | 'clear';
 export type SurveillanceSignalKind = 'liquidity' | 'tof' | 'valuation' | 'debt' | 'structure';
 export type SurveillanceStatus = SurveillanceSignalLevel | 'pending';
@@ -17,6 +21,8 @@ export type SurveillanceDashboardRow = {
   liquidity_regime_changed: boolean | null;
   liquidity_signal_certification: string | null;
   endettement: number | string | null;
+  endettement_known?: number | string | null;
+  endettement_period?: string | null;
   endettement_delta_last: number | string | null;
   prix_souscription: number | string | null;
   prix_reconstitution: number | string | null;
@@ -53,6 +59,8 @@ export const SURVEILLANCE_DASHBOARD_SELECT = [
   'liquidity_regime_changed',
   'liquidity_signal_certification',
   'endettement',
+  'endettement_known',
+  'endettement_period',
   'endettement_delta_last',
   'prix_souscription',
   'prix_reconstitution',
@@ -68,7 +76,7 @@ export const SURVEILLANCE_DASHBOARD_SELECT = [
 ].join(',');
 
 export const toSurveillanceNumber = (value: unknown): number | null => {
-  if (value === null || value === undefined || value === '') return null;
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^[+-]?\d+(?:[.,]\d+)?$/.test(value.trim()))) return null;
   const parsed = typeof value === 'number' ? value : Number(String(value).replace(',', '.'));
   return Number.isFinite(parsed) ? parsed : null;
 };
@@ -113,22 +121,19 @@ export const buildSurveillanceSignals = (
   row: SurveillanceDashboardRow,
 ): SurveillanceSignal[] => {
   const signals: SurveillanceSignal[] = [];
-  const tof = toSurveillanceNumber(row.tof);
+  const axes = observedAxes(row);
+  if (!surveillanceGatePass(row.data_gate)) return signals;
+  const tof = axes.tof;
   const tofDelta = toSurveillanceNumber(row.delta_4obs);
-
-  // Le NIVEAU du TOF prime sur la pente. Une baisse à 94 % relève du
-  // suivi informatif, jamais d'une alerte d'occupation à elle seule.
-  // Seuils internes d'interprétation (non réglementaires).
   const tofTier = classifyTofOccupation(tof);
-  const tofEligible = Boolean(row.tof_signal_eligible && surveillanceGatePass(row.tof_gate)) &&
-    tofTier !== 'inconnu';
+  const tofEligible = tof !== null;
   const tofTrendBad = tofEligible &&
     (row.trajectoire_tof === 'baisse' || row.trajectoire_tof === 'baisse_forte');
   const tofLevelBad = tofEligible &&
     (tofTier === 'fragile' || tofTier === 'faible' || tofTier === 'critique');
   const tofVeryWeak = tofEligible && (tofTier === 'faible' || tofTier === 'critique');
-  const tofExtreme = tofEligible && (tofTier === 'critique' ||
-    (tofVeryWeak && row.trajectoire_tof === 'baisse_forte'));
+  const tofExtreme = tofVeryWeak && tofDelta !== null && Math.abs(tofDelta) <= 100 &&
+    (tofTier === 'critique' || (row.trajectoire_tof === 'baisse_forte' && tofDelta < 0));
 
   const liquidityBasis = row.liquidity_basis || '';
   const regimeSuppressed =
@@ -148,8 +153,13 @@ export const buildSurveillanceSignals = (
   const liquidityLevel = row.niveau_liquidite;
   const liquidityTrend = row.trajectoire_liquidite;
   const liquidityEligible =
-    Boolean(row.liquidity_signal_eligible && surveillanceGatePass(row.liquidity_gate)) &&
-    !regimeSuppressed;
+    axes.liquidity !== null;
+  if (!liquidityEligible && !regimeSuppressed && row.liquidity_signal_eligible &&
+    surveillanceGatePass(row.liquidity_gate) && row.liquidity_signal_certification === 'trajectory_certified' &&
+    normalizeLiquidityBasis(row.liquidity_basis) === 'withdrawal_queue' && liquidityLevel?.startsWith('tension_')) {
+    signals.push({kind:'liquidity', level:'watch', title:'Liquidité à vérifier',
+      detail:'Le niveau de tension publié et la mesure disponible ne permettent pas de confirmer le ratio.'});
+  }
   const liquidityBad =
     liquidityEligible &&
     (
@@ -162,7 +172,7 @@ export const buildSurveillanceSignals = (
     );
   const liquidityExtreme = liquidityEligible && liquidityLevel === 'tension_tres_forte';
 
-  const debt = toSurveillanceNumber(row.endettement);
+  const debt = axes.debt;
   const debtDelta = toSurveillanceNumber(row.endettement_delta_last);
   const debtBad = surveillanceGatePass(row.debt_gate) && debt !== null && debt >= 30;
   const debtExtreme = surveillanceGatePass(row.debt_gate) && debt !== null && debt >= 40;
@@ -201,6 +211,11 @@ export const buildSurveillanceSignals = (
     });
   }
 
+  if (liquidityEligible && !liquidityBad && ['surveillance','surveillance_secondaire','tension_secondaire'].includes(liquidityLevel || '')) {
+    signals.push({ kind: 'liquidity', level: 'info', title: 'Pression à suivre',
+      detail: (liquidityBasis.startsWith('secondary') ? 'Marché secondaire' : 'File de retraits') +
+        ' · ' + formatSurveillanceNumber(axes.liquidity!, ' %', 3) });
+  }
   if (liquidityBad) {
     const isSecondary = liquidityBasis.startsWith('secondary_market_order_book');
     const metric = toSurveillanceNumber(
@@ -227,21 +242,8 @@ export const buildSurveillanceSignals = (
     });
   }
 
-  const price = toSurveillanceNumber(row.prix_souscription);
-  const reconstitution = toSurveillanceNumber(row.prix_reconstitution);
-  const comparableValuation =
-    surveillanceGatePass(row.reconstitution_gate) &&
-    surveillanceGatePass(row.market_signal_gate) &&
-    !row.liquidity_regime_changed &&
-    !liquidityBasis.startsWith('secondary_market_order_book');
-
-  if (
-    comparableValuation &&
-    price !== null &&
-    reconstitution !== null &&
-    reconstitution > 0
-  ) {
-    const gap = (price / reconstitution - 1) * 100;
+  const gap = axes.valuation;
+  if (gap !== null) {
     if (Math.abs(gap) >= 10) {
       signals.push({
         kind: 'valuation',
@@ -286,5 +288,54 @@ export const getSurveillanceStatus = (
   row?: SurveillanceDashboardRow | null,
 ): SurveillanceStatus => {
   if (!row || !surveillanceGatePass(row.data_gate)) return 'pending';
-  return surveillanceLevelFromSignals(buildSurveillanceSignals(row));
+  const signals = buildSurveillanceSignals(row);
+  if (!signals.length && Object.values(observedAxes(row)).every(value => value === null)) return 'pending';
+  return surveillanceLevelFromSignals(signals);
 };
+
+
+export const statusLabels: Record<SurveillanceStatus, string> = {
+  pending: 'Non documenté', clear: 'Aucun signal détecté sur les données disponibles',
+  info: 'Information', watch: 'Vigilance', critical: 'Vigilance forte',
+};
+
+function percent(value: unknown) {
+  const n = toSurveillanceNumber(value);
+  return n !== null && n >= 0 && n <= 100 ? n : null;
+}
+
+// Le catalogue peut suspendre une comparaison même quand le tableau de bord a des chiffres.
+const valuationHeld = new Set((catalog as Array<Record<string, unknown>>)
+  .filter(item => item['Décote/Surcote QA'] === 'manual_review' ||
+    (Array.isArray(item.maximus_disabled_features) && item.maximus_disabled_features.includes('undated_valuation_comparison')) ||
+    isPrimaryMarketClosed({ metricProvenance: item.maximus_metric_provenance as Record<string, unknown> }))
+  .map(item => createSlugFromName(String(item['Nom SCPI']))));
+
+// Politique interne V3. Les niveaux de pression restent calculés par la vue certifiée.
+export function observedAxes(row?: SurveillanceDashboardRow | null) {
+  const empty = { tof: null, debt: null, valuation: null, liquidity: null };
+  if (!row || !surveillanceGatePass(row.data_gate)) return empty;
+  const tof = row.tof_signal_eligible && surveillanceGatePass(row.tof_gate) ? percent(row.tof) : null;
+  const debt = surveillanceGatePass(row.debt_gate) ? percent(row.endettement) : null;
+  const basis = normalizeLiquidityBasis(row.liquidity_basis);
+  const queue = basis === 'withdrawal_queue';
+  const secondary = basis === 'secondary_market_order_book';
+  const waiting = percent(row.retrait_attente_pct);
+  const pressure = percent(row.liquidity_pressure_pct);
+  // Même grille que scpi_trajectory_pilot_liquidity. Un conflit suspend l’axe.
+  const expected = waiting === null ? null : waiting < 1 ? 'faible' : waiting < 2 ? 'surveillance'
+    : waiting < 5 ? 'tension_significative' : waiting < 10 ? 'tension_forte' : 'tension_tres_forte';
+  const consistent = queue ? expected === row.niveau_liquidite &&
+    (row.liquidity_pressure_pct == null || pressure === waiting) :
+    secondary && ['marche_secondaire_couvert','surveillance_secondaire','tension_secondaire','tension_forte_secondaire'].includes(row.niveau_liquidite || '');
+  const liquidity = consistent && !row.liquidity_regime_changed && row.liquidity_signal_eligible &&
+    surveillanceGatePass(row.liquidity_gate) && ['trajectory_certified', 'level_only'].includes(row.liquidity_signal_certification || '') &&
+    row.niveau_liquidite && row.niveau_liquidite !== 'non_calculable'
+    ? percent(queue ? row.retrait_attente_pct : secondary ? row.liquidity_pressure_pct : null) : null;
+  const price = toSurveillanceNumber(row.prix_souscription);
+  const value = toSurveillanceNumber(row.prix_reconstitution);
+  const gap = !valuationHeld.has(row.scpi_slug) && queue && !row.liquidity_regime_changed && row.liquidity_signal_certification !== 'suppressed_regime_change_pending_data' && surveillanceGatePass(row.market_signal_gate) &&
+    surveillanceGatePass(row.reconstitution_gate) && price !== null && value !== null && price > 0 && value > 0
+    ? (price - value) * 100 / value : null;
+  return { tof, debt, liquidity, valuation: gap !== null && Number.isFinite(gap) ? gap : null };
+}

@@ -1,3 +1,4 @@
+import { toSurveillanceNumber } from '../../utils/surveillanceSignals';
 export type ScpiHistoryRow = {
   scpi_slug: string;
   metric_provenance?: import('../../types/scpi').Scpi['metricProvenance'];
@@ -96,11 +97,7 @@ export const normalizeLiquidityBasis = (basis?: string | null, capitalType?: str
   return null;
 };
 
-export const toFiniteNumber = (value: unknown): number | null => {
-  if (value === null || value === undefined || value === '') return null;
-  const number = typeof value === 'number' ? value : Number(String(value).replace(',', '.'));
-  return Number.isFinite(number) ? number : null;
-};
+export const toFiniteNumber = toSurveillanceNumber;
 
 export const parsePeriod = (period: string | null | undefined) => {
   if (!period) return null;
@@ -313,7 +310,7 @@ export const formatSigned = (value: number | null, suffix = '') => {
 };
 
 export const valuationGapPct = (price: number | null, reconstitution: number | null): number | null => {
-  if (price === null || reconstitution === null || reconstitution === 0) return null;
+  if (price === null || reconstitution === null || price <= 0 || reconstitution <= 0 || !Number.isFinite(price / reconstitution)) return null;
   return ((price - reconstitution) / reconstitution) * 100;
 };
 

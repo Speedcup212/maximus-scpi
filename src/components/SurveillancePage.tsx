@@ -13,16 +13,16 @@ import { supabase } from '../lib/supabase';
 import certifiedScpiCohort from '../data/certified_scpi_cohort.json';
 import {
   buildSurveillanceSignals,
-  surveillanceLevelFromSignals,
+  getSurveillanceStatus, statusLabels,
   SURVEILLANCE_DASHBOARD_SELECT,
   type SurveillanceDashboardRow,
   type SurveillanceSignalKind,
-  type SurveillanceSignalLevel,
+  type SurveillanceStatus,
 } from '../utils/surveillanceSignals';
 
-type SignalLevel = SurveillanceSignalLevel;
+type SignalLevel = SurveillanceStatus;
 type SignalKind = SurveillanceSignalKind;
-type FilterKey = 'all' | 'priority' | 'watching' | 'information' | SignalKind;
+type FilterKey = 'pending' | 'all' | 'priority' | 'watching' | 'information' | SignalKind;
 type DashboardRow = SurveillanceDashboardRow;
 
 type IndicatorRow = {
@@ -35,7 +35,7 @@ type SurveillanceRow = {
   name: string;
   latestPeriod: string | null;
   level: SignalLevel;
-  signals: Signal[];
+  signals: ReturnType<typeof buildSurveillanceSignals>;
 };
 
 const certifiedSlugSet = new Set<string>(certifiedScpiCohort.slugs);
@@ -50,22 +50,18 @@ const severityRank: Record<SignalLevel, number> = {
   critical: 3,
   watch: 2,
   info: 1,
-  clear: 0,
+  pending: -1, clear: 0,
 };
 
 const toneClasses: Record<SignalLevel, string> = {
   critical: 'border-rose-500/35 bg-rose-500/10 text-rose-200',
   watch: 'border-amber-500/35 bg-amber-500/10 text-amber-200',
   info: 'border-sky-500/35 bg-sky-500/10 text-sky-200',
+  pending: 'border-slate-500 text-slate-300',
   clear: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200',
 };
 
-const toneLabels: Record<SignalLevel, string> = {
-  critical: 'Vigilance forte',
-  watch: 'À surveiller',
-  info: 'Information',
-  clear: 'Aucun signal détecté',
-};
+const toneLabels = statusLabels;
 
 const SurveillancePage: React.FC = () => {
   const [dashboardRows, setDashboardRows] = useState<DashboardRow[]>([]);
@@ -100,7 +96,7 @@ const SurveillancePage: React.FC = () => {
         console.warn('[Surveillance] Dashboard indisponible.', dashboardResult.error);
       } else {
         setDashboardRows(
-          ((dashboardResult.data || []) as DashboardRow[]).filter((row) => certifiedSlugSet.has(row.scpi_slug)),
+          ((dashboardResult.data || []) as unknown as DashboardRow[]).filter((row) => certifiedSlugSet.has(row.scpi_slug)),
         );
       }
 
@@ -115,7 +111,7 @@ const SurveillancePage: React.FC = () => {
       setLoading(false);
     };
 
-    void load();
+    void load().catch(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
     };
@@ -124,14 +120,18 @@ const SurveillancePage: React.FC = () => {
   const rows = useMemo<SurveillanceRow[]>(() => {
     const nameMap = new Map(indicatorRows.map((row) => [row.scpi_slug, row.nom || row.scpi_slug]));
 
-    return dashboardRows
-      .map((row) => {
+    const bySlug = new Map(dashboardRows.map(row => [row.scpi_slug, row]));
+    if (!dashboardRows.length) return [];
+    return certifiedScpiCohort.slugs
+      .map((slug): SurveillanceRow => {
+        const row = bySlug.get(slug);
+        if (!row) return {slug, name:nameMap.get(slug) || slug, latestPeriod:null, level:'pending', signals:[]};
         const signals = buildSurveillanceSignals(row);
         return {
           slug: row.scpi_slug,
           name: nameMap.get(row.scpi_slug) || row.scpi_slug,
           latestPeriod: row.latest_period,
-          level: surveillanceLevelFromSignals(signals),
+          level: getSurveillanceStatus(row),
           signals,
         };
       })
@@ -149,6 +149,7 @@ const SurveillancePage: React.FC = () => {
     critical: rows.filter((row) => row.level === 'critical').length,
     watch: rows.filter((row) => row.level === 'watch').length,
     information: rows.filter((row) => row.level === 'info').length,
+    pending: rows.filter(row => row.level === 'pending').length,
     clear: rows.filter((row) => row.level === 'clear').length,
   }), [rows]);
 
@@ -158,6 +159,7 @@ const SurveillancePage: React.FC = () => {
     return rows.filter((row) => {
       if (normalizedQuery && !row.name.toLocaleLowerCase('fr-FR').includes(normalizedQuery)) return false;
       if (filter === 'all') return true;
+      if (filter === 'pending') return row.level === 'pending';
       if (filter === 'priority') return row.level === 'critical';
       if (filter === 'watching') return row.level === 'watch';
       if (filter === 'information') return row.level === 'info';
@@ -169,6 +171,7 @@ const SurveillancePage: React.FC = () => {
     { key: 'priority', label: 'Priorité' },
     { key: 'watching', label: 'À surveiller' },
     { key: 'information', label: 'Informations' },
+    { key: 'pending', label: 'Non documenté' },
     { key: 'all', label: 'Toutes' },
     { key: 'liquidity', label: 'Liquidité' },
     { key: 'tof', label: 'TOF' },
@@ -190,23 +193,27 @@ const SurveillancePage: React.FC = () => {
               Surveillance SCPI : distinguer alertes et informations de suivi
             </h1>
             <p className="mt-4 max-w-4xl text-sm leading-6 text-slate-400 sm:text-base">
-              Les 61 SCPI de la cohorte MaximusSCPI sont relues avec les mêmes gates de certification.
+              La cohorte comprend {certifiedSlugSet.size} SCPI. Les mêmes contrôles de certification s’appliquent à chacune.
               Les vraies vigilances sont distinguées des simples informations de tendance : un TOF encore satisfaisant
               peut reculer sans déclencher une alerte orange. Les données doivent rester exploitables et comparables.
             </p>
           </div>
 
-          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {!loading && <p className="mt-3 text-sm text-slate-300">
+            {dashboardRows.length ? dashboardRows.length + ' dossiers accessibles sur ' + certifiedSlugSet.size + '. Un dossier inaccessible ou sans indicateur admissible reste non documenté.' : 'Données de surveillance indisponibles.'}
+          </p>}
+          <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             {[
-              ['SCPI surveillées', counts.total, 'text-sky-300'],
+              ['SCPI de référence', counts.total, 'text-sky-300'],
               ['Vigilances fortes', counts.critical, 'text-rose-300'],
               ['À surveiller', counts.watch, 'text-amber-300'],
               ['Informations de suivi', counts.information, 'text-sky-300'],
               ['Sans signal détecté', counts.clear, 'text-emerald-300'],
+              ['Non documenté', counts.pending, 'text-slate-300'],
             ].map(([label, value, tone]) => (
               <div key={String(label)} className="rounded-xl border border-slate-800 bg-slate-900/65 p-4">
                 <div className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">{label}</div>
-                <div className={`mt-1 text-3xl font-bold ${tone}`}>{loading ? '—' : value}</div>
+                <div className={`mt-1 text-3xl font-bold ${tone}`}>{loading || !rows.length ? '—' : value}</div>
               </div>
             ))}
           </div>
@@ -273,7 +280,7 @@ const SurveillancePage: React.FC = () => {
           </div>
         ) : visibleRows.length === 0 ? (
           <div className="rounded-xl border border-slate-800 bg-slate-900/55 p-8 text-center text-slate-400">
-            Aucun signal ne correspond à ce filtre.
+            {rows.length ? 'Aucun signal ne correspond à ce filtre.' : 'Surveillance indisponible. Risques non documentés.'}
           </div>
         ) : (
           <div className="space-y-3">
@@ -294,7 +301,7 @@ const SurveillancePage: React.FC = () => {
                     {row.signals.length === 0 ? (
                       <div className="mt-3 flex items-center gap-2 text-sm text-emerald-300">
                         <CheckCircle2 className="h-4 w-4" />
-                        Aucun signal prioritaire certifié dans les métriques surveillées.
+                        {row.level === 'pending' ? 'Données insuffisantes pour conclure.' : 'Aucun signal prioritaire certifié dans les métriques surveillées.'}
                       </div>
                     ) : (
                       <div className="mt-3 grid gap-2 lg:grid-cols-2">

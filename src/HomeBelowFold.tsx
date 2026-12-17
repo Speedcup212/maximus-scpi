@@ -161,7 +161,7 @@ const HomeBelowFold: React.FC<HomeBelowFoldProps> = ({
     {
       kind: 'analysis' as const,
       title: 'Analyses détaillées',
-      description: 'Passez derrière le rendement avec les chiffres clés, le Radar Maximus et les vigilances.',
+      description: 'Passez derrière le rendement avec les chiffres clés, le Radar des risques et les vigilances.',
       items: ['Chiffres clés', 'Profil de risque', 'Analyse MaximusSCPI'],
       cta: 'Découvrir les analyses',
       path: '/analyses/',

@@ -465,7 +465,7 @@ function MiniRadar({ rows }: { rows: { label: string; value: number }[] }) {
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-[220px_1fr] gap-3 items-center">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-[280px] mx-auto overflow-visible" role="img" aria-label="Radar MaximusSCPI du portefeuille">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full max-w-[280px] mx-auto overflow-visible" role="img" aria-label="Profil comparatif du portefeuille">
         {[25, 50, 75, 100].map(level => (
           <polygon key={level} points={polygon(level)} fill="none" stroke="rgba(148,163,184,0.22)" strokeWidth="1" />
         ))}
@@ -658,7 +658,7 @@ function PortfolioResult({ data, analysis, onReset, onRdvClick }: { data: QuizDa
       <div className="rounded-2xl border border-slate-700/60 bg-slate-800/25 p-4">
         <div className="mb-2 flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-bold text-white">Radar MaximusSCPI — portefeuille</p>
+            <p className="text-sm font-bold text-white">Profil comparatif du portefeuille</p>
             <p className="text-[10px] text-slate-500">Synthèse pondérée des SCPI retenues dans cette simulation</p>
           </div>
         </div>

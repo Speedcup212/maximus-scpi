@@ -1,8 +1,7 @@
 import {isFeatureDisabled} from '../utils/scpiPublicationQuality';
-import { getMetricDate } from '../utils/scpiPublicationQuality';
+import RiskRadar from './RiskRadar';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
@@ -32,18 +31,9 @@ interface WatchStatus {
   lastSuccessAt: string | null;
 }
 
-type RadarAxis = {
-  label: string;
-  value: number | null;
-  fact: string;
-};
-
 const FALLBACK_NEWS: InvestmentNewsItem[] = Array.isArray(newsJson)
   ? (newsJson as InvestmentNewsItem[])
   : [];
-
-const clamp = (value: number, min = 0, max = 100) =>
-  Math.min(max, Math.max(min, value));
 
 const formatCurrency = (value?: number | null) => {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 'Non disponible';
@@ -76,13 +66,6 @@ const formatDate = (value?: string | null) => {
 const topEntry = (items?: { name: string; value: number }[]) => {
   if (!items?.length) return null;
   return [...items].sort((a, b) => b.value - a.value)[0];
-};
-
-const diversityScore = (items?: { name: string; value: number }[]) => {
-  if (!items?.length) return null;
-  const top = topEntry(items);
-  if (!top) return null;
-  return Math.round(clamp((100 - top.value) * 0.9 + Math.min(items.length * 7, 35)));
 };
 
 const valuationGap = (scpi: Scpi) => {
@@ -136,152 +119,6 @@ const mapNewsRow = (row: any): InvestmentNewsItem => ({
   confidence: Number(row.confidence || 0.85),
   disclaimer: "Information factuelle issue d'une source officielle. Ne constitue pas une recommandation d'investissement.",
 });
-
-const RadarChart: React.FC<{ axes: RadarAxis[] }> = ({ axes }) => {
-  const center = 210;
-  const radius = 138;
-  const angleStep = (Math.PI * 2) / axes.length;
-
-  const point = (index: number, value: number, customRadius = radius) => {
-    const angle = -Math.PI / 2 + angleStep * index;
-    const r = customRadius * (clamp(value) / 100);
-    return {
-      x: center + Math.cos(angle) * r,
-      y: center + Math.sin(angle) * r,
-    };
-  };
-
-  const polygonFor = (level: number) =>
-    axes
-      .map((_, index) => {
-        const p = point(index, level);
-        return `${p.x},${p.y}`;
-      })
-      .join(' ');
-
-  const dataPolygon = axes
-    .map((axis, index) => {
-      const p = point(index, axis.value ?? 0);
-      return `${p.x},${p.y}`;
-    })
-    .join(' ');
-
-  const shortLabel = (label: string) => {
-    if (label === 'Diversif. géo') return ['Diversification', 'géographique'];
-    if (label === 'Diversif. secteurs') return ['Diversification', 'sectorielle'];
-    if (label === 'Structure fin.') return ['Structure', 'financière'];
-    return [label];
-  };
-
-  return (
-    <div className="w-full max-w-[560px] mx-auto">
-      <svg viewBox="0 0 420 420" role="img" aria-label="Radar Maximus">
-        <defs>
-          <filter id="radarGlow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="2.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-
-        {[25, 50, 75, 100].map((level) => (
-          <polygon
-            key={level}
-            points={polygonFor(level)}
-            fill={level === 100 ? 'rgba(15,23,42,0.28)' : 'none'}
-            stroke="#64748b"
-            strokeOpacity={0.7}
-            strokeWidth={level === 100 ? 1.5 : 1}
-          />
-        ))}
-
-        {[25, 50, 75, 100].map((level) => {
-          const y = center - radius * (level / 100);
-          return (
-            <text
-              key={`tick-${level}`}
-              x={center + 6}
-              y={y + 3}
-              fontSize="9"
-              fill="#94a3b8"
-            >
-              {level}
-            </text>
-          );
-        })}
-
-        {axes.map((_, index) => {
-          const p = point(index, 100);
-          return (
-            <line
-              key={index}
-              x1={center}
-              y1={center}
-              x2={p.x}
-              y2={p.y}
-              stroke="#64748b"
-              strokeWidth="1.1"
-            />
-          );
-        })}
-
-        <polygon
-          points={dataPolygon}
-          fill="rgba(16, 185, 129, 0.32)"
-          stroke="#10b981"
-          strokeWidth="2.5"
-        />
-
-        {axes.map((axis, index) => {
-          const p = point(index, axis.value ?? 0);
-          const labelPoint = point(index, 100, 174);
-          const lines = shortLabel(axis.label);
-          const scoreY = labelPoint.y + (lines.length > 1 ? 16 : 13);
-
-          return (
-            <g key={axis.label}>
-              <circle cx={p.x} cy={p.y} r="3.5" fill="#10b981" stroke="#a7f3d0" strokeWidth="1" />
-
-              <text
-                x={labelPoint.x}
-                y={labelPoint.y - (lines.length > 1 ? 6 : 0)}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fontSize="12.5"
-                fontWeight="700"
-                fill="#f8fafc"
-              >
-                {lines.map((line, lineIndex) => (
-                  <tspan
-                    key={line}
-                    x={labelPoint.x}
-                    dy={lineIndex === 0 ? 0 : 13}
-                  >
-                    {line}
-                  </tspan>
-                ))}
-              </text>
-
-              <text
-                x={labelPoint.x}
-                y={scoreY}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fontSize="11.5"
-                fontWeight="700"
-                fill="#a7f3d0"
-              >
-                {axis.value == null ? 'ND' : `${Math.round(axis.value)}/100`}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
-};
 
 const ScpiPremiumAnalysis: React.FC<ScpiPremiumAnalysisProps> = ({ scpi, landingData }) => {
   const slug = createSlugFromName(scpi.name);
@@ -353,52 +190,11 @@ const ScpiPremiumAnalysis: React.FC<ScpiPremiumAnalysisProps> = ({ scpi, landing
     };
   }, [slug, localFallbackNews]);
 
-  const gap = isFeatureDisabled(scpi,'undated_valuation_comparison') ? null : valuationGap(scpi);
+  const gap = scpi.discountQaStatus === 'manual_review' || isPrimaryMarketClosed(scpi) || isFeatureDisabled(scpi,'undated_valuation_comparison') ? null : valuationGap(scpi);
   const tofTier = classifyTofOccupation(scpi.tof);
   const age = scpi.creation ? Math.max(0, new Date().getFullYear() - scpi.creation) : null;
   const topGeo = topEntry(scpi.repartitionGeo);
   const topSector = topEntry(scpi.repartitionSector);
-
-  const radarAxes: RadarAxis[] = [
-    {
-      label: 'Occupation',
-      value: typeof scpi.tof === 'number' ? clamp(scpi.tof) : null,
-      fact: typeof scpi.tof === 'number' ? `TOF ${formatPercent(scpi.tof)}` : 'TOF non disponible',
-    },
-    {
-      label: 'Diversif. géo',
-      value: diversityScore(scpi.repartitionGeo),
-      fact: scpi.repartitionGeo?.length
-        ? `${scpi.repartitionGeo.length} zones · 1re exposition ${topGeo?.name} ${formatPercent(topGeo?.value)}`
-        : 'Répartition géographique non disponible',
-    },
-    {
-      label: 'Diversif. secteurs',
-      value: diversityScore(scpi.repartitionSector),
-      fact: scpi.repartitionSector?.length
-        ? `${scpi.repartitionSector.length} secteurs · 1re exposition ${topSector?.name} ${formatPercent(topSector?.value)}`
-        : 'Répartition sectorielle non disponible',
-    },
-    {
-      label: 'Structure fin.',
-      value: typeof scpi.debt === 'number' ? Math.round(clamp(100 - scpi.debt * 2)) : null,
-      fact: typeof scpi.debt === 'number' ? `Endettement ${formatPercent(scpi.debt)}` : 'Endettement non disponible',
-    },
-    {
-      label: 'Valorisation',
-      value: gap == null ? null : Math.round(clamp(70 - gap * 4)),
-      fact: gap == null
-        ? (isFeatureDisabled(scpi,'undated_valuation_comparison') && scpi.valeurReconstitution
-          ? `Dernière valeur de reconstitution au ${getMetricDate(scpi,'prix_reconstitution') || 'dernier rapport annuel'} — comparaison non intégrée au score`
-          : 'Valeur de reconstitution non disponible')
-        : `${gap <= 0 ? 'Décote' : 'Surcote'} ${formatPercent(Math.abs(gap))} vs valeur de reconstitution`,
-    },
-    {
-      label: 'Ancienneté',
-      value: age == null ? null : Math.round(clamp(age * 8 + 20, 20, 100)),
-      fact: age == null ? 'Année de création non disponible' : `${age} an${age > 1 ? 's' : ''} d'historique`,
-    },
-  ];
 
   const strengths = useMemo(() => {
     const items: string[] = [];
@@ -535,40 +331,7 @@ const ScpiPremiumAnalysis: React.FC<ScpiPremiumAnalysisProps> = ({ scpi, landing
 
         <div className="grid lg:grid-cols-2 gap-8">
           <div id="radar-scpi" data-testid="scpi-radar-chart" className="rounded-2xl border border-slate-700/80 bg-slate-900/75 p-5 sm:p-6 shadow-[0_18px_50px_rgba(2,6,23,0.28)]">
-            <div className="flex items-center justify-between gap-4 mb-4">
-              <div>
-                <h3 className="text-2xl font-bold">Radar Maximus</h3>
-                <p className="text-sm text-slate-400 mt-1">6 dimensions · données disponibles uniquement</p>
-              </div>
-              <Activity className="h-8 w-8 text-emerald-300" />
-            </div>
-            <RadarChart axes={radarAxes} />
-            <div className="mt-2 grid sm:grid-cols-2 gap-2.5">
-              {radarAxes.map((axis) => (
-                <div
-                  key={axis.label}
-                  className="rounded-lg border border-white/10 bg-slate-950/70 px-3.5 py-3"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                      {axis.label}
-                    </span>
-                    <span className="rounded-md bg-emerald-400/10 px-2 py-0.5 text-xs font-bold text-emerald-200">
-                      {axis.value == null ? 'ND' : `${Math.round(axis.value)}/100`}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 text-sm leading-snug text-slate-200">{axis.fact}</div>
-                </div>
-              ))}
-            </div>
-            <details className="mt-4 text-xs text-slate-500">
-              <summary className="cursor-pointer text-slate-400">Méthode du Radar Maximus</summary>
-              <p className="mt-2">
-                Chaque sommet correspond exactement au score affiché dans les cases. Les anneaux représentent 0, 25, 50, 75 et 100.
-                Occupation = TOF ; diversification = concentration et nombre de poches ; structure financière = endettement ;
-                valorisation = écart prix/reconstitution ; ancienneté = historique depuis la création. Donnée absente = « ND ».
-              </p>
-            </details>
+            <RiskRadar slug={slug} />
           </div>
 
           <div className="space-y-6">
@@ -615,7 +378,7 @@ const ScpiPremiumAnalysis: React.FC<ScpiPremiumAnalysisProps> = ({ scpi, landing
                 <ul className="space-y-3 text-sm text-slate-200">
                   {(watchPoints.length
                     ? watchPoints
-                    : ["Pas d'alerte quantitative majeure sur les indicateurs disponibles ; les risques immobiliers, de liquidité et de perte en capital restent présents."]).map((item) => (
+                    : ["Consultez les signaux et la couverture du Radar. Les risques immobiliers, de liquidité et de perte en capital restent présents."]).map((item) => (
                     <li key={item} className="flex gap-2">
                       <span className="text-amber-300">•</span>
                       <span>{item}</span>

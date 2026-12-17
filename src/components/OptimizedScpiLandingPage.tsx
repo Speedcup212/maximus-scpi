@@ -467,9 +467,10 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                         </div>
 
                         <div
-                          className={`mt-2 font-extrabold text-yellow-300 leading-none tabular-nums ${(
-                            metric.label === 'Délai de jouissance' || metric.label === 'WALB / WALT'
-                          ) ? 'text-xl sm:text-2xl' : 'text-3xl sm:text-[32px]'}`}
+                          className={`mt-2 font-extrabold text-yellow-300 leading-tight tabular-nums [overflow-wrap:anywhere] ${(
+                            metric.label === 'Délai de jouissance' || metric.label === 'WALB / WALT' ||
+                            (subscriptionClosed && typeof metric.value === 'string' && metric.value.length > 10)
+                           ) ? 'text-base sm:text-lg' : 'text-3xl sm:text-[32px]'}`}
                         >
                           {metric.value}
                         </div>
@@ -610,7 +611,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
             </p>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className={useMaximusBrand
               ? 'rounded-2xl border border-emerald-900/10 bg-white p-5 sm:p-6 shadow-[0_18px_45px_rgba(15,23,42,0.08)] ring-1 ring-white'
               : 'rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6'
@@ -624,7 +625,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                   Répartition géographique non disponible.
                 </div>
               ) : (
-                <div className="grid sm:grid-cols-[220px_1fr] gap-4 items-center">
+                <div className="grid grid-cols-1 sm:grid-cols-[220px_minmax(0,1fr)] gap-4 items-center">
                   <div className="flex justify-center">
                     <PieChart
                       data={Object.entries(landingData.geographie).map(([pays, pct], index) => ({
@@ -640,7 +641,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                       showLabels={true}
                     />
                   </div>
-                  <div className="space-y-1.5 text-sm">
+                  <div className="min-w-0 space-y-1.5 text-sm">
                     {Object.entries(landingData.geographie).map(([pays, pct], index) => (
                       <div key={pays} className="flex items-center gap-2">
                         <div
@@ -650,8 +651,8 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                             '#06b6d4', '#84cc16', '#f97316', '#ec4899', '#6366f1'
                           ][index % 10] }}
                         />
-                        <span className="text-gray-700 truncate">{pays}</span>
-                        <span className="ml-auto font-semibold text-gray-900">{pct}%</span>
+                        <span className="min-w-0 break-words text-gray-700">{pays}</span>
+                        <span className="ml-auto shrink-0 font-semibold text-gray-900">{pct}%</span>
                       </div>
                     ))}
                   </div>
@@ -672,7 +673,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                   Répartition sectorielle non disponible.
                 </div>
               ) : (
-                <div className="grid sm:grid-cols-[220px_1fr] gap-4 items-center">
+                <div className="grid grid-cols-1 sm:grid-cols-[220px_minmax(0,1fr)] gap-4 items-center">
                   <div className="flex justify-center">
                     <PieChart
                       data={Object.entries(landingData.secteurs).map(([secteur, pct], index) => ({
@@ -688,7 +689,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                       showLabels={true}
                     />
                   </div>
-                  <div className="space-y-1.5 text-sm">
+                  <div className="min-w-0 space-y-1.5 text-sm">
                     {Object.entries(landingData.secteurs).map(([secteur, pct], index) => (
                       <div key={secteur} className="flex items-center gap-2">
                         <div
@@ -698,8 +699,8 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                             '#0891b2', '#65a30d', '#ea580c', '#be185d', '#4f46e5'
                           ][index % 10] }}
                         />
-                        <span className="text-gray-700 truncate">{secteur}</span>
-                        <span className="ml-auto font-semibold text-gray-900">{pct}%</span>
+                        <span className="min-w-0 break-words text-gray-700">{secteur}</span>
+                        <span className="ml-auto shrink-0 font-semibold text-gray-900">{pct}%</span>
                       </div>
                     ))}
                   </div>

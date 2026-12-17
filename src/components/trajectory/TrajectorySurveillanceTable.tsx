@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import certifiedScpiCohort from '../../data/certified_scpi_cohort.json';
-import { classifyTofOccupation } from '../../utils/surveillanceSignals';
+import { classifyTofOccupation, observedAxes, SURVEILLANCE_DASHBOARD_SELECT, type SurveillanceDashboardRow } from '../../utils/surveillanceSignals';
 import { dominantPublishedQuarter, isOlderQuarter } from '../../utils/scpiPublicationFreshness';
 import TrajectorySparkline from './TrajectorySparkline';
 import {
@@ -20,31 +20,9 @@ import {
   humanizeSlug,
   normalizeAndDedupeHistory,
   toFiniteNumber,
-  valuationGapPct,
 } from './trajectoryData';
 
-type DashboardRow = {
-  scpi_slug: string;
-  latest_period: string | null;
-  tof: number | string | null;
-  delta_4obs: number | string | null;
-  endettement: number | string | null;
-  prix_souscription: number | string | null;
-  prix_reconstitution: number | string | null;
-  valeur_realisation: number | string | null;
-  liquidity_basis: string | null;
-  liquidity_pressure_pct: number | string | null;
-  retrait_attente_pct: number | string | null;
-  liquidity_regime_changed: boolean | null;
-  liquidity_signal_certification: string | null;
-  tof_gate: string | null;
-  tof_signal_eligible: boolean | null;
-  liquidity_gate: string | null;
-  liquidity_signal_eligible: boolean | null;
-  reconstitution_gate: string | null;
-  debt_gate: string | null;
-  market_signal_gate: string | null;
-};
+type DashboardRow = SurveillanceDashboardRow & { valeur_realisation: string | number | null };
 
 type SortKey = 'tofDelta' | 'liquidite' | 'valorisation' | 'dette';
 type SortDirection = 'asc' | 'desc';
@@ -73,13 +51,6 @@ const formatNumber = (value: number | null, suffix = '', digits = 2) =>
     ? 'N.D.'
     : `${value.toLocaleString('fr-FR', { maximumFractionDigits: digits })}${suffix}`;
 
-const gatePass = (value?: string | null) => Boolean(value?.startsWith('PASS'));
-
-const safePercent = (value: unknown) => {
-  const parsed = toFiniteNumber(value);
-  return parsed !== null && parsed >= 0 && parsed <= 100 ? parsed : null;
-};
-
 const safeDelta = (value: unknown) => {
   const parsed = toFiniteNumber(value);
   return parsed !== null && Math.abs(parsed) <= 100 ? parsed : null;
@@ -104,35 +75,6 @@ const deltaTone = (change: number | null, currentTof: number | null) => {
   return 'text-amber-300';
 };
 
-const certifiedLiquidity = (row: DashboardRow) => {
-  if (
-    row.liquidity_regime_changed ||
-    row.liquidity_signal_certification === 'suppressed_regime_change_pending_data'
-  ) {
-    return { value: null, label: 'Régime en transition' };
-  }
-
-  if (!row.liquidity_signal_eligible || !gatePass(row.liquidity_gate)) {
-    return { value: null, label: 'Signal non certifié' };
-  }
-
-  if (row.liquidity_basis?.startsWith('secondary_market_order_book')) {
-    return {
-      value: safePercent(row.liquidity_pressure_pct),
-      label: 'Pression marché secondaire',
-    };
-  }
-
-  if (row.liquidity_basis?.startsWith('withdrawal_queue')) {
-    return {
-      value: safePercent(row.retrait_attente_pct),
-      label: 'File de retraits',
-    };
-  }
-
-  return { value: null, label: 'Liquidité N.D.' };
-};
-
 const TrajectorySurveillanceTable: React.FC = () => {
   const [dashboardRows, setDashboardRows] = useState<DashboardRow[]>([]);
   const [historyRows, setHistoryRows] = useState<ScpiHistoryRow[]>([]);
@@ -153,9 +95,7 @@ const TrajectorySurveillanceTable: React.FC = () => {
       const [dashboardResult, historyResult] = await Promise.all([
         supabase
           .from('scpi_trajectory_pilot_dashboard')
-          .select(
-            'scpi_slug,latest_period,tof,delta_4obs,endettement,prix_souscription,prix_reconstitution,valeur_realisation,liquidity_basis,liquidity_pressure_pct,retrait_attente_pct,liquidity_regime_changed,liquidity_signal_certification,tof_gate,tof_signal_eligible,liquidity_gate,liquidity_signal_eligible,reconstitution_gate,debt_gate,market_signal_gate',
-          )
+          .select(SURVEILLANCE_DASHBOARD_SELECT + ',valeur_realisation')
           .limit(100),
         supabase
           .from('scpi_trajectory_pilot_history')
@@ -170,7 +110,7 @@ const TrajectorySurveillanceTable: React.FC = () => {
         console.warn('[TrajectorySurveillanceTable] Dashboard indisponible.', dashboardResult.error);
       } else {
         setDashboardRows(
-          ((dashboardResult.data || []) as DashboardRow[]).filter((row) =>
+          ((dashboardResult.data || []) as unknown as DashboardRow[]).filter((row) =>
             certifiedSlugSet.has(row.scpi_slug),
           ),
         );
@@ -180,7 +120,7 @@ const TrajectorySurveillanceTable: React.FC = () => {
         console.warn('[TrajectorySurveillanceTable] Historique indisponible.', historyResult.error);
       } else {
         setHistoryRows(
-          ((historyResult.data || []) as ScpiHistoryRow[]).filter((row) =>
+          ((historyResult.data || []) as unknown as ScpiHistoryRow[]).filter((row) =>
             certifiedSlugSet.has(row.scpi_slug),
           ),
         );
@@ -189,7 +129,7 @@ const TrajectorySurveillanceTable: React.FC = () => {
       setLoading(false);
     };
 
-    void load();
+    void load().catch(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
     };
@@ -215,29 +155,24 @@ const TrajectorySurveillanceTable: React.FC = () => {
       const history = normalizeAndDedupeHistory(historyBySlug.get(row.scpi_slug) || []).slice(-8);
       const prix = toFiniteNumber(row.prix_souscription);
       const reconstitution = toFiniteNumber(row.prix_reconstitution);
-      const liquidity = certifiedLiquidity(row);
+      const axes = observedAxes(row);
       const staleBulletin = isOlderQuarter(row.latest_period, referencePeriod);
-
-      const comparableValuation =
-        gatePass(row.reconstitution_gate) &&
-        gatePass(row.market_signal_gate) &&
-        !row.liquidity_regime_changed &&
-        !row.liquidity_basis?.startsWith('secondary_market_order_book');
 
       return {
         slug: row.scpi_slug,
         name: humanizeSlug(row.scpi_slug),
         latestPeriod: row.latest_period,
         staleBulletin,
-        tof: row.tof_signal_eligible && gatePass(row.tof_gate) ? safePercent(row.tof) : null,
-        tofDelta: !staleBulletin && row.tof_signal_eligible && gatePass(row.tof_gate) ? safeDelta(row.delta_4obs) : null,
-        liquidity: staleBulletin ? null : liquidity.value,
-        liquidityLabel: staleBulletin ? 'Bulletin ancien · signal suspendu' : liquidity.label,
-        dette: !staleBulletin && gatePass(row.debt_gate) ? safePercent(row.endettement) : null,
+        tof: axes.tof,
+        tofDelta: !staleBulletin && axes.tof !== null ? safeDelta(row.delta_4obs) : null,
+        liquidity: staleBulletin ? null : axes.liquidity,
+        liquidityLabel: staleBulletin ? 'Bulletin ancien · signal suspendu' : row.liquidity_regime_changed ? 'Régime en transition' :
+          axes.liquidity === null ? 'Non documenté' : row.liquidity_basis?.startsWith('secondary') ? 'Pression marché secondaire' : 'File de retraits',
+        dette: staleBulletin ? null : axes.debt,
         prix,
         reconstitution,
         realisation: toFiniteNumber(row.valeur_realisation),
-        valuationGap: !staleBulletin && comparableValuation ? valuationGapPct(prix, reconstitution) : null,
+        valuationGap: staleBulletin ? null : axes.valuation,
         tofSeries: getNumericSeries(history, 'tof').filter((value) => value >= 0 && value <= 100),
       };
     });
