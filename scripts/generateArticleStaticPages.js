@@ -480,7 +480,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica N
 .site-footer a:hover{color:#fff}
 `;
 
-const getMenuHTML = () => {
+const scpiAppointment = 'https://calendly.com/eric-bellaiche/rdv-strategique-scpi';
+const getMenuHTML = (bookingUrl = 'https://calendly.com/eric-bellaiche/gp-rendez-vous-avec-eric-bellaiche-clone') => {
   const logo = `<a href="/" class="logo-link"><img src="/Maximus logo 250x50 4.svg" alt="MaximusSCPI" class="logo-img" /></a>`;
 
   const navItems = `
@@ -585,7 +586,7 @@ const getMenuHTML = () => {
       </ul>
     </nav>
     <div class="nav-right">
-      <a href="https://calendly.com/eric-bellaiche/gp-rendez-vous-avec-eric-bellaiche-clone" class="nav-btn-rdv" rel="noopener">
+      <a href="${bookingUrl}" class="nav-btn-rdv" rel="noopener">
         Prendre RDV
       </a>
     </div>`;
@@ -632,7 +633,7 @@ const getMenuHTML = () => {
       <a href="/expertise-orias-cif/" class="mobile-nav-item mobile-sub-item" onclick="closeMobileMenu()">Expertise ORIAS/CIF</a>
       <a href="/methodologie-donnees-scpi/" class="mobile-nav-item mobile-sub-item" onclick="closeMobileMenu()">Méthodologie des données</a>
       <a href="/avertissements-risques-scpi/" class="mobile-nav-item mobile-sub-item" onclick="closeMobileMenu()">Avertissements et risques</a>
-      <a href="https://calendly.com/eric-bellaiche/gp-rendez-vous-avec-eric-bellaiche-clone" class="mobile-nav-rdv" rel="noopener">Prendre RDV</a>
+      <a href="${bookingUrl}" class="mobile-nav-rdv" rel="noopener">Prendre RDV</a>
     </div>`;
 
   return `<header class="site-header">
@@ -735,7 +736,8 @@ const generateHTML = (article, mgmtCompany = null, supabaseArticle = null) => {
     "investir-100000-euros-scpi",
     "1000-euros-par-mois-scpi-capital-necessaire"
   ]);
-  if (isSupabase && !isMgmt && priorityGuides.has(article.slug)) {
+  const priorityAppointment = priorityGuides.has(article.slug);
+  if (isSupabase && !isMgmt && priorityAppointment) {
     cleanedBody = cleanedBody.replace(/<h1\b([^>]*)>[\s\S]*?<\/h1\s*>/gi, (_, attrs) => {
       const id = attrs.match(/\s(id\s*=\s*(?:"[^"]+"|'[^']+'))/i);
       return id ? `<span ${id[1]}></span>` : '';
@@ -831,13 +833,13 @@ const generateHTML = (article, mgmtCompany = null, supabaseArticle = null) => {
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-N2JLWKH"
     height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
-    ${getMenuHTML()}
+    ${getMenuHTML(priorityAppointment ? scpiAppointment : undefined)}
 
     <section class="hero">
       <div class="hero-wrap">
         <h1>${escapeHtml(article.title)}</h1>
         <p class="hero-meta">${escapeHtml(article.metaDescription)}</p>
-        <a href="#contact" class="btn btn-primary">Analyser ma situation SCPI</a>
+        <a href="${priorityAppointment ? scpiAppointment : '#contact'}" class="btn btn-primary">${priorityAppointment ? 'Choisir un créneau Zoom' : 'Analyser ma situation SCPI'}</a>
       </div>
     </section>
 
@@ -869,18 +871,18 @@ ${content.sections.map(s => `
     </article>
 
     <section class="cta-section" id="contact">
-      <h3>Prêt à investir ?</h3>
-      <p>Eric Bellaiche vous rappelle gratuitement sous 24h</p>
+      <h3>${priorityAppointment ? 'Une question sur votre projet SCPI ?' : 'Prêt à investir ?'}</h3>
+      <p>${priorityAppointment ? 'Échangez avec Éric Bellaiche en visioconférence Zoom pendant 30 minutes.' : 'Eric Bellaiche vous rappelle gratuitement sous 24h'}</p>
       <a
-        href="https://calendly.com/eric-bellaiche/rdv-strategique-scpi"
+        href="${scpiAppointment}"
         class="btn btn-white"
         style="font-size:1.25rem;padding:1.25rem 3rem"
         rel="noopener"
       >
-        📞 Prendre Rendez-vous Gratuit
+        ${priorityAppointment ? 'Choisir un créneau Zoom' : '📞 Prendre Rendez-vous Gratuit'}
       </a>
       <p style="margin-top:1.5rem;font-size:1rem;opacity:0.95">
-        Sans engagement • CIF immatriculé ORIAS • Réponse sous 24h
+        ${priorityAppointment ? 'Sans engagement • CIF immatriculé à l’ORIAS' : 'Sans engagement • CIF immatriculé ORIAS • Réponse sous 24h'}
       </p>
     </section>
 
