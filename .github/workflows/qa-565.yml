@@ -1,4 +1,4 @@
-name: Recette publique Zoom après publication 567
+name: Vérification des deux exemples Search Console
 on:
   push:
     branches: ['qa/seo-565-c0f83885']
@@ -15,38 +15,15 @@ jobs:
           python -u - <<'PY'
           import json, re
           from playwright.sync_api import sync_playwright
-          base = 'https://maximusscpi.com'
-          prod = 'https://maximusscpi.com'
-          guides = ["/amf-scpi/","/articles/walt-walb-scpi-duree-baux-risque-locatif/","/articles/scpi-duree-detention-optimale/","/articles/scpi-ou-etf-immobilier/","/articles/investir-10000-euros-scpi/","/articles/scpi-investir-50000-euros/","/articles/investir-100000-euros-scpi/","/articles/1000-euros-par-mois-scpi-capital-necessaire/"]
-          import time
           with sync_playwright() as pw:
            b=pw.chromium.launch(channel="chrome")
-           probe=b.new_page()
-           for i in range(50):
-            try:
-             if 'Choisir un créneau Zoom' in probe.request.get(base+guides[1],timeout=6000).text(): break
-            except Exception: pass
-            time.sleep(16)
-           target='https://calendly.com/eric-bellaiche/rdv-strategique-scpi'
-           for width in [390,1440]:
-            ctx=b.new_context(viewport={'width':width,'height':860})
-            ctx.route('**/api/funnel-event*',lambda route:route.abort())
-            for route in guides[1:]:
-             p=ctx.new_page()
-             assert p.goto(base+route,wait_until='domcontentloaded').status==200
-             links=p.locator('a[href*="calendly.com"]').evaluate_all('els=>els.map(e=>e.href.split("?")[0])')
-             print('QA',width,route,len(links),set(links))
-             assert len(links)>=4 and set(links)=={target}
-             body=p.locator('body').inner_text()
-             assert 'rappelle gratuitement sous 24h' not in body and 'Réponse sous 24h' not in body
-             assert 'visioconférence Zoom pendant 30 minutes' in body
-             assert p.locator('h1').count()==1 and p.locator('link[rel=canonical]').first.get_attribute('href')==prod+route
-             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
-             if route==guides[1]:
-              p.locator('.hero a.btn-primary' if width==390 else '.nav-btn-rdv').first.click()
-              ctx.pages[-1].get_by_text('Rendez-vous stratégique SCPI',exact=True).first.wait_for(timeout=30000)
-              print('Zoom OK',width)
-             p.close()
-            ctx.close()
+           p=b.new_page()
+           sitemap=p.request.get('https://maximusscpi.com/sitemap.xml').text()
+           for path in ['/articles/cgp-cif-scpi/','/articles/praemia-reim/','/cgp-cif-scpi/','/praemia-reim-france-scpi/']:
+            url='https://maximusscpi.com'+path
+            r=p.request.get(url,max_redirects=0)
+            p.goto(url,wait_until='domcontentloaded')
+            p.wait_for_timeout(1200)
+            print('OBS',path,r.status,url in sitemap,p.url,p.title(),p.locator('h1').all_text_contents()[:3],p.locator('link[rel=canonical]').evaluate_all('a=>a.map(e=>e.href)'),p.locator('meta[name=robots]').evaluate_all('a=>a.map(e=>e.content)'),len(p.locator('body').inner_text().split()))
            b.close()
           PY
