@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { functionHeaders } from '../utils/supabaseAuthHeaders';
-import PgaIndicator from './PgaIndicator';
 import PgaMetricCard from './PgaMetricCard';
 import {
   TrendingUp, Shield, Phone, Mail, User, Euro,
@@ -10,7 +9,6 @@ import {
 } from 'lucide-react';
 import { ScpiLandingData } from '../data/landingPagesData';
 import { buildScpiLandingData } from '../utils/buildScpiLandingData';
-import { qualifyYield } from '../utils/yieldContext';
 import { createSlugFromName } from '../utils/scpiSlugMapper';
 import SEOHead from './SEOHead';
 import MaximusLogoFooter from './MaximusLogoFooter';
@@ -33,7 +31,7 @@ import {isPublishedWithReserves,isFeatureDisabled} from '../utils/scpiPublicatio
 import ScpiIndicatorHistory from './ScpiIndicatorHistory';
 import { submitLead } from '../utils/leadSubmitter';
 import { getLiveScpiData } from '../utils/scpiLiveData';
-import { annualReferenceYear, distributionYearLabel, distributionYearHelp, debtYearHelp, officialSourceHref } from '../utils/scpiFinancialProvenance';
+import { annualReferenceYear, distributionYearHelp, debtYearHelp, officialSourceHref } from '../utils/scpiFinancialProvenance';
 import { feeStateOf, isProvenZeroFee } from '../utils/scpiFeeState';
 
 interface OptimizedScpiLandingPageProps {
@@ -276,19 +274,12 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
     });
   };
 
-  const heroYieldValue = realScpiData ? realScpiData.yield : parseFloat(String(landingData.rendement).replace(',', '.'));
-  const yieldQualif = qualifyYield(heroYieldValue);
   const annualDistributionYear = annualReferenceYear(realScpiData?.distributionReferencePeriod);
-  const displayYieldLabel = distributionYearLabel(realScpiData?.distributionReferencePeriod);
-
-  const getBadgeText = () => {
-    if (landingData.frais_souscription === "0%") {
-      return "0% de frais d'entrée - Votre capital investi à 100%";
-    }
-    return `${landingData.rendement} de rendement${annualDistributionYear !== null ? ` (TD ${annualDistributionYear})` : ''} - ${yieldQualif.label}`;
-  };
+  const managementCompany = realScpiData?.company || landingData.societe_gestion;
+  const creationYear = realScpiData?.creation || landingData.annee_creation;
 
   const formatCurrency = (amount: number): string => {
+    if (!Number.isFinite(amount)) return 'Non disponible';
     if (amount >= 1000000000) {
       return (amount / 1000000000).toFixed(1) + ' Md€';
     } else if (amount >= 1000000) {
@@ -298,13 +289,13 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
   };
 
   const formatPercentage = (value: number): string => {
-    return value.toFixed(2) + '%';
+    return Number.isFinite(value) ? value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %' : 'Non disponible';
   };
 
   const canonicalUrl = `https://maximusscpi.com/${landingData.slug}/`;
 
   return (
-    <div className={`min-h-screen bg-gradient-to-br from-${colors.secondary}-50 via-white to-${colors.accent}-50`}>
+    <div className="min-h-screen bg-[#F8FAFC]">
       <SEOHead
         title={`SCPI ${landingData.nom} : analyse, rendement et avis | MaximusSCPI`}
         description={landingData.description_courte || `Analyse complète de la SCPI ${landingData.nom} : rendement, capitalisation, frais, répartition et points de vigilance.`}
@@ -325,43 +316,44 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
         onArticlesClick={onArticlesClick}
         currentView="scpi-landing"
       />
-      <div id="scpi-synthese" className={`bg-gradient-to-br ${colors.primary} text-white`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-          <div className="grid lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] gap-8 lg:gap-10 items-start">
-            <div className="space-y-8">
-              <div className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold shadow-lg ${useMaximusBrand ? 'bg-[#00C896] text-[#0D1117] shadow-emerald-950/30' : 'bg-yellow-400 text-gray-900'}`}>
-                <Zap className="w-5 h-5" />
-                {realScpiData && isPublishedWithReserves(realScpiData) ? 'Bulletin : ' + (realScpiData.maximusSourcePeriode || 'période non renseignée') : getBadgeText()}
+      <div id="scpi-synthese" data-testid="scpi-premium-summary" className="bg-[#0D1117] bg-[radial-gradient(ellipse_at_top_left,_#173D34_0%,_#0D1117_55%)] text-white scroll-mt-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-7 lg:px-10 pt-6 sm:pt-9 pb-10 sm:pb-14">
+          <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-300 mb-6 sm:mb-8">
+            <a href="/comparateur-scpi/" className="font-medium text-emerald-200 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300">Toutes les SCPI</a>
+            <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words">{landingData.nom}</span>
+          </div>
+          <div className="grid lg:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.85fr)] gap-6 lg:gap-9 items-start">
+            <div className="min-w-0 space-y-5">
+              <div>
+                <p className="mb-2 text-xs font-semibold tracking-[0.12em] uppercase text-emerald-200">Analyse SCPI</p>
+                <h1 className="text-[2.4rem] sm:text-5xl lg:text-[3.4rem] font-semibold tracking-tight leading-[1.08] break-words">
+                  SCPI {landingData.nom}
+                </h1>
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:text-base text-slate-300">
+                  {managementCompany && <span>Gérée par <span className="font-medium text-white">{managementCompany}</span></span>}
+                  {creationYear > 0 && <span>Créée en {creationYear}</span>}
+                </div>
+                {realScpiData && isPublishedWithReserves(realScpiData) && (
+                  <p className="mt-3 inline-flex rounded-md border border-amber-400/40 bg-amber-400/10 px-2.5 py-1.5 text-xs font-semibold text-amber-100">Données publiées avec réserves · {realScpiData.maximusSourcePeriode || 'période non renseignée'}</p>
+                )}
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight">
-                {landingData.h1_question || `SCPI ${landingData.nom}`}
-                <span className={`block text-3xl sm:text-4xl lg:text-5xl text-${colors.secondary}-100 mt-3`}>
-                  {realScpiData ? formatPercentage(realScpiData.yield) : landingData.rendement} {annualDistributionYear !== null ? `· ${displayYieldLabel.toLowerCase()}` : 'de rendement'}
-                </span>
-                <span className="block text-2xl sm:text-3xl lg:text-4xl text-yellow-400 mt-3">
-                  {realScpiData && isPublishedWithReserves(realScpiData) ? 'Informations financières datées' : landingData.frais_souscription === "0%" ? "Sans frais d’entrée" : yieldQualif.label}
-                </span>
-              </h1>
-              {realScpiData && <PgaIndicator scpi={realScpiData} light className="block mt-2" />}
-
-              <p className={`text-xl sm:text-2xl text-${colors.secondary}-50 leading-relaxed`}>
-                {landingData.description_courte}
-              </p>
+              <div data-testid="scpi-primary-risk" className="flex items-start gap-3 rounded-xl border border-amber-300/25 bg-amber-300/[0.07] p-3.5 sm:p-4">
+                <Shield className="mt-0.5 h-5 w-5 shrink-0 text-amber-200" aria-hidden="true" />
+                <p className="text-sm leading-relaxed text-slate-100">
+                  <strong className="font-semibold text-amber-100">Risque de perte en capital.</strong>{' '}
+                  Revenus non garantis, liquidité limitée. Les performances passées ne préjugent pas des performances futures.
+                  {' '}<a href="#scpi-risques-frais" className="underline underline-offset-2 text-amber-100 hover:text-white">Risques et frais</a>
+                </p>
+              </div>
 
               {realScpiData ? (
-                <div className="rounded-2xl border border-white/20 bg-white/10 backdrop-blur-md p-4 sm:p-5">
-                  <div className="flex items-end justify-between gap-3 mb-4">
-                    <div>
-                      <div className="text-sm sm:text-base font-semibold uppercase tracking-wide text-white/70">
-                        Les chiffres essentiels
-                      </div>
-                      <div className="text-base sm:text-lg text-white/90 mt-1">
-                        Une lecture simple avant d'aller dans le détail
-                      </div>
-                    </div>
-                    <div className="hidden sm:block text-xs text-white/60">
-                      Source : {realScpiData.periodeBulletinTrimestriel || 'dernières données disponibles'}
+                <div className="rounded-2xl border border-white/15 bg-[#111C22] p-3 sm:p-5">
+                  <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mb-4 px-1">
+                    <h2 className="text-lg font-semibold text-white tracking-tight">Indicateurs essentiels</h2>
+                    <div className="text-xs leading-relaxed text-slate-300">
+                      Bulletin : {realScpiData.periodeBulletinTrimestriel || 'période non indiquée'}
                     </div>
                   </div>
 
@@ -370,11 +362,11 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                   )}
                   <div className="grid grid-cols-2 gap-3 mb-3">
                     <section data-testid="scpi-td-metric"
-                      className="rounded-xl border border-white/15 bg-slate-950/20 p-4 min-h-[132px]">
-                      <div className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-white/70">
-                        TD{annualDistributionYear !== null ? ` ${annualDistributionYear}` : ''}
+                      className="min-w-0 rounded-xl border border-white/15 bg-[#17282E] p-3.5 sm:p-4 min-h-[132px]">
+                      <div className="text-xs font-medium text-slate-200">
+                        Taux de distribution{annualDistributionYear !== null ? ` ${annualDistributionYear}` : ''}
                       </div>
-                      <div className="mt-2 text-3xl sm:text-[32px] font-extrabold text-yellow-300 tabular-nums">
+                      <div className="mt-2 text-2xl sm:text-[32px] font-semibold text-white tabular-nums break-words">
                         {formatPercentage(realScpiData.yield)}
                       </div>
                       <p className="mt-2 text-xs sm:text-[13px] text-white/70">
@@ -387,9 +379,13 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                         </a>
                       )}
                     </section>
-                    <PgaMetricCard scpi={realScpiData} variant="hero" />
+                    <PgaMetricCard scpi={realScpiData} variant="hero" className="min-w-0 !bg-[#17282E] !p-3.5 sm:!p-4 [&>div:nth-child(2)]:!text-white [&>div:nth-child(2)]:!font-semibold [&>div:nth-child(2)]:break-words" />
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <button type="button" onClick={scrollToLeadForm} className="lg:hidden mb-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#00C896] px-4 py-3.5 font-bold text-[#0D1117] hover:bg-[#00B789] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-200" data-testid="scpi-mobile-lead-cta">
+                    Échanger sur mon projet <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+
+                  <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
                     {[
                       {
                         label: 'Capitalisation',
@@ -455,26 +451,24 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                             ? 'Immédiat'
                             : `${realScpiData.delaiJouissance} mois`
                           : 'ND',
-                        help: 'Avant perception des premiers revenus'
+                        help: 'Avant le droit aux distributions'
                       }
                     ].map((metric) => (
                       <div
                         key={metric.label}
-                        className="rounded-xl border border-white/15 bg-slate-950/20 p-4 min-h-[132px] flex flex-col justify-between"
+                        className="min-w-0 rounded-xl border border-white/10 bg-[#0F1A20] p-3.5 flex flex-col gap-2 justify-between"
                       >
-                        <div className="text-xs sm:text-sm font-semibold uppercase tracking-wide text-white/65">
+                        <div className="text-xs font-medium text-slate-300 break-words">
                           {metric.label}
                         </div>
 
                         <div
-                          className={`mt-2 font-extrabold text-yellow-300 leading-none tabular-nums ${(
-                            metric.label === 'Délai de jouissance' || metric.label === 'WALB / WALT'
-                          ) ? 'text-xl sm:text-2xl' : 'text-3xl sm:text-[32px]'}`}
+                          className="font-semibold text-white leading-tight tabular-nums text-lg sm:text-xl break-words"
                         >
                           {metric.value}
                         </div>
 
-                        <div className="mt-2 text-xs sm:text-[13px] leading-snug text-white/65">
+                        <div className="text-xs leading-snug text-slate-300 break-words">
                           {metric.help}
                           {'sourceHref' in metric && metric.sourceHref && (
                             <a href={metric.sourceHref} target="_blank" rel="noopener noreferrer"
@@ -487,87 +481,88 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                     ))}
                   </div>
 
-                  <div className="mt-3 text-[11px] leading-relaxed text-white/55 sm:hidden">
-                    Source : {realScpiData.periodeBulletinTrimestriel || 'dernières données disponibles'}
-                  </div>
+                  <p className="mt-3 text-xs leading-relaxed text-slate-300 px-1">
+                    Chaque indicateur conserve sa propre période de référence. <a href="#scpi-documents" className="font-medium text-emerald-200 underline underline-offset-2 hover:text-white">Consulter les sources officielles</a>.
+                  </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {realScpiData && (
-                    <>
-                      <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-6 text-center">
-                        <div className="text-3xl sm:text-4xl font-bold text-yellow-400">{formatPercentage(realScpiData.yield)}</div>
-                        <div className={`text-sm text-${colors.secondary}-100 mt-2`}>Taux de distribution</div>
-                        <PgaIndicator scpi={realScpiData} light className="block mt-2" />
-                      </div>
-                      <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-6 text-center">
-                        <div className="text-3xl sm:text-4xl font-bold text-yellow-400">{formatCurrency(realScpiData.capitalization)}</div>
-                        <div className={`text-sm text-${colors.secondary}-100 mt-2`}>Capitalisation</div>
-                      </div>
-                      <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-6 text-center">
-                        <div className="text-3xl sm:text-4xl font-bold text-yellow-400">{subscriptionClosed ? 'Fermée' : formatCurrency(realScpiData.price)}</div>
-                        <div className={`text-sm text-${colors.secondary}-100 mt-2`}>{subscriptionClosed ? 'Souscription' : 'Prix de la part'}</div>
-                      </div>
-                    </>
-                  )}
-                </div>
+                <p className="rounded-xl border border-white/15 bg-white/5 p-4 text-sm text-slate-200">Les indicateurs financiers ne sont pas disponibles pour cette fiche.</p>
               )}
 
-              <div className="space-y-4">
-                {landingData.avantages.map((avantage, index) => (
-                  <div key={index} className="flex items-start gap-3">
-                    <CheckCircle className="w-6 h-6 text-yellow-400 flex-shrink-0 mt-1" />
-                    <span className={`text-${colors.secondary}-50 text-lg`}>{avantage}</span>
+              {(landingData.avantages.length > 0 || landingData.points_attention.length > 0) && (
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {landingData.avantages.length > 0 && (
+                    <div className="rounded-xl border border-white/10 p-4">
+                      <h2 className="font-semibold text-white text-sm mb-3">Caractéristiques de la SCPI</h2>
+                      <ul className="space-y-2 text-sm text-slate-200">
+                        {landingData.avantages.map((avantage, index) => (
+                          <li key={index} className="flex items-start gap-2">
+                            <span className="mt-2 h-1.5 w-1.5 rounded-full bg-emerald-300 shrink-0" aria-hidden="true" />
+                            <span>{avantage.includes('capital investi à 100 %') ? '0 % de frais de souscription (autres frais possibles).' : avantage}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <div className="rounded-xl border border-amber-300/20 p-4">
+                    <h2 className="font-semibold text-amber-100 text-sm mb-3">Points de vigilance</h2>
+                    {landingData.points_attention.length > 0 ? (
+                      <ul className="space-y-2 text-sm text-slate-200">
+                        {landingData.points_attention.map((point, index) => (
+                          <li key={index} className="flex items-start gap-2">
+                            <span className="mt-2 h-1.5 w-1.5 rounded-full bg-amber-200 shrink-0" aria-hidden="true" />
+                            <span>{point}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-slate-200">Consultez le Radar, la trajectoire et les documents officiels. L’absence de point listé ne signifie pas absence de risque.</p>
+                    )}
                   </div>
-                ))}
-              </div>
+                </div>
+              )}
             </div>
 
-            <aside className="lg:sticky lg:top-24">
-              <div className="rounded-3xl border border-white/15 bg-white/[0.97] p-6 sm:p-7 text-slate-900 shadow-2xl shadow-black/20">
-                <div className="flex items-center gap-3 mb-5">
-                  <div className="rounded-full border-2 border-[#00C896] shadow-md">
+            <aside className="lg:sticky lg:top-24 min-w-0">
+              <div className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-5 sm:p-7 text-slate-900 shadow-[0_20px_80px_rgba(0,0,0,0.25)]">
+                <div className="flex items-center gap-3 pb-5 border-b border-slate-200">
+                  <div className="rounded-full ring-2 ring-emerald-700/20 shrink-0">
                     <EricAvatar size={52} />
                   </div>
-                  <div>
-                    <p className="text-sm font-bold text-slate-900">Eric Bellaiche · MaximusSCPI</p>
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">Analyse personnalisée</p>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900">Éric Bellaiche</p>
+                    <p className="text-xs leading-relaxed text-slate-600">CIF · ORIAS n° 13001580</p>
                   </div>
                 </div>
 
-                <h2 className="text-2xl sm:text-[28px] font-extrabold leading-tight text-slate-950">
-                  La SCPI {landingData.nom} est-elle adaptée à votre projet ?
+                <h2 className="mt-5 text-2xl font-semibold tracking-tight leading-tight text-slate-950">
+                  Cette SCPI a-t-elle sa place dans votre patrimoine ?
                 </h2>
-                <p className="mt-3 text-sm sm:text-base leading-relaxed text-slate-600">
-                  Vérification de sa cohérence avec votre allocation, votre horizon d'investissement et votre fiscalité.
+                <p className="mt-3 text-sm leading-relaxed text-slate-600">
+                  Échangez avec un conseiller spécialisé en SCPI sur votre projet, votre horizon et vos besoins de liquidité.
                 </p>
-
-                <div className="mt-5 grid grid-cols-3 gap-2 text-center text-xs font-semibold text-slate-600">
-                  <div className="rounded-xl bg-emerald-50 px-2 py-3">
-                    <CheckCircle className="mx-auto mb-1.5 h-4 w-4 text-emerald-600" />
-                    Gratuit
-                  </div>
-                  <div className="rounded-xl bg-slate-50 px-2 py-3">
-                    <Shield className="mx-auto mb-1.5 h-4 w-4 text-slate-600" />
-                    Sans engagement
-                  </div>
-                  <div className="rounded-xl bg-slate-50 px-2 py-3">
-                    <Clock className="mx-auto mb-1.5 h-4 w-4 text-slate-600" />
-                    Réponse 24 h
-                  </div>
-                </div>
+                <ul className="mt-4 space-y-2 text-sm text-slate-700">
+                  {['Cohérence avec votre allocation', 'Coûts, fiscalité et risques', 'Alternative ou comparaison de SCPI'].map(item => (
+                    <li key={item} className="flex items-start gap-2"><CheckCircle className="h-4 w-4 mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />{item}</li>
+                  ))}
+                </ul>
 
                 <button
                   type="button"
                   onClick={scrollToLeadForm}
-                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00C896] px-5 py-3.5 font-bold text-[#0D1117] shadow-lg shadow-emerald-900/15 transition hover:bg-[#00B789]"
+                  data-testid="scpi-primary-lead-cta"
+                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00C896] px-4 py-3.5 text-sm sm:text-base font-bold text-[#0D1117] transition hover:bg-[#00B789] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"
                 >
                   Obtenir mon analyse personnalisée
-                  <ArrowRight className="h-5 w-5" />
+                  <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
                 </button>
-                <p className="mt-3 text-center text-[11px] leading-relaxed text-slate-500">
-                  Le formulaire complet est disponible plus bas, après l'analyse de la SCPI.
+                <p className="mt-3 text-center text-xs text-slate-600">Gratuit · Sans engagement</p>
+                <p className="mt-3 text-xs leading-relaxed text-slate-600">
+                  Un conseil personnalisé nécessite au préalable un recueil de votre situation.
                 </p>
+                <a href="/comparateur-scpi/" className="mt-5 flex items-center justify-center gap-2 border-t border-slate-200 pt-4 text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
+                  Comparer les SCPI <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </a>
               </div>
             </aside>
           </div>
@@ -588,7 +583,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
       {useMaximusBrand && (
         <div
           aria-hidden="true"
-          className="h-20 sm:h-24 bg-gradient-to-b from-[#0D1117] via-[#DFF3EC] to-[#F8FAFC]"
+          className="h-8 sm:h-10 bg-gradient-to-b from-[#0D1117] via-[#DFF3EC] to-[#F8FAFC]"
         />
       )}
 
@@ -597,7 +592,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
       ) : <ScpiIndicatorHistory scpiSlug={landingSlug} scpiName={landingData.nom} />}
 
       <div id="scpi-patrimoine" className={useMaximusBrand ? 'bg-[#F8FAFC] pb-12 sm:pb-14' : 'bg-white py-10 sm:py-12'}>
-        <div className={`max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 ${useMaximusBrand ? 'relative z-10 -mt-7 sm:-mt-9 pt-2' : ''}`}>
+        <div className={`max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 ${useMaximusBrand ? 'pt-4 sm:pt-6' : ''}`}>
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-7">
             <div>
               <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Patrimoine</p>
@@ -612,7 +607,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
 
           <div className="grid md:grid-cols-2 gap-5">
             <div className={useMaximusBrand
-              ? 'rounded-2xl border border-emerald-900/10 bg-white p-5 sm:p-6 shadow-[0_18px_45px_rgba(15,23,42,0.08)] ring-1 ring-white'
+              ? 'rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm'
               : 'rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6'
             }>
               <div className="flex items-center gap-2 mb-4">
@@ -660,7 +655,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
             </div>
 
             <div className={useMaximusBrand
-              ? 'rounded-2xl border border-emerald-900/10 bg-white p-5 sm:p-6 shadow-[0_18px_45px_rgba(15,23,42,0.08)] ring-1 ring-white'
+              ? 'rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm'
               : 'rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6'
             }>
               <div className="flex items-center gap-2 mb-4">
@@ -714,7 +709,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
       {useMaximusBrand && (
         <div
           aria-hidden="true"
-          className="h-16 sm:h-20 bg-gradient-to-b from-[#F8FAFC] via-[#E2F1EC] to-slate-950"
+          className="h-8 sm:h-10 bg-gradient-to-b from-[#F8FAFC] via-[#E2F1EC] to-slate-950"
         />
       )}
 
@@ -742,7 +737,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
               <h3 className="text-xl font-bold mb-4">Informations importantes</h3>
               <div className="space-y-3 text-gray-300 text-sm">
                 <p>
-                  <strong>Risques :</strong> L'investissement en SCPI présente des risques de perte en capital et de liquidité. Les performances passées ne préjugent pas des performances futures.
+                  <strong>Risques :</strong> L'investissement en SCPI présente des risques de perte en capital, des revenus non garantis et une liquidité limitée. Les performances passées ne préjugent pas des performances futures.
                 </p>
                 <p>
                   <strong>Durée recommandée :</strong> 8 à 10 ans minimum. Les SCPI sont des placements de long terme.
@@ -802,16 +797,16 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
         </div>
       )}
 
-      <section id="analyse-personnalisee" className="scroll-mt-24 bg-white py-12 sm:py-16">
+      <section id="analyse-personnalisee" className="scroll-mt-36 bg-white py-12 sm:py-16">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
             <div className="lg:sticky lg:top-24">
               <p className="text-sm font-bold uppercase tracking-[0.16em] text-emerald-700">Analyse personnalisée</p>
               <h2 className="mt-2 text-3xl sm:text-4xl font-extrabold leading-tight text-slate-950">
-                Faut-il investir dans {landingData.nom} ?
+                Échangeons sur votre projet SCPI
               </h2>
               <p className="mt-4 text-base sm:text-lg leading-relaxed text-slate-600">
-                La fiche vous donne les données. Ici, l'objectif est de vérifier si cette SCPI est cohérente avec votre situation, votre horizon et le reste de votre patrimoine.
+                Présentez votre projet concernant {landingData.nom}. Un échange avec le conseiller permettra de recueillir votre situation avant toute recommandation personnalisée.
               </p>
 
               <div className="mt-6 space-y-3 text-sm text-slate-700">
@@ -825,12 +820,12 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                 </div>
                 <div className="flex items-start gap-3">
                   <CheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                  <span>Réponse sous 24 h, gratuite et sans engagement.</span>
+                  <span>Premier échange gratuit et sans engagement.</span>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5 sm:p-7 shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-7 shadow-sm">
               {isEmailLeadMagnet ? (
                 <LeadMagnetEmailForm />
               ) : (
@@ -849,15 +844,16 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                     <div className="rounded-xl border-2 border-emerald-500 bg-emerald-50 p-6 text-center">
                       <CheckCircle className="mx-auto mb-4 h-14 w-14 text-emerald-600" />
                       <h3 className="text-xl font-bold text-gray-900 mb-2">Demande envoyée avec succès !</h3>
-                      <p className="text-gray-700">Eric vous contacte sous 24 h pour échanger sur votre projet.</p>
+                      <p className="text-gray-700">Éric vous recontactera pour échanger sur votre projet.</p>
                     </div>
                   ) : (
                     <form onSubmit={handleSubmit} className="space-y-4">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-sm font-semibold text-gray-800 mb-2">Prénom *</label>
+                          <label htmlFor="scpi-lead-prenom" className="block text-sm font-semibold text-gray-800 mb-2">Prénom *</label>
                           <input
                             type="text"
+                            id="scpi-lead-prenom"
                             name="prenom"
                             required
                             value={formData.prenom}
@@ -867,9 +863,10 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-semibold text-gray-800 mb-2">Nom *</label>
+                          <label htmlFor="scpi-lead-nom" className="block text-sm font-semibold text-gray-800 mb-2">Nom *</label>
                           <input
                             type="text"
+                            id="scpi-lead-nom"
                             name="nom"
                             required
                             value={formData.nom}
@@ -881,10 +878,11 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-sm font-semibold text-gray-800 mb-2">Adresse e-mail *</label>
+                        <label htmlFor="scpi-lead-email" className="block text-sm font-semibold text-gray-800 mb-2">Adresse e-mail *</label>
                         <input
                           type="email"
-                          name="email"
+                          id="scpi-lead-email"
+                            name="email"
                           required
                           value={formData.email}
                           onChange={handleChange}
@@ -894,10 +892,11 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-sm font-semibold text-gray-800 mb-2">Téléphone *</label>
+                        <label htmlFor="scpi-lead-telephone" className="block text-sm font-semibold text-gray-800 mb-2">Téléphone *</label>
                         <input
                           type="tel"
-                          name="telephone"
+                          id="scpi-lead-telephone"
+                            name="telephone"
                           required
                           value={formData.telephone}
                           onChange={handleChange}
@@ -907,9 +906,10 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-sm font-semibold text-gray-800 mb-2">Votre message (facultatif)</label>
+                        <label htmlFor="scpi-lead-commentaire" className="block text-sm font-semibold text-gray-800 mb-2">Votre message (facultatif)</label>
                         <textarea
-                          name="commentaire"
+                          id="scpi-lead-commentaire"
+                            name="commentaire"
                           value={formData.commentaire}
                           onChange={handleChange}
                           rows={3}
@@ -945,7 +945,7 @@ const OptimizedScpiLandingPage: React.FC<OptimizedScpiLandingPageProps> = ({
                       <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2 text-xs text-gray-600">
                         <div className="flex items-center gap-1"><CheckCircle className="h-4 w-4 text-emerald-600" /><span>Gratuit</span></div>
                         <div className="flex items-center gap-1"><Shield className="h-4 w-4 text-slate-600" /><span>Sans engagement</span></div>
-                        <div className="flex items-center gap-1"><Clock className="h-4 w-4 text-slate-600" /><span>Réponse 24 h</span></div>
+                        
                       </div>
                     </form>
                   )}
