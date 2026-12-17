@@ -5,6 +5,7 @@ import Header from './Header';
 import LegalFooter from './LegalFooter';
 import { supabase } from '../supabaseClient';
 import { articleTemplates as staticArticleTemplates } from '../data/articleTemplatesConfig';
+import pilots from '../data/premiumEditorialPilots.json';
 
 interface ArticleTemplate {
   slug: string;
@@ -321,7 +322,14 @@ const EducationArticlesIndexPage: React.FC<EducationArticlesIndexPageProps> = ({
       if (cancelled) return;
 
       if (!error && data && data.length > 0) {
-        setArticles(data as ArticleTemplate[]);
+        const pilotSlugSet = new Set(pilots.articles.map(article => article.slug));
+        const versioned = STATIC_ARTICLES.filter(article => pilotSlugSet.has(article.slug));
+        const bySlug = new Map(versioned.map(article => [article.slug, article]));
+        const currentSlugs = new Set(data.map(article => article.slug));
+        setArticles([
+          ...data.map(article => bySlug.get(article.slug) || article as ArticleTemplate),
+          ...versioned.filter(article => !currentSlugs.has(article.slug)),
+        ]);
       } else {
         console.warn(
           '[EducationArticlesIndexPage] Supabase indisponible ou catalogue vide : utilisation du catalogue local.',

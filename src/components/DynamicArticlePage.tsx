@@ -7,6 +7,7 @@ import { getSemanticLinks } from '../data/semanticCocon';
 import { generateFAQSchema, generateBreadcrumbSchema, generateArticleSchema } from '../utils/seoOptimizer';
 import { getTemplateBySlug, ArticleTemplate } from '../data/articleTemplatesConfig';
 import { generateRichArticleContent } from '../utils/richArticleContentGenerator';
+import pilots from '../data/premiumEditorialPilots.json';
 
 interface DynamicArticlePageProps {
   slug: string;
@@ -40,6 +41,7 @@ const DynamicArticlePage: React.FC<DynamicArticlePageProps> = ({ slug }) => {
   };
   const displayCategory = categoryLabels[template.category] || template.category;
 
+  const pilot = pilots.articles.find(article => article.slug === slug);
   const richSections = generateRichArticleContent(template);
   const useRichContent = Boolean(richSections && richSections.length > 0);
   const articleContent = useRichContent ? { sections: [], faq: [] } : generateArticleContent(template);
@@ -71,7 +73,7 @@ const DynamicArticlePage: React.FC<DynamicArticlePageProps> = ({ slug }) => {
         schemaData={schemaData}
       />
 
-      <div className="premium-article" data-testid="premium-article">
+      <div className={pilot ? "premium-article pa-pilot" : "premium-article"} data-testid="premium-article" data-pilot-article={pilot?.slug}>
         <nav className="mb-8" aria-label="Fil d'Ariane">
           <ol className="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
             <li><a href="/" className="hover:text-blue-600 dark:hover:text-blue-400">Accueil</a></li>
@@ -120,7 +122,7 @@ const DynamicArticlePage: React.FC<DynamicArticlePageProps> = ({ slug }) => {
           )}
         </article>
 
-        <ArticleNextSteps slug={slug} sections={richSections} rail simulatorHref="/simulateur-enveloppes/" simulatorLabel="Comparer les modes de détention" />
+        <ArticleNextSteps slug={slug} sections={richSections} rail simulatorHref={pilot?.cta.href || "/simulateur-enveloppes/"} simulatorLabel={pilot?.cta.label || "Comparer les modes de détention"} />
         </div>
 
         {articleContent.faq.length > 0 && (
@@ -146,7 +148,7 @@ const DynamicArticlePage: React.FC<DynamicArticlePageProps> = ({ slug }) => {
           </div>
         )}
 
-        <ArticleNextSteps slug={slug} simulatorHref="/simulateur-enveloppes/" simulatorLabel="Comparer les modes de détention" />
+        <ArticleNextSteps slug={slug} simulatorHref={pilot?.cta.href || "/simulateur-enveloppes/"} simulatorLabel={pilot?.cta.label || "Comparer les modes de détention"} />
         <SemanticLinks
           currentPage={`/articles/${slug}`}
           links={getSemanticLinks(`/articles/${slug}`)}

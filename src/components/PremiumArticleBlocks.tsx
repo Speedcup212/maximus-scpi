@@ -26,7 +26,7 @@ export function ArticleNextSteps({ slug, sections, rail = false, onContactClick,
     <h2>{rail ? 'Passer de la lecture à l’analyse' : 'Construisons votre réflexion SCPI'}</h2>
     <p>Comparez les caractéristiques, estimez les effets des modes de détention, puis échangez sur votre situation si nécessaire.</p>
     <div className="pa-actions">
-      <a className="pa-btn" href="/comparateur-scpi/">Comparer les SCPI <ArrowUpRight size={15} aria-hidden /></a>
+      {simulatorHref !== "/comparateur-scpi/" && <a className="pa-btn" href="/comparateur-scpi/">Comparer les SCPI <ArrowUpRight size={15} aria-hidden /></a>}
       <a className="pa-btn" href={simulatorHref}>{simulatorLabel} <ArrowUpRight size={15} aria-hidden /></a>
       {onContactClick ? <button type="button" className="pa-btn pa-btn-primary" onClick={onContactClick}>Échanger avec Éric</button> : <a className="pa-btn pa-btn-primary" href={booking} rel="noopener">Échanger avec Éric <ArrowUpRight size={15} aria-hidden /></a>}
     </div>

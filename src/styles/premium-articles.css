@@ -83,3 +83,20 @@ body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale
   body:has(.premium-article) .site-header .mobile-menu-btn{display:flex!important}
 }
 @media(min-width:1536px){body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"])>div:first-child>nav>ul{gap:10px}}
+
+/* Guides pilotes : les tableaux restent lisibles sur mobile, leur texte est indexable. */
+.premium-article .pa-pilot-content{min-width:0;max-width:100%;color:var(--pa-text)}
+.premium-article .pa-pilot-content p{margin:0 0 1.05em;line-height:1.75;color:var(--pa-text)}
+.premium-article .pa-pilot-content ul{padding-left:1.4em;margin:1em 0;list-style:disc}
+.premium-article .pa-pilot-content li{padding-left:.2em;margin:.45em 0;color:var(--pa-text)}
+.premium-article .pa-pilot-content a{color:var(--pa-accent);text-decoration:underline;text-underline-offset:3px}
+.premium-article .pa-pilot-content .pa-pilot-note{background:var(--pa-panel);border-left:3px solid var(--pa-accent);padding:14px 18px;font-size:.92em;line-height:1.6;border-radius:8px;margin:1.2em 0}
+.premium-article .pa-pilot-content .pa-pilot-table{max-width:100%;overflow-x:auto;border:1px solid var(--pa-border);border-radius:12px;margin:1.4em 0}
+.premium-article .pa-pilot-content table{display:table;min-width:480px;width:100%;margin:0;border-collapse:collapse;font-size:.9em;box-shadow:none}
+.premium-article .pa-pilot-content caption{padding:10px 14px;text-align:left;background:var(--pa-panel);color:var(--pa-muted);font-weight:550;caption-side:top}
+.premium-article .pa-pilot-content th,.premium-article .pa-pilot-content td{text-align:left;vertical-align:top;padding:12px 14px;line-height:1.55;border-bottom:1px solid var(--pa-border);color:var(--pa-text)}
+.premium-article .pa-pilot-content thead th{background:var(--pa-panel);color:var(--pa-title)}
+.premium-article .pa-pilot-content .pa-pilot-links{font-size:.92em}
+.premium-article [data-pilot-article] section{scroll-margin-top:100px;margin-bottom:32px}
+.premium-article.pa-pilot .pa-hero{padding:clamp(20px,3vw,34px)}
+.premium-article.pa-pilot .pa-author{margin-top:16px;padding-top:12px}

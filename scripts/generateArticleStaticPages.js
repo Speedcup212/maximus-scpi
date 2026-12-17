@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
 import * as dotenv from 'dotenv';
+import { renderPilotArticleHtml, renderPilotMarkdown } from '../src/utils/pilotEditorialRender.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -99,6 +100,17 @@ for (const approved of approvedEditorial.articles || []) {
 console.log(`✅ Éditions financières approuvées et versionnées : ${approvedEditorial.articles?.length || 0}`);
 
 
+
+// Éditions pilotes versionnées : contenu identique au rendu React, à valider avant publication.
+const editorialPilots = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/data/premiumEditorialPilots.json'), 'utf8'));
+const pilotMap = new Map(editorialPilots.articles.map(p => [p.slug, p]));
+for (const p of editorialPilots.articles) {
+  const entry = { id:p.slug, slug:p.slug, title:p.title, mainKeyword:p.mainKeyword, searchIntent:p.searchIntent, targetAudience:p.targetAudience, category:p.category, wordCountTarget:p.wordCount, featured:p.featured, indexable:true, metaDescription:p.description, keywords:p.keywords };
+  supabaseArticles[p.slug] = { slug:p.slug, title:p.title, meta_description:p.description, content_html:renderPilotArticleHtml(p) };
+  const existing = articles.findIndex(a=>a.slug===p.slug);
+  if (existing >= 0) articles[existing] = entry; else articles.push(entry);
+}
+console.log(`Éditions pilotes versionnées (validation propriétaire requise) : ${pilotMap.size}`);
 
 // Helpers de parsing (utilisés par managementCompanyArticlesConfig)
 const extractObjects = (text) => {
@@ -707,6 +719,7 @@ const getRelatedLinksHTML = (article) => {
 };
 
 const generateHTML = (article, mgmtCompany = null, supabaseArticle = null) => {
+  const pilot = pilotMap.get(article.slug);
   const baseUrl = 'https://maximusscpi.com';
   const pageUrl = `${baseUrl}/articles/${article.slug}/`;
   const title = article.title.endsWith(' | MaximusSCPI') ? article.title : `${article.title} | MaximusSCPI`;
@@ -738,7 +751,7 @@ const generateHTML = (article, mgmtCompany = null, supabaseArticle = null) => {
     "1000-euros-par-mois-scpi-capital-necessaire"
   ]);
   const priorityAppointment = priorityGuides.has(article.slug);
-  if (isSupabase && !isMgmt && priorityAppointment) {
+  if (isSupabase && !isMgmt && priorityAppointment && !pilot) {
     cleanedBody = cleanedBody.replace(/<h1\b([^>]*)>[\s\S]*?<\/h1\s*>/gi, (_, attrs) => {
       const id = attrs.match(/\s(id\s*=\s*(?:"[^"]+"|'[^']+'))/i);
       return id ? `<span ${id[1]}></span>` : '';
@@ -879,8 +892,8 @@ ${content.sections.map(s => `
       <h2>Construisons votre réflexion SCPI</h2>
       <p>Comparez les caractéristiques, estimez les effets des modes de détention, puis échangez sur votre situation si nécessaire.</p>
       <div class="pa-actions">
-        <a class="pa-btn" href="/comparateur-scpi/">Comparer les SCPI</a>
-        <a class="pa-btn" href="/simulateurs/">Utiliser les simulateurs</a>
+        ${pilot?.cta.href === '/comparateur-scpi/' ? '' : '<a class="pa-btn" href="/comparateur-scpi/">Comparer les SCPI</a>'}
+        <a class="pa-btn" href="${escapeHtml(pilot?.cta.href || '/simulateurs/')}">${escapeHtml(pilot?.cta.label || 'Utiliser les simulateurs')}</a>
         <a class="pa-btn pa-btn-primary" href="${scpiAppointment}?utm_source=maximusscpi&amp;utm_medium=site&amp;utm_campaign=rdv_scpi&amp;utm_content=articles%2F${encodeURIComponent(article.slug)}" rel="noopener">Choisir un créneau Zoom</a>
       </div>
       <p class="pa-note">Premier échange sans engagement. Toute recommandation nécessite l’analyse de votre situation.</p>
@@ -968,6 +981,7 @@ ${content.sections.map(s => `
 // ============================================================
 
 const generateMD = (article, mgmtCompany = null, supabaseArticle = null) => {
+  if (pilotMap.has(article.slug)) return renderPilotMarkdown(pilotMap.get(article.slug));
   if (supabaseArticle && supabaseArticle.content_html) {
     let md = `# ${supabaseArticle.title || article.title}\n\n`;
     md += `${supabaseArticle.meta_description || article.metaDescription}\n\n`;
