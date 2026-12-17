@@ -740,6 +740,24 @@ const generateHTML = (article, mgmtCompany = null, supabaseArticle = null) => {
       const id = attrs.match(/\s(id\s*=\s*(?:"[^"]+"|'[^']+'))/i);
       return id ? `<span ${id[1]}></span>` : '';
     });
+    // Les ressources AMF décrivent les produits, sans valider les simulations.
+    const scpiGuide = 'https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier';
+    const etfGuide = 'https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/trackers-etf';
+    const referenceLabels = {
+      'scpi-investir-50000-euros': 'Frais et risques à examiner avant de souscrire',
+      'scpi-duree-detention-optimale': 'Horizon de placement et conditions de revente',
+      '1000-euros-par-mois-scpi-capital-necessaire': 'Revenus variables et risque de perte en capital',
+      'scpi-ou-etf-immobilier': 'Fonctionnement et liquidité des SCPI',
+    };
+    const label = referenceLabels[article.slug];
+    if (label) {
+      const links = [[scpiGuide, label]];
+      if (article.slug === 'scpi-ou-etf-immobilier') links.push([etfGuide, 'Fonctionnement et risques des ETF']);
+      const missing = links.filter(([href]) => !cleanedBody.includes(href));
+      if (missing.length) {
+        cleanedBody += `<aside aria-label="Ressources de l’AMF" style="margin:2rem 0;line-height:1.75"><strong>Pour aller plus loin avec l’Autorité des marchés financiers</strong><ul>${missing.map(([href, text]) => `<li><a href="${href}" style="color:#6ee7b7;text-decoration:underline">${text}</a></li>`).join('')}</ul></aside>`;
+      }
+    }
   }
 
 

@@ -2042,7 +2042,7 @@ const App: React.FC = () => {
         currentView={currentView}
             onProClick={handleProClick}
       />
-      <Suspense fallback={<LoadingSpinner />}>
+      <Suspense fallback={<div style={{ minHeight: "100svh" }}><LoadingSpinner /></div>}>
         <Page onNavigate={handleGenericNavigation} onComparateurClick={handleComparateurClick} />
       </Suspense>
       <Footer />
@@ -2396,7 +2396,7 @@ const App: React.FC = () => {
           currentView={currentView}
             onProClick={handleProClick}
         />
-        <Suspense fallback={<LoadingSpinner />}>
+        <Suspense fallback={<div style={{ minHeight: "100svh" }}><LoadingSpinner /></div>}>
           <ScpiNetIncomeSimulator
             defaultAmount={50000}
             defaultYield={5}
@@ -2701,7 +2701,7 @@ const App: React.FC = () => {
           currentView={currentView}
             onProClick={handleProClick}
         />
-        <Suspense fallback={<LoadingSpinner />}>
+        <Suspense fallback={<div style={{ minHeight: "100svh" }}><LoadingSpinner /></div>}>
           <SimulateursHub />
         </Suspense>
         <Footer />
