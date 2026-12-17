@@ -1,0 +1,85 @@
+/* Charte éditoriale MaximusSCPI. Strictement limitée aux surfaces articles. */
+.premium-article{--pa-paper:#fff;--pa-panel:#f5f8f7;--pa-text:#23352f;--pa-title:#142820;--pa-muted:#4f625b;--pa-border:#dce7e1;--pa-accent:#076649;--pa-warn:#82510b;--pa-warnbg:#fff9ed;color:var(--pa-text);max-width:1180px;margin:0 auto;padding:clamp(16px,3vw,36px);min-width:0;overflow-wrap:anywhere}
+.dark .premium-article,.premium-article.premium-dark{--pa-paper:#111c23;--pa-panel:#16232a;--pa-text:#d7e3df;--pa-title:#f2f8f5;--pa-muted:#adbfba;--pa-border:#31443e;--pa-accent:#8ce4ba;--pa-warn:#ffdc91;--pa-warnbg:#28241b}
+.premium-article .pa-hero{background:radial-gradient(ellipse at top left,#204b3d 0%,#101d23 54%,#0d161c 100%);color:#e0ede7;border:1px solid #315047;border-radius:20px;padding:clamp(22px,4vw,48px);margin:0 0 20px;text-align:left;min-width:0}
+.premium-article .pa-hero h1{color:#f6faf8;font-size:clamp(1.95rem,4.2vw,3.35rem);font-weight:750;line-height:1.12;letter-spacing:-.035em;margin:12px 0 18px;overflow-wrap:anywhere}
+.premium-article .pa-hero p{color:#cbded4;max-width:74ch;line-height:1.65}
+.premium-article .pa-hero a{color:#acf0cf}
+.premium-article .pa-kicker{color:#9ee7bf!important;font-size:.78rem;font-weight:700;letter-spacing:.065em;margin:0 0 8px}
+.premium-article .pa-author{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #3b574e;margin-top:24px;padding-top:18px;color:#d0dfd6;font-size:.88rem;line-height:1.45}
+.premium-article .pa-author img{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:none;border:1px solid #617c6e}
+.premium-article .pa-author strong{display:block;color:#f5faf7;font-weight:650}
+.premium-article .pa-author span{display:block;color:#c0d0c8}
+.premium-article .pa-risk{border:1px solid var(--pa-border);border-left:3px solid #be873d;border-radius:10px;background:var(--pa-warnbg);padding:14px 18px;margin:0 0 28px;color:var(--pa-warn);font-size:.87rem;line-height:1.65}
+.premium-article .pa-risk strong{font-weight:700;color:inherit}
+.premium-article .pa-risk a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.premium-article .pa-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+.premium-article .pa-reading{min-width:0;width:100%;max-width:820px;margin:0 auto;color:var(--pa-text);font-size:clamp(1rem,1.3vw,1.075rem);line-height:1.8;overflow-wrap:anywhere}
+.premium-article .pa-reading h1,.premium-article .pa-reading h2,.premium-article .pa-reading h3{line-height:1.3;letter-spacing:-.016em;color:var(--pa-title);scroll-margin-top:100px}
+.premium-article .pa-reading h1{font-size:clamp(1.85rem,3vw,2.65rem);font-weight:750}
+.premium-article .pa-reading h2{font-size:clamp(1.4rem,2.5vw,1.8rem);font-weight:720;gap:10px}
+.premium-article .pa-reading h2 svg{width:23px;height:23px;flex:none;color:var(--pa-accent)}
+.premium-article .pa-reading h2,.premium-article .pa-reading h3{overflow-wrap:anywhere}
+.premium-article .pa-reading p,.premium-article .pa-reading li{line-height:1.75}
+.premium-article .pa-reading>section{margin-bottom:36px;border-bottom:1px solid var(--pa-border);padding-bottom:24px;scroll-margin-top:100px}
+.premium-article .pa-reading>section:last-child{border-bottom:0}
+.premium-article .pa-reading>section>div.rounded-2xl,.premium-article .pa-reading>div>div.rounded-2xl{box-shadow:none;border:1px solid var(--pa-border);border-radius:14px;padding:clamp(16px,2.5vw,28px)}
+.premium-article .pa-reading img,.premium-article .pa-reading video,.premium-article .pa-reading iframe{max-width:100%;height:auto}
+.premium-article .pa-reading .overflow-x-auto{max-width:100%}
+.premium-article .article-prose{max-width:100%;padding:0;color:var(--pa-text);--prose-text:var(--pa-text);--prose-h1:var(--pa-title);--prose-accent:var(--pa-accent);margin:0;overflow-wrap:anywhere}
+.premium-article .article-prose h1,.premium-article .article-prose h2,.premium-article .article-prose h3{color:var(--pa-title)}
+.premium-article .article-prose p,.premium-article .article-prose li{color:var(--pa-text)}
+.premium-article .article-prose a{color:var(--pa-accent);text-decoration:underline;text-underline-offset:2px}
+.premium-article .article-prose table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;box-shadow:none}
+.premium-article .article-prose th,.premium-article .article-prose td{border-color:var(--pa-border);padding:12px;color:var(--pa-text)}
+.premium-article .article-prose thead th{background:var(--pa-panel);color:var(--pa-title)}
+.premium-article .article-prose nav.toc,.premium-article .article-prose aside.callout,.premium-article .article-prose .article-toc{background:var(--pa-panel);border:1px solid var(--pa-border);border-radius:12px;padding:18px;color:var(--pa-text)}
+.premium-article .pa-rail,.premium-article .pa-next{background:var(--pa-panel);border:1px solid var(--pa-border);border-radius:14px;padding:20px;min-width:0;line-height:1.6}
+.premium-article .pa-rail h2,.premium-article .pa-next h2{font-size:1.15rem;font-weight:700;color:var(--pa-title);line-height:1.3;margin:0 0 12px}
+.premium-article .pa-rail p,.premium-article .pa-next p{font-size:.9rem;color:var(--pa-muted);margin:0 0 14px}
+.premium-article .pa-toc{border-bottom:1px solid var(--pa-border);padding:0 0 18px;margin-bottom:18px}
+.premium-article .pa-toc ul{list-style:none;padding:0;margin:0}
+.premium-article .pa-toc li{margin:8px 0;font-size:.83rem;line-height:1.5}
+.premium-article .pa-toc a{color:var(--pa-text);text-decoration:none}
+.premium-article .pa-toc a:hover{text-decoration:underline;color:var(--pa-accent)}
+.premium-article .pa-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.premium-article .pa-btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:8px;padding:12px 14px;border:1px solid var(--pa-border);border-radius:9px;color:var(--pa-accent);font-weight:650;font-size:.9rem;line-height:1.4;text-decoration:none;min-height:44px;background:var(--pa-paper)}
+.premium-article .pa-btn:hover{border-color:var(--pa-accent);text-decoration:underline}
+.premium-article .pa-btn-primary{background:#087452;color:white;border-color:#087452}
+.premium-article .pa-btn-primary:hover{background:#065f46;color:#fff}
+.premium-article .pa-btn:focus-visible,.premium-article a:focus-visible{outline:2px solid #30b986;outline-offset:3px}
+.premium-article .pa-rail .pa-btn{width:100%;margin-top:8px}
+.premium-article .pa-next{margin:28px 0 34px;padding:clamp(20px,3vw,32px)}
+.premium-article .pa-next h2{font-size:1.45rem}
+.premium-article .pa-note{font-size:.8rem!important;color:var(--pa-muted)!important;margin:12px 0 0!important;line-height:1.5}
+.premium-article .pa-index-card{border:1px solid var(--pa-border);box-shadow:none;border-radius:14px;min-width:0}
+.premium-article .pa-index-card:hover{border-color:var(--pa-accent);box-shadow:0 8px 24px #0e28241a}
+@media(min-width:1000px){.premium-article .pa-layout{grid-template-columns:minmax(0,1fr) 280px;gap:34px}.premium-article .pa-rail{position:sticky;top:88px;max-height:calc(100vh - 106px);overflow:auto}}
+@media(max-width:999px){.premium-article .pa-rail{display:none}}
+@media(max-width:540px){.premium-article{padding:10px 0 22px}.premium-article .pa-hero{border-radius:14px;padding:22px 18px}.premium-article .pa-risk{padding:12px 14px}.premium-article .pa-actions a{width:100%}.premium-article .pa-reading>section{margin-bottom:24px;padding-bottom:18px}}
+.premium-article .article-body.pa-reading{padding:0;max-width:820px}
+.premium-article .pa-reading.article-body p{color:var(--pa-text)}
+.premium-article .pa-reading.article-body .disclaimer{color:var(--pa-muted)}
+.premium-article .pa-reading.article-body h2{border-left:0;padding-left:0}
+.premium-article .pa-reading.article-body a{color:var(--pa-accent)!important}
+.premium-article .pa-reading .article-prose .article-header-block{border-bottom-color:var(--pa-border)}
+.premium-article .pa-mobile-toc{display:none}
+@media(max-width:999px){.premium-article .pa-mobile-toc{display:block;background:var(--pa-panel);border:1px solid var(--pa-border);border-radius:11px;padding:13px 15px;margin-bottom:20px}.premium-article .pa-mobile-toc summary{cursor:pointer;color:var(--pa-title);font-weight:650}.premium-article .pa-mobile-toc li{margin:8px 0;font-size:.9rem}.premium-article .pa-mobile-toc a{color:var(--pa-accent);text-decoration:underline}}
+.premium-article .pa-raw-reading{background:var(--pa-paper);border:1px solid var(--pa-border);border-radius:14px;padding:clamp(16px,3vw,32px)}
+.premium-article.pa-raw .article-prose strong{color:var(--pa-title)}
+.premium-article.pa-raw .article-prose h2{border-left:0;padding-left:0}
+.premium-article .pa-hero a.pa-btn{color:#fff}
+/* Le CSS critique global fixe les en-têtes du site à 64 px : jamais les en-têtes éditoriaux. */
+.premium-article .article-prose header{position:static;height:auto;min-height:0;display:block;width:auto;background:transparent;border:0;z-index:auto;margin-bottom:24px}
+.premium-article .pa-hero{position:relative;height:auto;min-height:0;display:block;z-index:auto}
+/* Navigation commune : seuil adapté à la largeur réellement disponible, sans toucher aux autres pages. */
+body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"])>div:first-child{max-width:1536px;justify-content:space-between;gap:12px;padding-inline:clamp(16px,2vw,28px)}
+@media(max-width:1535px){
+  body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"])>div:first-child>nav,
+  body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"])>div:first-child>div:has(>a[aria-label="Accéder aux espaces professionnels"]){display:none!important}
+  body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"])>div:first-child>button[aria-label="Toggle menu"]{display:inline-flex!important;margin-left:auto}
+  body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"])>div:nth-child(2){display:block!important}
+  body:has(.premium-article) .site-header .nav-desktop,body:has(.premium-article) .site-header .nav-right{display:none!important}
+  body:has(.premium-article) .site-header .mobile-menu-btn{display:flex!important}
+}
+@media(min-width:1536px){body:has(.premium-article) header:has(>div>nav[aria-label="Navigation principale"])>div:first-child>nav>ul{gap:10px}}

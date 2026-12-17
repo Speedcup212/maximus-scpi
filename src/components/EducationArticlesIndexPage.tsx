@@ -450,12 +450,10 @@ const EducationArticlesIndexPage: React.FC<EducationArticlesIndexPageProps> = ({
           currentView="articles-list"
         />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="premium-article" data-testid="premium-article-index">
         {/* Hero Section */}
-        <div className="text-center mb-12">
-          <div className="flex justify-center mb-6">
-            <BookOpen className="w-20 h-20 text-blue-600" />
-          </div>
+        <div className="pa-hero">
+          <p className="pa-kicker">Guides & analyses MaximusSCPI</p>
           <h1 className="text-5xl font-bold text-gray-900 dark:text-white mb-6">
             Guides SCPI : comprendre, fiscalité, risques et stratégies
           </h1>
@@ -593,7 +591,7 @@ const EducationArticlesIndexPage: React.FC<EducationArticlesIndexPageProps> = ({
                   <a
                     key={article.slug}
                     href={`/articles/${article.slug}/`}
-                    className={`bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 text-left border-2 border-transparent ${styles.borderHoverClass} group`}
+                    className={`pa-index-card bg-white dark:bg-gray-800 p-6 transition-colors text-left ${styles.borderHoverClass} group`}
                   >
                     {article.featured && (
                       <div className="flex items-center gap-2 mb-3">
@@ -823,7 +821,7 @@ const EducationArticlesIndexPage: React.FC<EducationArticlesIndexPageProps> = ({
                     <a
                       key={article.slug}
                       href={`/articles/${article.slug}/`}
-                      className={`bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 text-left border-2 border-transparent ${styles.borderHoverClass} group`}
+                      className={`pa-index-card bg-white dark:bg-gray-800 p-6 transition-colors text-left ${styles.borderHoverClass} group`}
                     >
                       {article.featured && (
                         <div className="flex items-center gap-2 mb-3">

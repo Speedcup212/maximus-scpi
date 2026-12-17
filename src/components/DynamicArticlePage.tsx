@@ -1,5 +1,6 @@
 import React from 'react';
-import { Calculator, CheckCircle2, Clock, PieChart, Target, User } from 'lucide-react';
+import { Calculator, CheckCircle2, PieChart, Target } from 'lucide-react';
+import { ArticleAuthor, ArticleMobileContents, ArticleNextSteps, ArticleRiskNotice } from './PremiumArticleBlocks';
 import SEOHead from './SEOHead';
 import SemanticLinks from './SemanticLinks';
 import { getSemanticLinks } from '../data/semanticCocon';
@@ -70,9 +71,9 @@ const DynamicArticlePage: React.FC<DynamicArticlePageProps> = ({ slug }) => {
         schemaData={schemaData}
       />
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="premium-article" data-testid="premium-article">
         <nav className="mb-8" aria-label="Fil d'Ariane">
-          <ol className="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-400">
+          <ol className="flex flex-wrap items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
             <li><a href="/" className="hover:text-blue-600 dark:hover:text-blue-400">Accueil</a></li>
             <li>/</li>
             <li><a href="/articles/" className="hover:text-blue-600 dark:hover:text-blue-400">Articles</a></li>
@@ -81,40 +82,25 @@ const DynamicArticlePage: React.FC<DynamicArticlePageProps> = ({ slug }) => {
           </ol>
         </nav>
 
-        <header className="mb-12">
-          <div className="flex flex-wrap gap-2 mb-4">
-            <span className="px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 text-sm font-semibold rounded-full">
-              {displayCategory}
-            </span>
-            {template.featured && (
-              <span className="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 text-sm font-semibold rounded-full">
-                Article pilier
-              </span>
-            )}
-          </div>
+        <section className="pa-hero" aria-label="Présentation de l’article">
+          <p className="pa-kicker">{displayCategory}</p>
 
           <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6 leading-tight">
             {template.title}
           </h1>
 
-          <div className="flex flex-wrap items-center gap-6 text-sm text-gray-600 dark:text-gray-400">
-            <div className="flex items-center gap-2">
-              <User className="w-4 h-4" />
-              <span>Éric Bellaiche, CGP-CIF</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4" />
-              <span>{Math.max(3, Math.ceil(template.wordCountTarget / 200))} min de lecture estimées</span>
-            </div>
-          </div>
-        </header>
+          <ArticleAuthor />
+        </section>
 
-        <article className="prose prose-lg dark:prose-invert max-w-none">
+        <ArticleRiskNotice />
+        <ArticleMobileContents sections={richSections} />
+        <div className="pa-layout">
+        <article className="pa-reading prose prose-lg dark:prose-invert max-w-none">
           {useRichContent ? (
             richSections.map(section => {
               const Icon = section.icon;
               return (
-                <section key={section.id} className="mb-16">
+                <section key={section.id} id={`article-${section.id}`} className="mb-16">
                   {section.title && (
                     <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-3">
                       {Icon && <Icon className="w-8 h-8 text-blue-600" />}
@@ -134,27 +120,7 @@ const DynamicArticlePage: React.FC<DynamicArticlePageProps> = ({ slug }) => {
           )}
         </article>
 
-        <div className="my-16 bg-gradient-to-r from-blue-600 to-purple-700 dark:from-blue-800 dark:to-purple-900 rounded-2xl p-8 text-center text-white shadow-2xl">
-          <h2 className="text-3xl font-bold mb-4">Comparer avant de décider</h2>
-          <p className="text-xl mb-6 text-blue-100 max-w-2xl mx-auto">
-            Utilise les données, la trajectoire et les signaux de vigilance avant toute souscription. Une analyse personnalisée peut ensuite intégrer ta situation patrimoniale et fiscale.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <a
-              href="/comparateur-scpi/"
-              className="bg-white text-blue-700 font-bold py-4 px-8 rounded-xl hover:bg-blue-50 transition-all shadow-lg hover:scale-105 inline-flex items-center justify-center gap-2"
-            >
-              <PieChart className="w-5 h-5" />
-              Comparer les SCPI
-            </a>
-            <a
-              href="/simulateur-enveloppes/"
-              className="bg-purple-500 text-white font-bold py-4 px-8 rounded-xl hover:bg-purple-600 transition-all border-2 border-white/30 hover:scale-105 inline-flex items-center justify-center gap-2"
-            >
-              <Calculator className="w-5 h-5" />
-              Comparer les modes de détention
-            </a>
-          </div>
+        <ArticleNextSteps slug={slug} sections={richSections} rail simulatorHref="/simulateur-enveloppes/" simulatorLabel="Comparer les modes de détention" />
         </div>
 
         {articleContent.faq.length > 0 && (
@@ -180,6 +146,7 @@ const DynamicArticlePage: React.FC<DynamicArticlePageProps> = ({ slug }) => {
           </div>
         )}
 
+        <ArticleNextSteps slug={slug} simulatorHref="/simulateur-enveloppes/" simulatorLabel="Comparer les modes de détention" />
         <SemanticLinks
           currentPage={`/articles/${slug}`}
           links={getSemanticLinks(`/articles/${slug}`)}

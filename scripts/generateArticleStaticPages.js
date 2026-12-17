@@ -372,6 +372,7 @@ const generateManagementCompanyContent = (company) => {
 // 3. GÉNÉRATION HTML
 // ============================================================
 
+const premiumArticleCSS = fs.readFileSync(path.join(__dirname, '../src/styles/premium-articles.css'), 'utf8');
 const criticalCSS = `
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;line-height:1.6;color:#e2e8f0;background:#111827;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
@@ -828,22 +829,26 @@ const generateHTML = (article, mgmtCompany = null, supabaseArticle = null) => {
 
     <style>${criticalCSS}</style>
     ${articleStyle || ''}
+    <style>${premiumArticleCSS}</style>
   </head>
   <body>
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-N2JLWKH"
     height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
-    ${getMenuHTML(priorityAppointment ? scpiAppointment : undefined)}
+    ${getMenuHTML(scpiAppointment)}
 
-    <section class="hero">
-      <div class="hero-wrap">
+    <main class="premium-article premium-dark">
+    <section class="pa-hero">
+      <div>
+        <p class="pa-kicker">${escapeHtml(article.category || 'Guide SCPI')}</p>
         <h1>${escapeHtml(article.title)}</h1>
-        <p class="hero-meta">${escapeHtml(article.metaDescription)}</p>
-        <a href="${priorityAppointment ? scpiAppointment : '#contact'}" class="btn btn-primary">${priorityAppointment ? 'Choisir un créneau Zoom' : 'Analyser ma situation SCPI'}</a>
+        <div class="pa-author"><img src="/images/eric-192.webp" width="42" height="42" alt="" /><div><strong>Éric Bellaiche, CGP-CIF</strong><span>MaximusSCPI</span></div></div>
       </div>
     </section>
 
-    <article class="article-body">
+    <aside class="pa-risk" aria-label="Risques SCPI"><strong>Avant d’investir :</strong> les SCPI présentent un risque de perte en capital. Les revenus, le prix et le délai de revente ne sont pas garantis. Ce contenu est informatif et ne constitue pas un conseil personnalisé. <a href="https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier" rel="noopener">Comprendre les risques avec l’AMF</a>.</aside>
+    <article class="article-body pa-reading">
+      <p class="hero-meta">${escapeHtml(article.metaDescription)}</p>
       <div class="article-prose">
 ${isMgmt
     ? mgmtBody
@@ -870,21 +875,17 @@ ${content.sections.map(s => `
       </p>
     </article>
 
-    <section class="cta-section" id="contact">
-      <h3>${priorityAppointment ? 'Une question sur votre projet SCPI ?' : 'Prêt à investir ?'}</h3>
-      <p>${priorityAppointment ? 'Échangez avec Éric Bellaiche en visioconférence Zoom pendant 30 minutes.' : 'Eric Bellaiche vous rappelle gratuitement sous 24h'}</p>
-      <a
-        href="${scpiAppointment}"
-        class="btn btn-white"
-        style="font-size:1.25rem;padding:1.25rem 3rem"
-        rel="noopener"
-      >
-        ${priorityAppointment ? 'Choisir un créneau Zoom' : '📞 Prendre Rendez-vous Gratuit'}
-      </a>
-      <p style="margin-top:1.5rem;font-size:1rem;opacity:0.95">
-        ${priorityAppointment ? 'Sans engagement • CIF immatriculé à l’ORIAS' : 'Sans engagement • CIF immatriculé ORIAS • Réponse sous 24h'}
-      </p>
+    <section class="pa-next" id="contact">
+      <h2>Construisons votre réflexion SCPI</h2>
+      <p>Comparez les caractéristiques, estimez les effets des modes de détention, puis échangez sur votre situation si nécessaire.</p>
+      <div class="pa-actions">
+        <a class="pa-btn" href="/comparateur-scpi/">Comparer les SCPI</a>
+        <a class="pa-btn" href="/simulateurs/">Utiliser les simulateurs</a>
+        <a class="pa-btn pa-btn-primary" href="${scpiAppointment}?utm_source=maximusscpi&amp;utm_medium=site&amp;utm_campaign=rdv_scpi&amp;utm_content=articles%2F${encodeURIComponent(article.slug)}" rel="noopener">Choisir un créneau Zoom</a>
+      </div>
+      <p class="pa-note">Premier échange sans engagement. Toute recommandation nécessite l’analyse de votre situation.</p>
     </section>
+    </main>
 
     <footer class="site-footer">
       <p>© 2026 MaximusSCPI | Eric Bellaiche | ORIAS 13001580 | CNCEF D016571</p>

@@ -24,6 +24,7 @@ import {
   TrendingUp,
   ChevronDown
 } from 'lucide-react';
+import { ArticleRiskNotice, ArticleNextSteps } from './PremiumArticleBlocks';
 import SEOHead from './SEOHead';
 import Header from './Header';
 import LegalFooter from './LegalFooter';
@@ -148,45 +149,25 @@ const ManagementCompanyArticlePage: React.FC<ManagementCompanyArticlePageProps> 
           currentView="education"
         />
 
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="premium-article" data-testid="premium-article">
           {/* ===== 1. INTRODUCTION / IA RESPONSE ===== */}
-          <div className="mb-12">
-            <div className="flex items-center gap-3 mb-4">
-              <Building2 className="w-12 h-12 text-blue-600" />
-              <div>
-                <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white">
-                  {title}
-                </h1>
-                <a
-                  href={canonUrl}
-                  className="text-sm text-blue-600 dark:text-blue-400 hover:underline mt-1 block"
-                >
-                  {canonUrl.replace(/\/$/, '')}
-                </a>
-              </div>
-            </div>
-
-            <div className="bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-600 p-6 rounded-r-xl mb-8">
-              <div className="flex items-start gap-3">
-                <Lightbulb className="w-6 h-6 text-blue-600 mt-1 flex-shrink-0" />
-                <div>
-                  <p className="text-lg text-gray-800 dark:text-gray-200 leading-relaxed">
-                    {summary}
-                  </p>
-                </div>
-              </div>
-            </div>
+          <div className="pa-hero">
+            <p className="pa-kicker">Société de gestion SCPI</p>
+            <h1>{title}</h1>
+            <p>{summary}</p>
 
             {/* Fil d'Ariane */}
-            <nav className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-8">
+            <nav className="flex flex-wrap items-center gap-2 text-sm text-slate-300 mb-2">
               <a href="/" className="hover:text-blue-600 transition-colors">Accueil</a>
               <ChevronRight className="w-4 h-4" />
               <a href="/articles/" className="hover:text-blue-600 transition-colors">Comprendre les SCPI</a>
               <ChevronRight className="w-4 h-4" />
-              <span className="text-gray-900 dark:text-white font-medium">{displayName}</span>
+              <span className="text-white font-medium">{displayName}</span>
             </nav>
           </div>
 
+          <ArticleRiskNotice />
+          <div className="pa-reading">
           {/* ===== 2. DÉFINITION / RÔLE ===== */}
           <section className="mb-12">
             <div className="flex items-center gap-3 mb-6">
@@ -608,47 +589,8 @@ const ManagementCompanyArticlePage: React.FC<ManagementCompanyArticlePageProps> 
             </div>
           </section>
 
-          {/* ===== 12. CTA COMPARATEUR ===== */}
-          <section className="mb-12">
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl p-8 text-center text-white">
-              <BarChart3 className="w-16 h-16 mx-auto mb-4 opacity-90" />
-              <h2 className="text-2xl font-bold mb-3">
-                Comparer les SCPI
-              </h2>
-              <p className="text-lg mb-6 opacity-90">
-                Utilisez notre comparateur pour analyser les SCPI de {displayName} face au marché.
-              </p>
-              <button
-                type="button"
-                onClick={onComparateurClick}
-                className="bg-white text-blue-600 px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors inline-flex items-center gap-2"
-              >
-                <BarChart3 className="w-5 h-5" />
-                Accéder au comparateur
-              </button>
-            </div>
-          </section>
-
-          {/* ===== 13. CTA CONTACT / CALENDLY ===== */}
-          <section className="mb-12">
-            <div className="bg-gray-50 dark:bg-gray-800/50 rounded-2xl p-8 text-center border border-gray-200 dark:border-gray-700">
-              <Users className="w-16 h-16 text-blue-600 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
-                Un conseil personnalisé ?
-              </h2>
-              <p className="text-gray-600 dark:text-gray-400 mb-6 max-w-lg mx-auto">
-                Échangez avec Éric Bellaiche, conseiller en gestion de patrimoine ORIAS n°13001580, pour analyser
-                votre situation et vos objectifs.
-              </p>
-              <button
-                type="button"
-                onClick={onContactClick}
-                className="bg-blue-600 text-white px-8 py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
-              >
-                Prendre rendez-vous
-              </button>
-            </div>
-          </section>
+          </div>
+          <ArticleNextSteps slug={slug} contextPath={`societe-gestion/${slug}`} />
 
           {/* ===== 14. MENTION CONFORMITÉ ===== */}
           <section className="mb-8">
