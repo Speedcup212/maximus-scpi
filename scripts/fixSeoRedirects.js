@@ -42,6 +42,33 @@ if (!content.includes('# Nettoyage SEO legacy vérifié')) {
   content = content.replace(fallback, `${legacyRules}\n${fallback}`);
 }
 
+// Les fichiers SSG gardent la priorité. Les routes SPA imbriquées (app, pro,
+// espace, actualites, etc.) restent gérées par le fallback historique.
+const guard = '# Routes React de premier niveau et articles';
+if (!content.includes(guard)) {
+  const readSrc = file => fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
+  const app = readSrc('App.tsx');
+  const routes = new Set(['app','espace','espace-client','pro','expert-comptable','analyses','surveillance','comparateur','comparateur-scpi']);
+  for (const m of (app + '\n' + readSrc('main.tsx')).matchAll(/\b(?:path|normalizedPath)\s*===\s*['"]((?:articles\/)?[\w-]+)['"]/g)) routes.add(m[1]);
+  for (const block of app.matchAll(/const allThematicPages\s*=\s*\[([^\]]+)\]/g)) {
+    for (const m of block[1].matchAll(/['"]([\w-]+)['"]/g)) routes.add(m[1]);
+  }
+  for (const file of ['utils/landingPagesContent.ts', 'data/articleTemplatesConfig.ts']) {
+    for (const m of readSrc(file).matchAll(/\bslug:\s*['"]([\w-]+)['"]/g)) {
+      routes.add(m[1]);
+      if (file.includes('articleTemplates')) routes.add('articles/' + m[1]);
+    }
+  }
+  const defined = new Set(content.split(/\r?\n/).map(line => line.split(/\s+/)[0].replace(/\/$/, '')));
+  const rules = [...routes].sort()
+    .filter(r => r !== 'articles' && !defined.has('/' + r))
+    .map(r => '/' + r + ' /index.html 200');
+  const fallback = '/* /index.html 200';
+  if (!content.includes(fallback) || !routes.has('simulateurs') || !routes.has('amf-scpi')) throw new Error('Routes React incomplètes');
+  content = content.replace(fallback, [guard, ...rules, '/articles/:slug /404.html 404', '/:slug /404.html 404', fallback].join('\n'));
+  if (content.split(/\r?\n/).filter(l => l.startsWith('/')).length > 1000) throw new Error('Trop de règles Netlify');
+}
+
 fs.writeFileSync(redirectsPath, content, 'utf-8');
 
 const verification = fs.readFileSync(redirectsPath, 'utf-8');
