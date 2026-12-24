@@ -1,0 +1,70 @@
+name: ElevenLabs mesure voix v4
+# Ticket 572. Diagnostic ponctuel : aucune cle, aucun solde, aucun audio dans les journaux ou artefacts.
+on:
+  push:
+    branches: [video/572-mesure-voix-v4]
+    paths: ['.github/workflows/elevenlabs-mesure-v4.yml']
+permissions: {}
+jobs:
+  mesure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Mesurer reglages et cout
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          P_KLING_ACCESS_KEY: ${{ secrets.KLING_ACCESS_KEY != '' }}
+          P_KLING_SECRET_KEY: ${{ secrets.KLING_SECRET_KEY != '' }}
+          P_KLING_API_KEY: ${{ secrets.KLING_API_KEY != '' }}
+          P_KLINGAI_API_KEY: ${{ secrets.KLINGAI_API_KEY != '' }}
+          P_FAL_KEY: ${{ secrets.FAL_KEY != '' }}
+        run: |
+          python3 - <<'PY'
+          import os, json, base64, hashlib, urllib.request, urllib.error, urllib.parse, sys
+          K = os.environ["ELEVENLABS_API_KEY"]
+          for n, v in sorted(os.environ.items()):
+              if n.startswith("P_"): print("secret", n[2:], "present" if v == "true" else "absent")
+          def call(path, body=None):
+              r = urllib.request.Request("https://api.elevenlabs.io" + path,
+                  data=json.dumps(body).encode() if body else None,
+                  headers={"xi-api-key": K, "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(r, timeout=60) as h:
+                      return h.status, json.load(h), dict((k.lower(), v) for k, v in h.headers.items())
+              except urllib.error.HTTPError as e:
+                  try: d = json.load(e).get("detail"); d = d.get("status") if isinstance(d, dict) else "erreur"
+                  except Exception: d = "erreur"
+                  return e.code, {"erreur": d}, {}
+          s, m, _ = call("/v1/models")
+          print("modeles", s)
+          if s == 200:
+              for x in m:
+                  if x["model_id"] in ("eleven_v4", "eleven_v4_turbo"):
+                      print(json.dumps({k: x.get(k) for k in ("model_id","can_do_text_to_speech","can_use_style","can_use_speaker_boost","model_rates","maximum_text_length_per_request")}), "fr" in [l["language_id"] for l in x["languages"]])
+          ids = {}
+          for nom in ("Gabin", "Victoria"):
+              s, v, _ = call("/v2/voices?page_size=50&search=" + nom)
+              print("voix du compte", nom, s, v.get("erreur", ""))
+              for x in v.get("voices", []):
+                  print("  ", x["name"], "|", x["voice_id"], "|", x.get("category"))
+                  if x["name"].lower().startswith(nom.lower()): ids.setdefault(nom, x["voice_id"])
+              if nom not in ids:
+                  s, v, _ = call("/v1/shared-voices?page_size=20&search=" + nom)
+                  print("bibliotheque", nom, s, v.get("erreur", ""))
+                  for x in v.get("voices", []):
+                      print("  ", x["name"], "|", x["voice_id"], "|", x.get("language"))
+          T = "Une SCPI permet d'investir dans plusieurs immeubles. Avant de choisir, on compare la dette, les loyers et la liquidité."
+          total = 0
+          for nom, vid in ids.items():
+              for seed in (11, 22):
+                  for sp in (1.0, 1.12):
+                      s, r, h = call("/v1/text-to-speech/%s/with-timestamps?output_format=mp3_44100_128" % vid,
+                          {"text": T, "model_id": "eleven_v4_turbo", "language_code": "fr", "seed": seed,
+                           "voice_settings": {"stability": .5, "similarity_boost": .75, "style": 0, "use_speaker_boost": True, "speed": sp}})
+                      if s != 200: print(nom, seed, sp, "HTTP", s, r); continue
+                      a = base64.b64decode(r["audio_base64"]); al = r.get("alignment") or {}
+                      e = al.get("character_end_times_seconds") or [0]
+                      c = h.get("character-cost"); total += float(c or 0)
+                      print(nom, "graine", seed, "speed", sp, "| caracteres", len(T), "| cout", c, "| duree audio %.2f s" % (len(a) * 8 / 128000), "| parole %.2f s" % e[-1], "| alignement", len(e) == len(T), "|", hashlib.sha256(a).hexdigest()[:10])
+          print("cout total mesure", total)
+          PY
