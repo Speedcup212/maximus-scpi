@@ -1,0 +1,38 @@
+name: ElevenLabs authentication check
+on:
+  push:
+    branches:
+      - video/572-mesure-voix-v4
+    paths:
+      - .github/workflows/elevenlabs-auth-check.yml
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify secret without exposing it
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, sys, urllib.request, urllib.error
+          key = os.environ.get("ELEVENLABS_API_KEY")
+          if not key:
+              sys.exit("FAIL: secret unavailable")
+          request = urllib.request.Request(
+              "https://api.elevenlabs.io/v1/user",
+              headers={"xi-api-key": key},
+              method="GET",
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  if response.status != 200:
+                      sys.exit("FAIL: unexpected response")
+                  print("PASS: ElevenLabs authentication verified (HTTP 200)")
+          except urllib.error.HTTPError as error:
+              sys.exit(f"FAIL: ElevenLabs HTTP {error.code}")
+          except Exception:
+              sys.exit("FAIL: connection unavailable")
+          PY
