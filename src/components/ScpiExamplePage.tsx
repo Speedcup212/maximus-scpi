@@ -240,7 +240,7 @@ const ScpiExamplePage: React.FC<ScpiExamplePageProps> = ({
                     <ul className="space-y-2 text-sm text-purple-100">
                       <li className="flex items-start gap-2">
                         <Star className="w-4 h-4 text-yellow-300 flex-shrink-0 mt-0.5" />
-                        <span>Conseil indépendant et personnalisé</span>
+                        <span>Conseil personnalisé, à titre non indépendant</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <Clock className="w-4 h-4 text-green-400 flex-shrink-0 mt-0.5" />
@@ -283,8 +283,8 @@ const ScpiExamplePage: React.FC<ScpiExamplePageProps> = ({
                   <div className="flex items-start gap-2">
                     <BadgeCheck className="w-5 h-5 text-green-400 flex-shrink-0 mt-0.5" />
                     <div>
-                      <div className="text-sm font-semibold text-white">Certifié AMF</div>
-                      <div className="text-xs text-purple-100">Conseiller agréé</div>
+                      <div className="text-sm font-semibold text-white">Immatriculé à l’ORIAS</div>
+                      <div className="text-xs text-purple-100">Numéro 13001580</div>
                     </div>
                   </div>
                   <div className="flex items-start gap-2">
@@ -1052,7 +1052,7 @@ const ScpiExamplePage: React.FC<ScpiExamplePageProps> = ({
           <div className="grid md:grid-cols-4 gap-8 items-center justify-items-center text-center">
             <div>
               <Shield className="w-12 h-12 text-blue-600 mx-auto mb-2" />
-              <p className="font-semibold text-gray-900">Expert certifié ORIAS</p>
+              <p className="font-semibold text-gray-900">Conseiller immatriculé à l’ORIAS</p>
               <p className="text-sm text-gray-500">N° 13001580</p>
             </div>
             <div>

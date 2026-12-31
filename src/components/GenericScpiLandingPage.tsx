@@ -599,7 +599,7 @@ const GenericScpiLandingPage: React.FC<GenericScpiLandingPageProps> = ({
           <div className="flex flex-col items-center justify-center space-y-6">
             <MaximusLogoFooter />
             <p className="text-gray-400 text-center text-sm max-w-2xl">
-              MaximusSCPI est un service d'accompagnement indépendant pour les investisseurs en SCPI. Nous ne sommes affiliés à aucune société de gestion.
+              MaximusSCPI est un service de conseil fourni à titre non indépendant : Eric Bellaiche peut percevoir des commissions sur les SCPI souscrites.
             </p>
             <div className="flex gap-6 text-sm">
               <button onClick={() => window.location.href = '/mentions-legales'} className="text-gray-400 hover:text-white transition-colors">

@@ -9,7 +9,6 @@ interface ExpertiseOriasPageProps {
 
 const ExpertiseOriasPage: React.FC<ExpertiseOriasPageProps> = ({ onNavigate }) => {
   const breadcrumbs = generateBreadcrumbs('/expertise-orias-cif');
-  const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 dark:from-gray-900 dark:to-gray-800">
@@ -18,19 +17,14 @@ const ExpertiseOriasPage: React.FC<ExpertiseOriasPageProps> = ({ onNavigate }) =
       <SchemaOrg
         type="Article"
         data={{
-          title: "Expert SCPI ORIAS : Certification CIF | MaximusSCPI",
-          description: "Eric Bellaiche, Conseiller en Investissement Financier certifié ORIAS. Expertise indépendante SCPI, transparence totale, conformité AMF.",
+          title: "Eric Bellaiche, CIF immatriculé à l’ORIAS | MaximusSCPI",
+          description: "Eric Bellaiche, Conseiller en Investissements Financiers immatriculé à l’ORIAS (n° 13001580), membre de la CNCEF Patrimoine. Conseil fourni à titre non indépendant.",
           datePublished: "2026-01-15",
-          dateModified: currentDate,
           url: "/expertise-orias-cif"
         }}
       />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
-        <div className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-          📅 Dernière mise à jour : {currentDate}
-        </div>
-
         <Breadcrumb items={breadcrumbs} onNavigate={onNavigate} />
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 mb-8">
@@ -38,17 +32,17 @@ const ExpertiseOriasPage: React.FC<ExpertiseOriasPageProps> = ({ onNavigate }) =
             <Shield className="w-12 h-12 text-blue-600" />
             <div>
               <h1 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
-                Expert SCPI Certifié ORIAS
+                Conseiller en SCPI immatriculé à l’ORIAS
               </h1>
               <p className="text-xl text-gray-600 dark:text-gray-300 mt-2">
-                Conseil indépendant et transparent | CIF | MaximusSCPI
+                Conseil fourni à titre non indépendant | CIF | MaximusSCPI
               </p>
             </div>
           </div>
 
           <div className="bg-blue-50 dark:bg-blue-900/20 rounded-xl p-6 mb-8 border-l-4 border-blue-600">
             <p className="text-gray-800 dark:text-gray-200 leading-relaxed">
-              <strong className="text-blue-900 dark:text-blue-200">MaximusSCPI</strong> est un service de conseil en investissement indépendant spécialisé en SCPI. Notre mission : vous aider à investir en toute transparence, avec une analyse objective de 63 SCPI et un accompagnement personnalisé par un conseiller certifié ORIAS.
+              <strong className="text-blue-900 dark:text-blue-200">MaximusSCPI</strong> est un service de conseil en investissement spécialisé en SCPI, fourni à titre non indépendant. Notre mission : vous aider à investir en toute transparence, avec une analyse documentée des SCPI suivies et un accompagnement personnalisé par un conseiller immatriculé à l’ORIAS.
             </p>
           </div>
 
@@ -68,11 +62,11 @@ const ExpertiseOriasPage: React.FC<ExpertiseOriasPageProps> = ({ onNavigate }) =
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                    <span><strong>Spécialisation SCPI</strong> depuis 2015 : analyse de 63 fonds, accompagnement 350+ clients</span>
+                    <span><strong>Spécialisation SCPI</strong> depuis 2015</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                    <span><strong>Fondateur MaximusSCPI</strong> (2023) : premier comparateur indépendant avec méthodologie transparente</span>
+                    <span><strong>Fondateur MaximusSCPI</strong> (2023) : comparateur de SCPI avec méthodologie publiée</span>
                   </li>
                 </ul>
               </div>
@@ -83,10 +77,6 @@ const ExpertiseOriasPage: React.FC<ExpertiseOriasPageProps> = ({ onNavigate }) =
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                     <span><strong>63 SCPI analysées</strong> en détail : rendement, patrimoine, risques, fiscalité</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                    <span><strong>25 millions d'euros investis</strong> via nos conseils (350 clients)</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
@@ -156,7 +146,7 @@ const ExpertiseOriasPage: React.FC<ExpertiseOriasPageProps> = ({ onNavigate }) =
           <section className="mb-12">
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6 flex items-center gap-3">
               <CheckCircle2 className="w-7 h-7 text-blue-600" />
-              Indépendance et Déontologie
+              Statut, rémunération et déontologie
             </h2>
 
             <div className="space-y-4">

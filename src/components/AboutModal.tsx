@@ -109,7 +109,7 @@ const AboutModal: React.FC<AboutModalProps> = ({ isOpen, onClose }) => {
                   <li>✓ Sélection rigoureuse des meilleures SCPI du marché</li>
                   <li>✓ Optimisation fiscale selon votre TMI</li>
                   <li>✓ Suivi régulier de vos investissements</li>
-                  <li>✓ Transparence totale et conseils indépendants</li>
+                  <li>✓ Transparence sur ma rémunération avant toute souscription</li>
                 </ul>
               </div>
             </div>

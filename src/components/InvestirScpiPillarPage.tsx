@@ -9,7 +9,6 @@ interface InvestirScpiPillarPageProps {
 
 const InvestirScpiPillarPage: React.FC<InvestirScpiPillarPageProps> = ({ onNavigate }) => {
   const breadcrumbs = generateBreadcrumbs('/investir-en-scpi');
-  const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' });
 
   const relatedArticles = [
     { title: "Premier Investissement SCPI : Guide Débutant", url: "/articles/premier-investissement-scpi-debutant-guide/" },
@@ -28,16 +27,11 @@ const InvestirScpiPillarPage: React.FC<InvestirScpiPillarPageProps> = ({ onNavig
           title: "Investir en SCPI 2025 : Guide Complet | MaximusSCPI",
           description: "Guide complet pour investir en SCPI : 63 SCPI analysées, profils investisseurs, montants, enveloppes fiscales. Conseils expert ORIAS.",
           datePublished: "2025-01-15",
-          dateModified: currentDate,
           url: "/investir-en-scpi"
         }}
       />
 
       <div className="max-w-5xl mx-auto px-4 py-8">
-        <div className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-          📅 Dernière mise à jour : {currentDate}
-        </div>
-
         <Breadcrumb items={breadcrumbs} onNavigate={onNavigate} />
 
         <article className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 mb-8">

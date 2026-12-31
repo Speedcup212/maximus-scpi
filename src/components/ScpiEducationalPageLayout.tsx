@@ -42,12 +42,6 @@ const ScpiEducationalPageLayout: React.FC<ScpiEducationalPageLayoutProps> = ({
     { name: 'Comprendre les SCPI', url: '/articles/' },
     { name: config.h1, url: config.path },
   ]
-  const currentDate = new Date().toLocaleDateString('fr-FR', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
-  const isoDate = new Date().toISOString().split('T')[0]
   const comparateurLabel = config.comparateurCtaLabel ?? 'Comparer les SCPI'
 
   const handleComparateurClick = () => {
@@ -67,13 +61,11 @@ const ScpiEducationalPageLayout: React.FC<ScpiEducationalPageLayoutProps> = ({
           title: config.seoTitle,
           description: config.seoDescription,
           datePublished: '2026-01-01',
-          dateModified: isoDate,
           url: config.path,
         }}
       />
 
       <div className="max-w-5xl mx-auto px-4 py-8">
-        <div className="text-sm text-slate-400 mb-1">Dernière mise à jour : {currentDate}</div>
         <p className="text-xs text-slate-500 mb-3">{AUTHOR_CREDIT}</p>
 
         <Breadcrumb items={breadcrumbs} hideCurrentItem onNavigate={onNavigate} />

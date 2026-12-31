@@ -11,8 +11,6 @@ interface FiscaliteScpiPageProps {
 
 const FiscaliteScpiPage: React.FC<FiscaliteScpiPageProps> = ({ onNavigate, onRdvClick, onComparateurClick }) => {
   const breadcrumbs = generateBreadcrumbs('/fiscalite-scpi');
-  const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' });
-  const isoDate = new Date().toISOString().split('T')[0];
 
   const handleRdvClick = () => { if (onRdvClick) onRdvClick(); };
   const handleComparateurClick = () => {
@@ -74,7 +72,6 @@ const FiscaliteScpiPage: React.FC<FiscaliteScpiPageProps> = ({ onNavigate, onRdv
           title: "Fiscalité des SCPI : comprendre l'imposition de vos revenus fonciers",
           description: "Guide complet sur la fiscalité des SCPI : revenus fonciers, TMI, prélèvements sociaux, SCPI européennes, assurance-vie, PER, démembrement, IFI. Données pédagogiques, non personnalisées.",
           datePublished: "2026-01-01",
-          dateModified: isoDate,
           url: "/fiscalite-scpi",
         }}
       />
@@ -82,10 +79,6 @@ const FiscaliteScpiPage: React.FC<FiscaliteScpiPageProps> = ({ onNavigate, onRdv
       <div className="max-w-5xl mx-auto px-4 py-8">
 
         {/* Date */}
-        <div className="text-sm text-slate-400 mb-3">
-          📅 Dernière mise à jour : {currentDate}
-        </div>
-
         {/* Breadcrumb */}
         <Breadcrumb items={breadcrumbs} onNavigate={onNavigate} />
 

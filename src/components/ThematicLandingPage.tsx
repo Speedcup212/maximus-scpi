@@ -280,7 +280,7 @@ const ThematicLandingPage: React.FC<ThematicLandingPageProps> = ({
                     <ul className="space-y-2 text-sm text-gray-700">
                       <li className="flex items-start gap-2">
                         <Star className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
-                        <span>Conseil indépendant et personnalisé</span>
+                        <span>Conseil personnalisé, à titre non indépendant</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <Clock className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
@@ -323,8 +323,8 @@ const ThematicLandingPage: React.FC<ThematicLandingPageProps> = ({
                   <div className="flex items-start gap-2">
                     <BadgeCheck className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
                     <div>
-                      <div className="text-sm font-semibold text-gray-900">Certifié AMF</div>
-                      <div className="text-xs text-gray-600">Conseiller agréé</div>
+                      <div className="text-sm font-semibold text-gray-900">Immatriculé à l’ORIAS</div>
+                      <div className="text-xs text-gray-600">Numéro 13001580</div>
                     </div>
                   </div>
                   <div className="flex items-start gap-2">
