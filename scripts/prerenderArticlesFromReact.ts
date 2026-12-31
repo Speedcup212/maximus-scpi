@@ -5,6 +5,7 @@ import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import puppeteer from 'puppeteer';
 import { articleTemplates } from '../src/data/articleTemplatesConfig';
+import { managementCompanyConfigs } from '../src/data/managementCompanyArticlesConfig';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,7 +17,9 @@ const host = '127.0.0.1';
 const port = 4174;
 const origin = `http://${host}:${port}`;
 const SITE = 'https://maximusscpi.com';
-const templates = articleTemplates.filter((entry) => entry.indexable !== false);
+// Les sociétés de gestion vivent sous /societe-gestion/{slug}/, pas sous /articles/.
+const managerSlugs = new Set(managementCompanyConfigs.map((config) => config.slug));
+const templates = articleTemplates.filter((entry) => entry.indexable !== false && !managerSlugs.has(entry.slug));
 
 const contentTypes: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

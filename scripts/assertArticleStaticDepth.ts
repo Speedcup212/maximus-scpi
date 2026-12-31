@@ -3,6 +3,7 @@ import path from 'path';
 import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import { articleTemplates } from '../src/data/articleTemplatesConfig';
+import { managementCompanyConfigs } from '../src/data/managementCompanyArticlesConfig';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -77,7 +78,9 @@ if (!fs.existsSync(manifestPath)) {
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
 const manifestMap = new Map((manifest.articles || []).map((entry: any) => [entry.slug, entry]));
-const templates = articleTemplates.filter((entry) => entry.indexable !== false);
+// Les sociétés de gestion vivent sous /societe-gestion/{slug}/, pas sous /articles/.
+const managerSlugs = new Set(managementCompanyConfigs.map((config) => config.slug));
+const templates = articleTemplates.filter((entry) => entry.indexable !== false && !managerSlugs.has(entry.slug));
 const failures: string[] = [];
 let minChars = Number.POSITIVE_INFINITY;
 let minH2 = Number.POSITIVE_INFINITY;

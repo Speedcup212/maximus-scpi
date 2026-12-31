@@ -747,7 +747,7 @@ const Header: React.FC<HeaderProps> = ({
         {/* 3. BLOC DROITE : Espace Pro / Mon Espace */}
         <div className="hidden lg:flex flex-shrink-0 items-center gap-4">
           <a
-            href="/professionnels"
+            href="/professionnels/"
             onClick={(e) => {
               resetAllHeaderStates();
               if (onProClick) {
@@ -1218,7 +1218,7 @@ const Header: React.FC<HeaderProps> = ({
             {/* Espace Pro Mobile */}
             <div className="px-4 pt-2 border-t border-gray-200 dark:border-gray-800">
               <a
-                href="/professionnels"
+                href="/professionnels/"
                 onClick={(e) => {
                   resetAllHeaderStates();
                   if (onProClick) {

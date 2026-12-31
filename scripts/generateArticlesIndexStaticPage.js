@@ -110,6 +110,23 @@ fs.mkdirSync(articlesDir, { recursive: true });
 
 const appShell = fs.readFileSync(appShellPath, 'utf-8');
 const localTemplates = loadLocalArticleTemplates();
+// Une société de gestion a une seule adresse : /societe-gestion/{slug}/. Le hub y renvoie directement.
+const managerConfigSource = fs.readFileSync(path.join(__dirname, '../src/data/managementCompanyArticlesConfig.ts'), 'utf-8');
+const managerSlugs = new Set([...managerConfigSource.matchAll(/^    slug: '([a-z0-9-]+)',/gm)].map((match) => match[1]));
+if (managerSlugs.size === 0) {
+  console.error('❌ Aucune société de gestion détectée dans la configuration.');
+  process.exit(1);
+}
+// Lien direct vers la page finale : on suit les 301 déjà déclarées au lieu d'y envoyer le lecteur.
+const redirectTargets = new Map(
+  fs.readFileSync(path.join(__dirname, '../public/_redirects'), 'utf-8')
+    .split(/\r?\n/)
+    .map((line) => line.trim().split(/\s+/))
+    .filter((parts) => parts.length === 3 && parts[0].startsWith('/articles/') && /^301!?$/.test(parts[2]) && !parts[0].includes(':'))
+    .map(([from, to]) => [from.replace(/\/+$/, ''), to])
+);
+const publicPath = (slug) => redirectTargets.get(`/articles/${slug}`)
+  ?? (managerSlugs.has(slug) ? `/societe-gestion/${slug}/` : `/articles/${slug}/`);
 if (localTemplates.length < 20) {
   console.error(`❌ Seulement ${localTemplates.length} templates d'articles indexables détectés. Source locale probablement mal parsée.`);
   process.exit(1);
@@ -121,6 +138,7 @@ if (localTemplates.length < 20) {
 // le rendu interactif complet côté navigateur.
 let generatedFallbackCount = 0;
 for (const article of localTemplates) {
+  if (managerSlugs.has(article.slug)) continue;
   const articleDir = path.join(articlesDir, article.slug);
   const articlePath = path.join(articleDir, 'index.html');
   if (fs.existsSync(articlePath)) continue;
@@ -169,7 +187,7 @@ for (const article of localTemplates) {
 }
 
 const articleEntries = fs.readdirSync(articlesDir, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
+  .filter((entry) => entry.isDirectory() && !managerSlugs.has(entry.name))
   .map((entry) => {
     const slug = entry.name;
     const indexPath = path.join(articlesDir, slug, 'index.html');
@@ -189,6 +207,7 @@ const articleEntries = fs.readdirSync(articlesDir, { withFileTypes: true })
     };
   })
   .filter(Boolean)
+  .concat(localTemplates.filter((entry) => managerSlugs.has(entry.slug)))
   .sort((a, b) => a.title.localeCompare(b.title, 'fr'));
 
 const localTemplateSlugs = new Set(localTemplates.map((entry) => entry.slug));
@@ -200,7 +219,7 @@ if (renderedLocalCount !== localTemplates.length) {
 
 const cards = articleEntries.map((article) => `
           <article class="articles-shell-card">
-            <h2><a href="/articles/${escapeHtml(article.slug)}/">${escapeHtml(article.title)}</a></h2>
+            <h2><a href="${escapeHtml(publicPath(article.slug))}">${escapeHtml(article.title)}</a></h2>
             ${article.description ? `<p>${escapeHtml(article.description)}</p>` : ''}
           </article>`).join('');
 
@@ -257,8 +276,8 @@ html = replaceRoot(html, rootContent);
 fs.writeFileSync(outputPath, html, 'utf-8');
 
 const verification = fs.readFileSync(outputPath, 'utf-8');
-const linkCount = (verification.match(/href="\/articles\/[^"]+\/"/g) || []).length;
-const missingLocalLinks = localTemplates.filter((entry) => !verification.includes(`href="/articles/${entry.slug}/"`));
+const linkCount = (verification.match(/<h2><a href="\/[^"]+\/">/g) || []).length;
+const missingLocalLinks = localTemplates.filter((entry) => !verification.includes(`href="${publicPath(entry.slug)}"`));
 if (!verification.includes('<h1>Guides SCPI : comprendre, fiscalité, risques et stratégies</h1>')
   || !verification.includes(`rel="canonical" href="${canonical}"`)
   || missingLocalLinks.length > 0

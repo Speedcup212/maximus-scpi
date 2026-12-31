@@ -1068,8 +1068,8 @@ export const articleTemplates: ArticleTemplate[] = [
     targetAudience: 'investisseurs SCPI tous niveaux',
     category: 'gestionnaires-acteurs',
     wordCountTarget: 2500,
-    metaDescription: 'Analyse de Corum AM, société de gestion spécialisée dans les SCPI européennes et internationales. Corum Origin, Corum Convictions, Corum XL — données à vérifier.',
-    keywords: ['Corum AM', 'Corum Origin', 'Corum Convictions', 'SCPI européennes', 'société de gestion SCPI']
+    metaDescription: 'Analyse de Corum AM, société de gestion spécialisée dans les SCPI européennes et internationales. CORUM Origin, CORUM XL, CORUM Eurion et CORUM USA.',
+    keywords: ['Corum AM', 'Corum Origin', 'Corum XL', 'Corum Eurion', 'SCPI européennes', 'société de gestion SCPI']
   },
   {
     id: 86,
@@ -1177,8 +1177,8 @@ export const articleTemplates: ArticleTemplate[] = [
     targetAudience: 'investisseurs SCPI tous niveaux',
     category: 'gestionnaires-acteurs',
     wordCountTarget: 2500,
-    metaDescription: 'Analyse de BNP Paribas REIM France, société de gestion du groupe BNP Paribas. Accès Valeur Pierre, Diversipierre — données à vérifier.',
-    keywords: ['BNP Paribas REIM France', 'Accès Valeur Pierre', 'Diversipierre', 'société de gestion SCPI', 'groupe BNP Paribas', 'gestionnaire SCPI', 'AMF']
+    metaDescription: 'Analyse de BNP Paribas REIM France, société de gestion du groupe BNP Paribas. SCPI Accès Valeur Pierre et Accimmo Pierre.',
+    keywords: ['BNP Paribas REIM France', 'Accès Valeur Pierre', 'Accimmo Pierre', 'société de gestion SCPI', 'groupe BNP Paribas', 'gestionnaire SCPI', 'AMF']
   },
   {
     id: 95,

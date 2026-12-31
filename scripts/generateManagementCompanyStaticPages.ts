@@ -33,6 +33,16 @@ const rootBounds = (html: string) => {
   throw new Error('fermeture div#root introuvable');
 };
 
+// Seules les SCPI de la cohorte certifiée ont une fiche publique, donc un lien.
+const slugify = (value: string) => value
+  .toLowerCase()
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/(^-|-$)/g, '');
+const readJson = (file: string) => JSON.parse(fs.readFileSync(path.join(projectRoot, 'src/data', file), 'utf-8'));
+const certifiedSlugs = new Set<string>(readJson('certified_scpi_cohort.json').slugs);
+
 if (!fs.existsSync(shellPath)) throw new Error('dist/index.html absent');
 const shell = fs.readFileSync(shellPath, 'utf-8');
 let generated = 0;
@@ -43,7 +53,12 @@ for (const config of managementCompanyConfigs) {
   fs.mkdirSync(pageDir, { recursive: true });
 
   const managed = config.managedScpis.length
-    ? `<section><h2>SCPI associées</h2><ul>${config.managedScpis.map((s) => `<li><strong>${esc(s.name)}</strong>${s.sector ? ` — ${esc(s.sector)}` : ''}</li>`).join('')}</ul></section>`
+    ? `<section><h2>SCPI associées</h2><ul>${config.managedScpis.map((s) => {
+        const slug = slugify(s.name);
+        const name = `<strong>${esc(s.name)}</strong>`;
+        const label = certifiedSlugs.has(slug) ? `<a href="/${slug}/">${name}</a>` : name;
+        return `<li>${label}${s.sector ? ` — ${esc(s.sector)}` : ''}</li>`;
+      }).join('')}</ul><p>Rendement, taux d’occupation, capitalisation et liquidité sont détaillés sur chaque fiche SCPI, avec leur période et leur source.</p></section>`
     : '';
   const keyPoints = config.keyPoints.length
     ? `<section><h2>Points clés</h2><ul>${config.keyPoints.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></section>`

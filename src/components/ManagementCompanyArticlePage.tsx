@@ -28,6 +28,20 @@ import SEOHead from './SEOHead';
 import Header from './Header';
 import LegalFooter from './LegalFooter';
 import { ManagementCompanyConfig } from '../data/managementCompanyArticlesConfig';
+import certifiedScpiCohort from '../data/certified_scpi_cohort.json';
+
+const certifiedScpiSlugs = new Set<string>(certifiedScpiCohort.slugs);
+
+/** Lien vers la fiche, uniquement si la SCPI est dans la cohorte publique certifiée. */
+const certifiedScpiPath = (name: string): string | null => {
+  const slug = name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+  return certifiedScpiSlugs.has(slug) ? `/${slug}/` : null;
+};
 
 interface ManagementCompanyArticlePageProps {
   config: ManagementCompanyConfig;
@@ -237,7 +251,15 @@ const ManagementCompanyArticlePage: React.FC<ManagementCompanyArticlePageProps> 
                     <tbody>
                       {managedScpis.map((scpi, idx) => (
                         <tr key={scpi.name} className={`${idx % 2 === 0 ? 'bg-white dark:bg-gray-900' : 'bg-gray-50 dark:bg-gray-800/50'} border-b dark:border-gray-700`}>
-                          <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">{scpi.name}</td>
+                          <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">
+                            {certifiedScpiPath(scpi.name) ? (
+                              <a href={certifiedScpiPath(scpi.name) as string} className="text-blue-600 dark:text-blue-400 hover:underline">
+                                {scpi.name}
+                              </a>
+                            ) : (
+                              scpi.name
+                            )}
+                          </td>
                           <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{scpi.sector || 'Donnée à vérifier'}</td>
                           <td className="px-4 py-3">
                             {scpi.status === 'verified' ? (

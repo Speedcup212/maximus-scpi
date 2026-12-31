@@ -889,7 +889,7 @@ ${content.sections.map(s => `
     <footer class="site-footer">
       <p>© 2026 MaximusSCPI | Eric Bellaiche | ORIAS 13001580 | CNCEF D016571</p>
       <p style="margin-top:0.5rem">
-        <a href="/">Comparateur SCPI</a> • <a href="/comprendre-les-scpi">Comprendre les SCPI</a> • <a href="/articles">Articles</a> • <a href="/faq">FAQ</a>
+        <a href="/">Comparateur SCPI</a> • <a href="/comprendre-les-scpi/">Comprendre les SCPI</a> • <a href="/articles/">Articles</a> • <a href="/faq/">FAQ</a>
       </p>
     </footer>
 
@@ -1069,7 +1069,8 @@ const generateLLMsTxt = (articles) => {
     arts.sort((a, b) => (a.slug || '').localeCompare(b.slug || ''));
     arts.forEach(a => {
       const shortDesc = (a.metaDescription || '').substring(0, 80);
-      txt += `${a.slug} | ${a.title} | ${shortDesc} | https://maximusscpi.com/articles/${a.slug}/\n`;
+      const section = mgmtCompanyMap.has(a.slug) ? 'societe-gestion' : 'articles';
+      txt += `${a.slug} | ${a.title} | ${shortDesc} | https://maximusscpi.com/${section}/${a.slug}/\n`;
     });
     txt += '\n';
   });
@@ -1109,6 +1110,12 @@ const generateArticles = () => {
       // Filtrer les articles marqués indexable=false (placeholders / brouillons)
       if (article.indexable === false) {
         console.log(`  ⏭ SKIP [${article.slug}] — indexable=false (brouillon / placeholder)`);
+        skipped++;
+        return;
+      }
+
+      // Une société de gestion n'a qu'une adresse : /societe-gestion/{slug}/ (301 depuis /articles/).
+      if (mgmtCompanyMap.has(article.slug)) {
         skipped++;
         return;
       }

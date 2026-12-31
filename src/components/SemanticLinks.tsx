@@ -4,6 +4,7 @@ import {
   Trophy, Globe, Home, BookOpen, FileText, Percent, ShoppingCart, Heart,
   Flag, PiggyBank, BarChart, HelpCircle, Recycle
 } from 'lucide-react';
+import { canonicalInternalPath } from '../utils/canonicalInternalPath';
 
 interface SemanticLink {
   title: string;
@@ -75,7 +76,7 @@ const SemanticLinks: React.FC<SemanticLinksProps> = ({
               {parentLinks.map((link, index) => (
                 <a
                   key={index}
-                  href={link.url}
+                  href={canonicalInternalPath(link.url)}
                   className="group bg-white rounded-xl p-4 shadow-md hover:shadow-xl transition-all duration-300 border-2 border-green-200 hover:border-green-500"
                 >
                   <div className="flex items-start gap-3">
@@ -110,7 +111,7 @@ const SemanticLinks: React.FC<SemanticLinksProps> = ({
               {siblingLinks.map((link, index) => (
                 <a
                   key={index}
-                  href={link.url}
+                  href={canonicalInternalPath(link.url)}
                   className="group bg-white rounded-xl p-4 shadow-md hover:shadow-xl transition-all duration-300 border-2 border-blue-200 hover:border-blue-500"
                 >
                   <div className="flex items-start gap-3">
@@ -140,7 +141,7 @@ const SemanticLinks: React.FC<SemanticLinksProps> = ({
               {childLinks.map((link, index) => (
                 <a
                   key={index}
-                  href={link.url}
+                  href={canonicalInternalPath(link.url)}
                   className="group bg-white rounded-lg p-3 shadow hover:shadow-lg transition-all duration-300 border border-purple-200 hover:border-purple-500"
                 >
                   <div className="flex items-center gap-2">

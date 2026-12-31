@@ -38,18 +38,6 @@ const esc = (value='') => String(value)
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
 
-const managerTargets = {
-  'fiducial-gerance-scpi': ['fiducial gerance'],
-  'inter-gestion-reim-scpi': ['inter gestion reim', 'inter gestion'],
-  'iroko-scpi': ['iroko'],
-  'magellim-reim-scpi': ['magellim reim', 'magellim'],
-  'norma-capital-scpi': ['norma capital'],
-  'novaxia-investissement-scpi': ['novaxia investissement', 'novaxia'],
-  'perial-asset-management-scpi': ['perial asset management', 'perial'],
-  'remake-asset-management-scpi': ['remake asset management', 'remake'],
-  'sofidy-scpi': ['sofidy']
-};
-
 const europeSlugs = new Set([
   'comete','transitions-europe','iroko-zen','iroko-atlas','remake-live',
   'epargne-pierre-europe','perial-opportunites-europe','perial-hospitalite-europe',
@@ -57,13 +45,6 @@ const europeSlugs = new Set([
 ]);
 
 const targets = new Map();
-for (const [pageSlug, aliases] of Object.entries(managerTargets)) {
-  const matches = catalog.filter((row) => {
-    const manager = normalize(row['Société de gestion']);
-    return aliases.some((alias) => manager.includes(normalize(alias)));
-  });
-  targets.set(pageSlug, matches);
-}
 targets.set('scpi-europeennes', catalog.filter((row) => europeSlugs.has(slugify(row['Nom SCPI']))));
 
 const buildSection = (pageSlug, rows) => {

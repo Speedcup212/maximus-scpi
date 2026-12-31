@@ -69,16 +69,16 @@ const generateRedirects = () => {
 /api/funnel-event /.netlify/functions/funnel-event 200!
 
 # Redirections 301 pour anciens slugs d'articles (PRIORITAIRES)
-/fonds-euros-ou-scpi-2026 /fonds-euros-ou-scpi 301
-/scpi-direct-ou-assurance-vie /scpi-en-direct-ou-assurance-vie 301
-/scpi-credit-effet-levier-2026 /scpi-a-credit-effet-levier 301
-/fiscalite-scpi-2026-guide-complet /fiscalite-scpi-guide-complet 301
-/garder-fonds-euros-ou-tout-passer-scpi /garder-fonds-euros-ou-passer-scpi 301
-/scpi-45-ans-150000-euros-strategie /scpi-strategie-45-ans-150000-euros 301
-/scpi-tmi-11-ou-30-pourcent-rentabilite /scpi-tmi-11-ou-30-rentabilite 301
-/scpi-credit-ou-cash-taux-3-4-pourcent /scpi-credit-ou-cash-taux-3-4 301
-/risque-perte-scpi-scenarios-baisse /risques-scpi-scenarios-baisse 301
-/portefeuille-scpi-100-pourcent-ligne-maximus /portefeuille-scpi-en-ligne 301
+/fonds-euros-ou-scpi-2026 /articles/fonds-euros-ou-scpi/ 301
+/scpi-direct-ou-assurance-vie /articles/scpi-en-direct-ou-assurance-vie/ 301
+/scpi-credit-effet-levier-2026 /articles/scpi-a-credit-effet-levier/ 301
+/fiscalite-scpi-2026-guide-complet /articles/fiscalite-scpi-guide-complet/ 301
+/garder-fonds-euros-ou-tout-passer-scpi /articles/garder-fonds-euros-ou-passer-scpi/ 301
+/scpi-45-ans-150000-euros-strategie /articles/scpi-strategie-45-ans-150000-euros/ 301
+/scpi-tmi-11-ou-30-pourcent-rentabilite /articles/scpi-tmi-11-ou-30-rentabilite/ 301
+/scpi-credit-ou-cash-taux-3-4-pourcent /articles/scpi-credit-ou-cash-taux-3-4/ 301
+/risque-perte-scpi-scenarios-baisse /articles/risques-scpi-scenarios-baisse/ 301
+/portefeuille-scpi-100-pourcent-ligne-maximus /articles/portefeuille-scpi-en-ligne/ 301
 
 # Redirection 301 anti-cannibalisation article ISR
 /articles/scpi-isr-label-durable-esg /articles/scpi-isr-label-durable/ 301!
@@ -91,8 +91,8 @@ const generateRedirects = () => {
 /articles/scpi-per-retraite-strategie/ /articles/per-scpi-retraite/ 301!
 
 # Redirection 301 anti-cannibalisation SCPI hôtellerie
-/articles/scpi-hotellerie-tourisme-2026 /articles/scpi-hotellerie-tourisme/ 301!
-/articles/scpi-hotellerie-tourisme-2026/ /articles/scpi-hotellerie-tourisme/ 301!
+/articles/scpi-hotellerie-tourisme-2026 /scpi-hotellerie-tourisme/ 301!
+/articles/scpi-hotellerie-tourisme-2026/ /scpi-hotellerie-tourisme/ 301!
 
 # Redirections 301 anti-cannibalisation contenus éditoriaux
 /articles/meilleure-scpi-rendement-2026 /meilleures-scpi-rendement/ 301!
