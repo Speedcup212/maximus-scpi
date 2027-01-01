@@ -6,6 +6,7 @@ import fs from 'fs';
 
 // Source locale fiable pour tous les slugs d'articles statiques
 import { articleTemplates } from '../src/data/articleTemplatesConfig';
+import { managementCompanyConfigs } from '../src/data/managementCompanyArticlesConfig';
 
 // Slugs des articles éducatifs dédiés (renderEducationalScpiPage) qui sont déjà dans articleTemplatesConfig.
 // Les templates couvrent aujourd'hui ~141 articles dont les 6 nouveaux de la collection portefeuille.
@@ -77,7 +78,8 @@ async function generateSitemap() {
     /^log-in$/,
   ];
 
-  const isExcluded = (slug: string) => excludePatterns.some(p => p.test(slug));
+  const managerSlugs = new Set(managementCompanyConfigs.map((config) => config.slug));
+  const isExcluded = (slug: string) => managerSlugs.has(slug) || excludePatterns.some(p => p.test(slug));
 
   let articles: Article[] = [];
 
@@ -127,7 +129,7 @@ async function generateSitemap() {
   const localArticleSlugs: string[] = articleTemplates
     .filter(t => t.indexable !== false)
     .map(t => t.slug)
-    .filter(slug => !excludePatterns.some(p => p.test(slug)));
+    .filter(slug => !isExcluded(slug));
 
   // ── 2. Ajouter les slugs de collection supplémentaires ──
   const resaleArticleSlugs = [
@@ -276,21 +278,8 @@ async function generateSitemap() {
     urls.push(urlEntry(`${siteUrl}/${p}`, '0.7', 'monthly', today));
   }
 
-  // ── Priority 0.7: Manager pages ──
-  const managerPages = [
-    'alderan-scpi', 'arkea-reim-scpi', 'la-francaise-rem-scpi',
-    'atland-voisin-scpi', 'aestiam-scpi', 'altixia-reim-scpi',
-    'amundi-immobilier-scpi', 'atream-scpi', 'consultim-asset-management-scpi',
-    'fiducial-gerance-scpi', 'inter-gestion-reim-scpi',
-    'iroko-scpi', 'kyaneos-asset-management-scpi', 'magellim-reim-scpi',
-    'norma-capital-scpi', 'novaxia-investissement-scpi', 'paref-gestion-scpi',
-    'perial-asset-management-scpi', 'praemia-reim-france-scpi',
-    'remake-asset-management-scpi', 'sofidy-scpi', 'sogenial-immobilier-scpi',
-    'swiss-life-am-france-scpi', 'theoreim-scpi', 'urban-premium-scpi',
-  ];
-  for (const p of managerPages) {
-    urls.push(urlEntry(`${siteUrl}/${p}`, '0.7', 'monthly', today));
-  }
+  // Les sociétés de gestion ont une seule adresse, /societe-gestion/{slug}/,
+  // ajoutée par augmentManagementCompanySitemap.ts.
 
   // ── Priority 0.7: Individual SCPI pages (catalogue local, canonical /{slug}/) ──
   for (const slug of scpiSlugs) {

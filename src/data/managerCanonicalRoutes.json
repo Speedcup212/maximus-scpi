@@ -1,0 +1,32 @@
+{
+  "managers": {
+    "aestiam-scpi": "aestiam",
+    "alderan-scpi": "alderan",
+    "altixia-reim-scpi": "altixia-reim",
+    "amundi-immobilier-scpi": "amundi-immobilier",
+    "arkea-reim-scpi": "arkea-reim",
+    "atland-voisin-scpi": "atland-voisin",
+    "atream-scpi": "atream",
+    "consultim-asset-management-scpi": "consultim-am",
+    "fiducial-gerance-scpi": "fiducial-gerance",
+    "inter-gestion-reim-scpi": "inter-gestion-reim",
+    "iroko-scpi": "iroko",
+    "kyaneos-asset-management-scpi": "kyaneos-am",
+    "la-francaise-rem-scpi": "la-francaise-rem",
+    "magellim-reim-scpi": "magellim-reim",
+    "norma-capital-scpi": "norma-capital",
+    "novaxia-investissement-scpi": "novaxia-investissement",
+    "paref-gestion-scpi": "paref-gestion",
+    "perial-asset-management-scpi": "perial-asset-management",
+    "praemia-reim-france-scpi": "praemia-reim",
+    "remake-asset-management-scpi": "remake-am",
+    "sofidy-scpi": "sofidy",
+    "sogenial-immobilier-scpi": "sogenial-immobilier",
+    "swiss-life-am-france-scpi": "swiss-life-asset-managers-france",
+    "theoreim-scpi": "theoreim",
+    "urban-premium-scpi": "urban-premium"
+  },
+  "hubs": {
+    "scpi-gestionnaires": "/societes-de-gestion-scpi/"
+  }
+}

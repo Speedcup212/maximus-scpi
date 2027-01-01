@@ -17,31 +17,7 @@ const priorityThematicPages = [
   // 'scpi-france' retiré : la route /scpi-france/ est rendue par le SPA en tant qu'article éducatif.
   'scpi-sans-frais',
   'recyclage-urbain-scpi',
-  'alderan-scpi',
-  'arkea-reim-scpi',
-  'la-francaise-rem-scpi',
-  'atland-voisin-scpi',
-  'aestiam-scpi',
-  'altixia-reim-scpi',
-  'amundi-immobilier-scpi',
-  'atream-scpi',
-  'consultim-asset-management-scpi',
-  'fiducial-gerance-scpi',
-  'inter-gestion-reim-scpi',
-  'iroko-scpi',
-  'kyaneos-asset-management-scpi',
-  'magellim-reim-scpi',
-  'norma-capital-scpi',
-  'novaxia-investissement-scpi',
-  'paref-gestion-scpi',
-  'perial-asset-management-scpi',
-  'praemia-reim-france-scpi',
-  'remake-asset-management-scpi',
-  'sofidy-scpi',
-  'sogenial-immobilier-scpi',
-  'swiss-life-am-france-scpi',
-  'theoreim-scpi',
-  'urban-premium-scpi'
+  // Les sociétés de gestion ont une seule page : /societe-gestion/{slug}/.
 ];
 
 // ============================================================
@@ -755,9 +731,9 @@ const generateThematicHTML = (slug, pageData, resolvedScpis) => {
 
         <nav class="nav-links">
           <a href="/" class="nav-link">Comparateur</a>
-          <a href="/comprendre-les-scpi" class="nav-link">Comprendre les SCPI</a>
-          <a href="/faq" class="nav-link">FAQ</a>
-          <a href="/qui-sommes-nous" class="nav-link">Qui sommes-nous</a>
+          <a href="/comprendre-les-scpi/" class="nav-link">Comprendre les SCPI</a>
+          <a href="/faq/" class="nav-link">FAQ</a>
+          <a href="/qui-sommes-nous/" class="nav-link">Qui sommes-nous</a>
           <a href="https://calendly.com/eric-bellaiche/rdv-strategique-scpi" class="nav-btn" rel="noopener">Prendre RDV</a>
         </nav>
 
@@ -772,9 +748,9 @@ const generateThematicHTML = (slug, pageData, resolvedScpis) => {
 
       <div class="mobile-menu" id="mobileMenu">
         <a href="/" class="mobile-nav-link">Comparateur</a>
-        <a href="/comprendre-les-scpi" class="mobile-nav-link">Comprendre les SCPI</a>
-        <a href="/faq" class="mobile-nav-link">FAQ</a>
-        <a href="/qui-sommes-nous" class="mobile-nav-link">Qui sommes-nous</a>
+        <a href="/comprendre-les-scpi/" class="mobile-nav-link">Comprendre les SCPI</a>
+        <a href="/faq/" class="mobile-nav-link">FAQ</a>
+        <a href="/qui-sommes-nous/" class="mobile-nav-link">Qui sommes-nous</a>
         <a href="https://calendly.com/eric-bellaiche/rdv-strategique-scpi" class="mobile-nav-link" rel="noopener" style="background:#10b981;text-align:center">Prendre RDV</a>
       </div>
     </header>
@@ -833,7 +809,7 @@ const generateThematicHTML = (slug, pageData, resolvedScpis) => {
 
     <!-- Footer -->
     <footer class="site-footer">
-      <p>© 2026 MaximusSCPI — <a href="/">Comparateur SCPI</a> • <a href="/comprendre-les-scpi">Comprendre les SCPI</a></p>
+      <p>© 2026 MaximusSCPI — <a href="/">Comparateur SCPI</a> • <a href="/comprendre-les-scpi/">Comprendre les SCPI</a></p>
     </footer>
 
     <!-- Deferred Scripts for Performance -->
@@ -1106,9 +1082,9 @@ const generateSocietyHTML = (slug, content, resolvedScpis) => {
         </a>
         <nav class="nav-links">
           <a href="/" class="nav-link">Comparateur</a>
-          <a href="/comprendre-les-scpi" class="nav-link">Comprendre les SCPI</a>
-          <a href="/faq" class="nav-link">FAQ</a>
-          <a href="/qui-sommes-nous" class="nav-link">Qui sommes-nous</a>
+          <a href="/comprendre-les-scpi/" class="nav-link">Comprendre les SCPI</a>
+          <a href="/faq/" class="nav-link">FAQ</a>
+          <a href="/qui-sommes-nous/" class="nav-link">Qui sommes-nous</a>
           <a href="https://calendly.com/eric-bellaiche/rdv-strategique-scpi" class="nav-btn" rel="noopener">Prendre RDV</a>
         </nav>
         <button class="mobile-menu-btn" onclick="toggleMobileMenu()" aria-label="Menu">
@@ -1121,9 +1097,9 @@ const generateSocietyHTML = (slug, content, resolvedScpis) => {
       </div>
       <div class="mobile-menu" id="mobileMenu">
         <a href="/" class="mobile-nav-link">Comparateur</a>
-        <a href="/comprendre-les-scpi" class="mobile-nav-link">Comprendre les SCPI</a>
-        <a href="/faq" class="mobile-nav-link">FAQ</a>
-        <a href="/qui-sommes-nous" class="mobile-nav-link">Qui sommes-nous</a>
+        <a href="/comprendre-les-scpi/" class="mobile-nav-link">Comprendre les SCPI</a>
+        <a href="/faq/" class="mobile-nav-link">FAQ</a>
+        <a href="/qui-sommes-nous/" class="mobile-nav-link">Qui sommes-nous</a>
         <a href="https://calendly.com/eric-bellaiche/rdv-strategique-scpi" class="mobile-nav-link" rel="noopener" style="background:#10b981;text-align:center">Prendre RDV</a>
       </div>
     </header>
@@ -1200,7 +1176,7 @@ const generateSocietyHTML = (slug, content, resolvedScpis) => {
     <footer class="society-footer">
       <p>© 2026 MaximusSCPI | Eric Bellaiche | ORIAS 13001580 | CNCEF D016571</p>
       <p style="margin-top:0.5rem">
-        <a href="/">Comparateur SCPI</a> • <a href="/comprendre-les-scpi">Comprendre les SCPI</a> • <a href="/faq">FAQ</a>
+        <a href="/">Comparateur SCPI</a> • <a href="/comprendre-les-scpi/">Comprendre les SCPI</a> • <a href="/faq/">FAQ</a>
       </p>
     </footer>
 

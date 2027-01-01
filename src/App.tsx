@@ -86,7 +86,6 @@ const SimulateurTresorerieIS = lazy(() => import('./pages/SimulateurTresorerieIS
 const SimulateurImpactFiscal = lazy(() => import('./pages/SimulateurImpactFiscal'));
 const SimulateursHub = lazy(() => import('./pages/SimulateursHub'));
 const ScpiSecteursHubPage = lazy(() => import('./components/ScpiSecteursHubPage'));
-const ScpiGestionnairesHubPage = lazy(() => import('./components/ScpiGestionnairesHubPage'));
 const ScpiObjectifsHubPage = lazy(() => import('./components/ScpiObjectifsHubPage'));
 const FondsEurosScpiArticle = lazy(() => import('./components/FondsEurosScpiArticle'));
 const ArticleGeneratorPage = lazy(() => import('./components/ArticleGeneratorPage'));
@@ -230,6 +229,7 @@ import { Scpi, QuickFilterType, ObjectiveType } from './types/scpi';
 import { educationArticles, getArticlesByCategory, getAllCategories, getArticleBySlug } from './data/educationArticles';
 import { getTemplateBySlug } from './data/articleTemplatesConfig';
 import { managementCompanyConfigs } from './data/managementCompanyArticlesConfig';
+import { legacyManagerTarget } from './utils/canonicalInternalPath';
 import type { Article } from './components/ArticlePage';
 import { scpiLandingPages } from './data/landingPagesData';
 import { buildScpiLandingData } from './utils/buildScpiLandingData';
@@ -818,7 +818,7 @@ const App: React.FC = () => {
       } else if (path === 'scpi-secteurs') {
         setCurrentView('scpi-secteurs-hub');
       } else if (path === 'scpi-gestionnaires') {
-        setCurrentView('scpi-gestionnaires-hub');
+        window.location.replace('/societes-de-gestion-scpi/');
       } else if (path === 'scpi-objectifs') {
         setCurrentView('scpi-objectifs-hub');
       } else if (path === 'scpi-europeennes') {
@@ -958,20 +958,10 @@ const App: React.FC = () => {
           return;
         }
 
-        // Check if it's a thematic landing page (TOUTES optimisées pour Google Ads)
-        const allThematicPages = [
-          'alderan-scpi', 'arkea-reim-scpi', 'la-francaise-rem-scpi', 'atland-voisin-scpi',
-          'aestiam-scpi', 'altixia-reim-scpi', 'amundi-immobilier-scpi', 'atream-scpi',
-          'consultim-asset-management-scpi', 'fiducial-gerance-scpi', 'inter-gestion-reim-scpi', 'iroko-scpi', 'kyaneos-asset-management-scpi',
-          'magellim-reim-scpi', 'norma-capital-scpi', 'novaxia-investissement-scpi',
-          'paref-gestion-scpi', 'perial-asset-management-scpi', 'praemia-reim-france-scpi',
-          'remake-asset-management-scpi', 'sofidy-scpi', 'sogenial-immobilier-scpi',
-          'swiss-life-am-france-scpi', 'theoreim-scpi', 'urban-premium-scpi'
-        ];
-
-        if (allThematicPages.includes(path)) {
-          setSelectedThematicPage(path);
-          setCurrentView('thematic-optimized');
+        // Anciennes pages gestionnaires : une seule adresse, /societe-gestion/{slug}/.
+        const managerTarget = legacyManagerTarget(path);
+        if (managerTarget) {
+          window.location.replace(managerTarget);
         } else {
           // D'abord, chercher dans les landing pages SCPI optimisées
           const scpiKey = Object.keys(scpiLandingPages).find(key => {
@@ -1771,7 +1761,7 @@ const App: React.FC = () => {
 
     // Rediriger les articles société de gestion vers /societe-gestion/slug/
     if (managementCompanyConfigs.find(c => c.slug === slug)) {
-      window.location.href = `/societe-gestion/${slug}`;
+      window.location.href = `/societe-gestion/${slug}/`;
       return;
     }
 
@@ -2938,38 +2928,6 @@ const App: React.FC = () => {
         />
         <Suspense fallback={<LoadingSpinner />}>
           <ScpiSecteursHubPage />
-        </Suspense>
-        <Footer />
-        {renderGlobalModals()}
-      </div>
-    );
-  }
-
-  // Render SCPI Gestionnaires Hub
-  if (currentView === 'scpi-gestionnaires-hub') {
-    return (
-      <div className={`min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300 ${isDarkMode ? 'dark' : ''}`}>
-        <Header
-          isDarkMode={isDarkMode}
-          toggleTheme={toggleTheme}
-          onContactClick={() => setIsRdvModalOpen(true)}
-          onAboutClick={handleAboutUsClick}
-          onEducationClick={handleEducationClick}
-          onLogoClick={handleBackToHome}
-          onScpiPageClick={handleScpiClick}
-          onFaqClick={handleFaqClick}
-          onUnderstandingClick={handleComprendreClick}
-          onAboutSectionClick={handleAboutUsClick}
-          onAboutNavigation={handleGenericNavigation}
-          onComparateurClick={handleComparateurClick}
-          onSimulateurClick={handleSimulateurClick}
-          onArticlesClick={handleArticlesClick}
-          onActualitesClick={handleActualitesClick}
-          currentView={currentView}
-            onProClick={handleProClick}
-        />
-        <Suspense fallback={<LoadingSpinner />}>
-          <ScpiGestionnairesHubPage />
         </Suspense>
         <Footer />
         {renderGlobalModals()}

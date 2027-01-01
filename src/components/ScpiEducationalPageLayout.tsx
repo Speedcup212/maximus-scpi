@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import SchemaOrg from './SchemaOrg'
 import Breadcrumb from './Breadcrumb'
+import { canonicalInternalPath } from '../utils/canonicalInternalPath'
 import {
   AUTHOR_CREDIT,
   COMPLIANCE_TEXT,
@@ -49,7 +50,9 @@ const ScpiEducationalPageLayout: React.FC<ScpiEducationalPageLayoutProps> = ({
     else if (onNavigate) onNavigate('/comparateur-scpi')
   }
 
-  const internalLinks = INTERNAL_LINKS.filter((link) => link.href !== config.path)
+  const internalLinks = INTERNAL_LINKS
+    .map((link) => ({ ...link, href: canonicalInternalPath(link.href) }))
+    .filter((link) => link.href !== canonicalInternalPath(config.path))
 
   return (
     <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 min-h-screen">
