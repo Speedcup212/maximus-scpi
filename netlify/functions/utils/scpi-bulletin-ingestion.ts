@@ -647,6 +647,18 @@ async function updateRegistry(
   if (error) throw new Error(`Registry update: ${error.message}`);
 }
 
+/**
+ * Un bulletin est certifié quand la base le considère comme tel.
+ * Même règle que public.scpi_is_strong_qa : tout statut partiel, en revue,
+ * provisoire ou invalide est exclu.
+ */
+export function isCertifiedBulletinStatus(qaStatus: unknown): boolean {
+  const status = String(qaStatus ?? '').toLowerCase();
+  if (status.startsWith('invalid')) return false;
+  if (/partial|review|reserve|provisional/.test(status)) return false;
+  return status.includes('verified') || status === 'certified_official';
+}
+
 const futureIso = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
 export async function processNextScpiBulletin(client: SupabaseClient): Promise<ProcessResult> {
@@ -824,6 +836,33 @@ export async function processNextScpiBulletin(client: SupabaseClient): Promise<P
       .upload(storagePath, buffer, { contentType: 'application/pdf', upsert: false });
     if (uploadError && !/already exists|duplicate/i.test(uploadError.message)) {
       throw new Error(`Storage: ${uploadError.message}`);
+    }
+
+    // Un émetteur peut republier le même trimestre sous un nouveau fichier.
+    // Cette lecture automatique n'apporte pas de preuve par page : elle ne
+    // remplace jamais un bulletin déjà certifié. Le nouveau PDF est archivé
+    // ci-dessus et signalé pour une revue indépendante.
+    const { data: samePeriod, error: samePeriodError } = await client
+      .from('scpi_bulletins')
+      .select('id,qa_status,pdf_sha256')
+      .eq('scpi_slug', source.scpi_slug)
+      .eq('period', period)
+      .maybeSingle();
+    if (samePeriodError) throw new Error(`Bulletin DB: ${samePeriodError.message}`);
+
+    if (samePeriod?.id && isCertifiedBulletinStatus(samePeriod.qa_status)) {
+      const message = `Bulletin ${period} republié par l'émetteur : version certifiée conservée, nouveau fichier archivé (SHA-256 ${sha256.slice(0, 12)}) à revoir.`;
+      await updateRegistry(client, source.scpi_slug, {
+        last_success_at: new Date().toISOString(),
+        next_check_at: futureIso(24),
+      });
+      await finishEvent(client, eventId, {
+        status: 'needs_review', step: 'certified_bulletin_preserved',
+        source_page_url: candidate.pageUrl, bulletin_url: candidate.pdfUrl,
+        source_period: period, extraction_confidence: extraction.confidence,
+        metrics_count: metricsCount, message,
+      });
+      return { status: 'needs_review', scpi_slug: source.scpi_slug, period, metrics_count: metricsCount, message };
     }
 
     const qaStatus =
