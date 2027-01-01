@@ -733,9 +733,6 @@ const ThematicLandingPage: React.FC<ThematicLandingPageProps> = ({
                   <h3 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2">
                     Éric Bellaiche
                   </h3>
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <Star key={star} className="inline w-5 h-5 fill-yellow-400 text-yellow-400" />
-                  ))}
                 </div>
 
                 <p className="text-sm md:text-base font-semibold text-green-700 mb-2">

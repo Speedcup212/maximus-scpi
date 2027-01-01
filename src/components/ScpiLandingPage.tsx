@@ -588,11 +588,6 @@ const ScpiLandingPage: React.FC<ScpiLandingPageProps> = ({
                     <h3 className="text-xl md:text-2xl font-bold text-gray-900">
                       Éric Bellaiche
                     </h3>
-                    <div className="flex gap-1">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <Star key={star} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                      ))}
-                    </div>
                   </div>
 
                   <p className="text-sm md:text-base font-semibold text-green-700 mb-2">
