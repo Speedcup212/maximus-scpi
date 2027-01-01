@@ -578,11 +578,6 @@ const ScpiExamplePage: React.FC<ScpiExamplePageProps> = ({
                     <h3 className="text-xl md:text-2xl font-bold text-gray-900">
                       Éric Bellaiche
                     </h3>
-                    <div className="flex gap-1">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <Star key={star} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                      ))}
-                    </div>
                   </div>
 
                   <p className="text-sm md:text-base font-semibold text-green-700 mb-2">
@@ -845,101 +840,6 @@ const ScpiExamplePage: React.FC<ScpiExamplePageProps> = ({
         </div>
       </div>
 
-      {/* Témoignages clients */}
-      <div className="bg-gradient-to-br from-gray-50 to-blue-50 py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-              Ils nous font confiance
-            </h2>
-            <p className="text-xl text-gray-600">
-              Plus de 200 investisseurs satisfaits ont investi en SCPI avec notre accompagnement
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            <div className="bg-white rounded-xl p-6 shadow-lg">
-              <div className="flex items-center gap-4 mb-4">
-                <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
-                  MC
-                </div>
-                <div>
-                  <div className="font-bold text-gray-900">Marie C.</div>
-                  <div className="flex items-center gap-1">
-                    {[1,2,3,4,5].map(i => (
-                      <Star key={i} className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <p className="text-gray-700 italic mb-3">
-                "Eric m'a parfaitement conseillé pour diversifier mon patrimoine. J'ai investi dans la SCPI Comète et je suis ravie du rendement. Un vrai professionnel à l'écoute !"
-              </p>
-              <p className="text-sm text-gray-500">Investissement : 50 000€ | Janvier 2024</p>
-            </div>
-
-            <div className="bg-white rounded-xl p-6 shadow-lg">
-              <div className="flex items-center gap-4 mb-4">
-                <div className="w-12 h-12 bg-purple-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
-                  JL
-                </div>
-                <div>
-                  <div className="font-bold text-gray-900">Jean-Luc D.</div>
-                  <div className="flex items-center gap-1">
-                    {[1,2,3,4,5].map(i => (
-                      <Star key={i} className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <p className="text-gray-700 italic mb-3">
-                "Très satisfait de l'accompagnement personnalisé. Eric a pris le temps de m'expliquer tous les détails de la SCPI Comète. Rendement au rendez-vous !"
-              </p>
-              <p className="text-sm text-gray-500">Investissement : 75 000€ | Mars 2024</p>
-            </div>
-
-            <div className="bg-white rounded-xl p-6 shadow-lg">
-              <div className="flex items-center gap-4 mb-4">
-                <div className="w-12 h-12 bg-green-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
-                  SB
-                </div>
-                <div>
-                  <div className="font-bold text-gray-900">Sophie B.</div>
-                  <div className="flex items-center gap-1">
-                    {[1,2,3,4,5].map(i => (
-                      <Star key={i} className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <p className="text-gray-700 italic mb-3">
-                "Première expérience en SCPI et je ne regrette pas ! Eric a été très pédagogue et m'a rassuré à chaque étape. Je recommande vivement !"
-              </p>
-              <p className="text-sm text-gray-500">Investissement : 30 000€ | Février 2024</p>
-            </div>
-          </div>
-
-          <div className="mt-12 text-center">
-            <div className="inline-flex items-center gap-4 sm:gap-6 lg:gap-8 bg-white rounded-xl px-4 sm:px-6 lg:px-8 py-3 shadow-lg">
-              <div>
-                <div className="text-2xl sm:text-3xl font-bold text-blue-600">1800+</div>
-                <div className="text-xs sm:text-sm text-gray-600">Clients satisfaits</div>
-              </div>
-              <div className="h-10 sm:h-12 w-px bg-gray-300"></div>
-              <div>
-                <div className="text-2xl sm:text-3xl font-bold text-blue-600">4,9/5</div>
-                <div className="text-xs sm:text-sm text-gray-600">Note moyenne</div>
-              </div>
-              <div className="h-10 sm:h-12 w-px bg-gray-300"></div>
-              <div>
-                <div className="text-2xl sm:text-3xl font-bold text-blue-600">15 ans</div>
-                <div className="text-xs sm:text-sm text-gray-600">D'expérience</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* FAQ spécifique SCPI Comète */}
       <div className="bg-white py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -1049,7 +949,7 @@ const ScpiExamplePage: React.FC<ScpiExamplePageProps> = ({
       {/* Trust Section */}
       <div className="bg-white py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid md:grid-cols-4 gap-8 items-center justify-items-center text-center">
+          <div className="grid md:grid-cols-3 gap-8 items-center justify-items-center text-center">
             <div>
               <Shield className="w-12 h-12 text-blue-600 mx-auto mb-2" />
               <p className="font-semibold text-gray-900">Conseiller immatriculé à l’ORIAS</p>
@@ -1059,11 +959,6 @@ const ScpiExamplePage: React.FC<ScpiExamplePageProps> = ({
               <Award className="w-12 h-12 text-blue-600 mx-auto mb-2" />
               <p className="font-semibold text-gray-900">Membre CNCEF</p>
               <p className="text-sm text-gray-500">N° D016571</p>
-            </div>
-            <div>
-              <Star className="w-12 h-12 text-yellow-400 mx-auto mb-2 fill-yellow-400" />
-              <p className="font-semibold text-gray-900">Note 4,9/5</p>
-              <p className="text-sm text-gray-500">+200 avis clients</p>
             </div>
             <div>
               <CheckCircle className="w-12 h-12 text-blue-600 mx-auto mb-2" />

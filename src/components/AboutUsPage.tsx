@@ -331,7 +331,7 @@ const AboutUsPage: React.FC = () => {
             <div className="relative bg-gradient-to-r from-blue-600 to-indigo-600 rounded-3xl shadow-2xl p-10 md:p-16 text-center text-white">
               <Zap className="w-12 h-12 mx-auto mb-6 animate-pulse" />
               <h3 className="text-3xl md:text-4xl font-black mb-4">
-                Rejoignez des milliers d'investisseurs qui nous font confiance
+                Parlons de votre projet SCPI
               </h3>
               <p className="text-lg md:text-xl text-blue-100 mb-8 max-w-2xl mx-auto">
                 MaximusSCPI vous accompagne dans la construction d'un patrimoine immobilier diversifié et performant. Commencez dès aujourd'hui votre parcours d'investissement en SCPI.

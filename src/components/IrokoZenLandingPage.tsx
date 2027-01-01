@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   TrendingUp, Shield, CheckCircle, Phone, Mail, User, Euro,
-  ArrowRight, Award, Star, Building2, Globe, BarChart3, Leaf,
+  ArrowRight, Award, Building2, Globe, BarChart3, Leaf,
   Target, Calculator, MessageCircle, Clock, FileText, Lock, Eye, BadgeCheck,
   ChevronRight, ChevronLeft, Zap
 } from 'lucide-react';
@@ -658,89 +658,6 @@ const IrokoZenLandingPage: React.FC<IrokoZenLandingPageProps> = ({
               <p className="text-gray-600">
                 Investissement responsable certifié, respectueux de l'environnement
               </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-gradient-to-br from-gray-50 to-emerald-50 py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold text-gray-900 mb-4">
-              Ils ont investi avec MaximusSCPI
-            </h2>
-            <p className="text-xl text-gray-600">
-              Plus de 200 investisseurs nous font confiance pour leurs investissements SCPI
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            {[
-              {
-                initial: 'MC',
-                nom: 'Marie C.',
-                investissement: '50 000€',
-                date: 'Janvier 2024',
-                color: 'emerald',
-                temoignage: "J'ai choisi Iroko Zen pour sa politique sans frais d'entrée et ses revenus mensuels. Eric m'a parfaitement accompagnée et les premiers versements sont au rendez-vous. Je recommande !"
-              },
-              {
-                initial: 'JL',
-                nom: 'Jean-Luc D.',
-                investissement: '75 000€',
-                date: 'Mars 2024',
-                color: 'teal',
-                temoignage: "Excellent conseil d'Eric sur Iroko Zen. La diversification européenne me convient parfaitement et le fait de ne pas payer de frais d'entrée fait une vraie différence. Très satisfait."
-              },
-              {
-                initial: 'SB',
-                nom: 'Sophie B.',
-                investissement: '30 000€',
-                date: 'Février 2024',
-                color: 'cyan',
-                temoignage: "Première expérience en SCPI avec Iroko Zen. Eric a été très pédagogue pour m'expliquer le fonctionnement. Les revenus mensuels sont un vrai plus pour ma trésorerie."
-              }
-            ].map((testimonial, index) => (
-              <div key={index} className="bg-white rounded-xl p-6 shadow-lg hover:shadow-xl transition-shadow">
-                <div className="flex items-center gap-4 mb-4">
-                  <div className={`w-12 h-12 bg-${testimonial.color}-600 rounded-full flex items-center justify-center text-white font-bold text-lg`}>
-                    {testimonial.initial}
-                  </div>
-                  <div>
-                    <div className="font-bold text-gray-900">{testimonial.nom}</div>
-                    <div className="flex items-center gap-1">
-                      {[1,2,3,4,5].map(i => (
-                        <Star key={i} className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <p className="text-gray-700 italic mb-3">
-                  "{testimonial.temoignage}"
-                </p>
-                <p className="text-sm text-gray-500">
-                  Investissement : {testimonial.investissement} | {testimonial.date}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-12 text-center">
-            <div className="inline-flex items-center gap-8 bg-white rounded-xl px-8 py-4 shadow-lg">
-              <div>
-                <div className="text-3xl font-bold text-emerald-600">1800+</div>
-                <div className="text-sm text-gray-600">Clients satisfaits</div>
-              </div>
-              <div className="h-12 w-px bg-gray-300"></div>
-              <div>
-                <div className="text-3xl font-bold text-emerald-600">4,9/5</div>
-                <div className="text-sm text-gray-600">Note moyenne</div>
-              </div>
-              <div className="h-12 w-px bg-gray-300"></div>
-              <div>
-                <div className="text-3xl font-bold text-emerald-600">15 ans</div>
-                <div className="text-sm text-gray-600">D'expérience</div>
-              </div>
             </div>
           </div>
         </div>
