@@ -2160,6 +2160,7 @@ const App: React.FC = () => {
       <div className="min-h-screen bg-slate-950 text-white">
         <SEOHead title="Espace Pro CGP | MaximusSCPI" description="Espace professionnel CGP - MaximusSCPI Pro" noIndex />
         <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><LoadingSpinner size="large" /></div>}>
+          <AppAuthBoundary>
           <ProLayout
             onNavigate={navigateToPro}
             onSignOut={() => {
@@ -2181,6 +2182,7 @@ const App: React.FC = () => {
             {currentView === 'pro-rapports' && <ProDashboard initialSection="rapports" />}
             {currentView === 'pro-settings' && <ProDashboard initialSection="settings" />}
           </ProLayout>
+          </AppAuthBoundary>
         </Suspense>
       </div>
     );
