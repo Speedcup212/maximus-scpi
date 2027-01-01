@@ -726,11 +726,6 @@ const generateThematicHTML = (slug, pageData, resolvedScpis) => {
         "@type": "Organization",
         "name": "MaximusSCPI",
         "url": "https://maximusscpi.com"
-      },
-      "aggregateRating": {
-        "@type": "AggregateRating",
-        "ratingValue": "4.8",
-        "reviewCount": "127"
       }
     }${faqSchemaJSON ? `,
     ${faqSchemaJSON.replace(/^,\s*/, '')}
@@ -1081,11 +1076,6 @@ const generateSocietyHTML = (slug, content, resolvedScpis) => {
         "@type": "Organization",
         "name": "MaximusSCPI",
         "url": "https://maximusscpi.com"
-      },
-      "aggregateRating": {
-        "@type": "AggregateRating",
-        "ratingValue": "4.8",
-        "reviewCount": "127"
       }
     }${faqSchemaJSON ? `,
     ${faqSchemaJSON.replace(/^,\s*/, '')}
