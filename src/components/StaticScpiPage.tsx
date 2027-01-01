@@ -229,7 +229,7 @@ const StaticScpiPage: React.FC<StaticScpiPageProps> = ({
           <h3 className="text-2xl font-semibold text-slate-900 mt-8 mb-4">Pourquoi investir dans la SCPI {scpi['Nom SCPI']} ?</h3>
           <p className="text-slate-700 text-lg leading-relaxed mb-6">
             <strong>MaximusSCPI</strong> vous accompagne dans votre investissement en SCPI {scpi['Nom SCPI']}.
-            Bénéficiez de l'expertise d'<strong>Eric Bellaiche</strong>, conseiller certifié ORIAS avec 15 ans d'expérience,
+            Bénéficiez de l'expertise d'<strong>Eric Bellaiche</strong>, conseiller immatriculé à l’ORIAS avec 15 ans d'expérience,
             pour optimiser votre sélection immobilière pierre-papier et maximiser vos revenus passifs.
           </p>
 
@@ -279,7 +279,7 @@ const StaticScpiPage: React.FC<StaticScpiPageProps> = ({
           📞 Prendre Rendez-vous Gratuit
         </button>
         <p className="mt-6 text-base opacity-90">
-          Sans engagement • Conseiller certifié ORIAS • Réponse sous 24h
+          Sans engagement • Conseiller immatriculé à l’ORIAS • Réponse sous 24h
         </p>
       </section>
 

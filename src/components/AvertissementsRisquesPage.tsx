@@ -9,7 +9,6 @@ interface AvertissementsRisquesPageProps {
 
 const AvertissementsRisquesPage: React.FC<AvertissementsRisquesPageProps> = ({ onNavigate }) => {
   const breadcrumbs = generateBreadcrumbs('/avertissements-risques-scpi');
-  const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-red-50 to-orange-50 dark:from-gray-900 dark:to-gray-800">
@@ -20,16 +19,11 @@ const AvertissementsRisquesPage: React.FC<AvertissementsRisquesPageProps> = ({ o
           title: "Risques SCPI : Avertissements Officiels AMF | MaximusSCPI",
           description: "Capital non garanti. Liquidité limitée. Performances passées ≠ futures. Horizon 8-10 ans. Lire avant investir.",
           datePublished: "2025-01-15",
-          dateModified: currentDate,
           url: "/avertissements-risques-scpi"
         }}
       />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
-        <div className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-          📅 Dernière mise à jour : {currentDate}
-        </div>
-
         <Breadcrumb items={breadcrumbs} onNavigate={onNavigate} />
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 mb-8">

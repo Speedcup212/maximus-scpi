@@ -9,7 +9,6 @@ interface MethodologieDonneesPageProps {
 
 const MethodologieDonneesPage: React.FC<MethodologieDonneesPageProps> = ({ onNavigate }) => {
   const breadcrumbs = generateBreadcrumbs('/methodologie-donnees-scpi');
-  const currentDate = new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' });
 
   const faqData = {
     questions: [
@@ -19,7 +18,7 @@ const MethodologieDonneesPage: React.FC<MethodologieDonneesPageProps> = ({ onNav
       },
       {
         question: "À quelle fréquence les données sont-elles mises à jour ?",
-        answer: "Les données SCPI sont actualisées trimestriellement (J+30 après publication des bulletins officiels). Les rendements (TDVM) sont mis à jour mensuellement. Les prix de part sont vérifiés hebdomadairement."
+        answer: "Les données SCPI sont actualisées trimestriellement (J+30 après publication des bulletins officiels). Les rendements (TDVM) sont mis à jour mensuellement."
       },
       {
         question: "Comment calculez-vous le TDVM ?",
@@ -27,7 +26,7 @@ const MethodologieDonneesPage: React.FC<MethodologieDonneesPageProps> = ({ onNav
       },
       {
         question: "Les données sont-elles vérifiées ?",
-        answer: "Oui, toutes les données passent par un process de vérification en 4 étapes : récupération bulletins officiels, contrôle cohérence vs N-1, calculs (TDVM, TOF, TRI), et validation double par 2 personnes."
+        answer: "Oui, toutes les données passent par un process de vérification en 3 étapes : récupération des bulletins officiels, contrôle de cohérence avec la période précédente, puis calculs (TDVM, TOF, TRI)."
       }
     ]
   };
@@ -42,16 +41,11 @@ const MethodologieDonneesPage: React.FC<MethodologieDonneesPageProps> = ({ onNav
           title: "Méthodologie Données SCPI : Sources AMF | MaximusSCPI",
           description: "Sources officielles AMF, ASPIM. Mise à jour trimestrielle. Process de vérification transparent. Méthodologie complète MaximusSCPI.",
           datePublished: "2025-01-15",
-          dateModified: currentDate,
           url: "/methodologie-donnees-scpi"
         }}
       />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
-        <div className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-          📅 Dernière mise à jour : {currentDate}
-        </div>
-
         <Breadcrumb items={breadcrumbs} onNavigate={onNavigate} />
 
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 mb-8">
@@ -182,7 +176,7 @@ const MethodologieDonneesPage: React.FC<MethodologieDonneesPageProps> = ({ onNav
               Fréquence de Mise à Jour
             </h2>
 
-            <div className="grid md:grid-cols-3 gap-6">
+            <div className="grid md:grid-cols-2 gap-6">
               <div className="bg-blue-50 dark:bg-blue-900/20 rounded-xl p-6 border-t-4 border-blue-600">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Données SCPI</h3>
                 <p className="text-3xl font-bold text-blue-600 mb-2">Trimestrielle</p>
@@ -196,14 +190,6 @@ const MethodologieDonneesPage: React.FC<MethodologieDonneesPageProps> = ({ onNav
                 <p className="text-3xl font-bold text-green-600 mb-2">Mensuelle</p>
                 <p className="text-sm text-gray-700 dark:text-gray-300">
                   TDVM recalculé chaque mois si modification prix de part ou dividendes annuels
-                </p>
-              </div>
-
-              <div className="bg-purple-50 dark:bg-purple-900/20 rounded-xl p-6 border-t-4 border-purple-600">
-                <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Prix de Part</h3>
-                <p className="text-3xl font-bold text-purple-600 mb-2">Hebdomadaire</p>
-                <p className="text-sm text-gray-700 dark:text-gray-300">
-                  Vérification hebdomadaire des prix de souscription et valeur de retrait
                 </p>
               </div>
             </div>
@@ -246,16 +232,7 @@ const MethodologieDonneesPage: React.FC<MethodologieDonneesPageProps> = ({ onNav
                 </p>
               </div>
 
-              <div className="bg-white dark:bg-gray-700/50 rounded-lg p-6 border-l-4 border-orange-600">
-                <h3 className="font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
-                  <span className="bg-orange-600 text-white rounded-full w-8 h-8 flex items-center justify-center text-sm">4</span>
-                  Validation Double (2 Personnes)
-                </h3>
-                <p className="text-sm text-gray-700 dark:text-gray-300 ml-10">
-                  Chaque mise à jour est validée par 2 personnes : analyste données + Eric Bellaiche (directeur). Tolérance zéro sur les erreurs de saisie.
-                </p>
               </div>
-            </div>
           </section>
 
           <section className="mb-12">

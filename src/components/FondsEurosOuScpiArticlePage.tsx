@@ -935,7 +935,7 @@ const FondsEurosOuScpiArticlePage: React.FC = () => {
             Besoin d'un arbitrage personnalisé fonds euros / SCPI ?
           </h2>
           <p className="text-xl mb-6 text-purple-100 max-w-3xl mx-auto leading-relaxed">
-            Nos conseillers en gestion de patrimoine certifiés ORIAS analysent votre situation complète (TMI, âge, patrimoine, objectifs) et vous proposent une allocation optimale fonds euros/SCPI avec des SCPI sélectionnées sur-mesure.
+            Nos conseillers en gestion de patrimoine immatriculés à l’ORIAS analysent votre situation complète (TMI, âge, patrimoine, objectifs) et vous proposent une allocation optimale fonds euros/SCPI avec des SCPI sélectionnées sur-mesure.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <a

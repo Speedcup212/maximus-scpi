@@ -1126,7 +1126,7 @@ const SelectionSidebar: React.FC<SelectionSidebarProps> = ({
                     <p className="text-[9px] sm:text-[10px] text-slate-400 italic leading-relaxed">
                       <strong className="text-slate-300">Note :</strong> Cette analyse est basée sur les caractéristiques objectives du portefeuille sélectionné. 
                       Elle ne constitue pas un conseil personnalisé en investissement. 
-                      Un conseiller certifié ORIAS analysera votre situation personnelle avant toute décision.
+                      Un conseiller immatriculé à l’ORIAS analysera votre situation personnelle avant toute décision.
                     </p>
                   </div>
                 </div>

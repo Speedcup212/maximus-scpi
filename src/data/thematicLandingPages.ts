@@ -536,7 +536,7 @@ export const thematicLandingPages: Record<string, ThematicLandingPageData> = {
   'comparateur-scpi': {
     slug: 'comparateur-scpi',
     title: 'Comparateur SCPI 2026 : Comparez 61 SCPI (Rendement, Frais, Secteur)',
-    metaDescription: 'Comparez les meilleures SCPI en temps réel : rendements, frais, capitalisation, secteur et géographie. Outil gratuit par un conseiller certifié ORIAS.',
+    metaDescription: 'Comparez les meilleures SCPI en temps réel : rendements, frais, capitalisation, secteur et géographie. Outil gratuit par un conseiller immatriculé à l’ORIAS.',
     heroTitle: 'Comparateur SCPI',
     heroTitleHighlight: '61 SCPI à comparer',
     heroSubtitle: 'Comparez les 61 SCPI suivies par MaximusSCPI avec le même référentiel',
