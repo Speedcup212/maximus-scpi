@@ -14,6 +14,8 @@ import {
   BookOpen
 } from 'lucide-react';
 import type { ArticleTemplate } from '../data/articleTemplatesConfig';
+import pilots from '../data/premiumEditorialPilots.json';
+import { renderPilotSectionHtml } from './pilotEditorialRender.mjs';
 
 export interface RichArticleSection {
   id: string;
@@ -152,6 +154,13 @@ const BulletList = ({ items }: { items: string[] }) => (
 );
 
 export function generateRichArticleContent(template: ArticleTemplate): RichArticleSection[] {
+  const pilot = pilots.articles.find(article => article.slug === template.slug);
+  if (pilot) return pilot.sections.map(section => ({
+    id: section.id,
+    title: section.title,
+    icon: null,
+    content: <div dangerouslySetInnerHTML={{ __html: renderPilotSectionHtml(section) }} />,
+  }));
   const profile = getProfile(template.category);
   const keywords = (template.keywords || []).slice(0, 6);
 

@@ -2,6 +2,7 @@ import { StrictMode, useLayoutEffect } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import './styles/premium-articles.css';
 import HomeApp from './HomeApp';
 import { captureAttribution } from './utils/attribution';
 

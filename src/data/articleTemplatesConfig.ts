@@ -23,28 +23,28 @@ export const articleTemplates: ArticleTemplate[] = [
   {
     id: 1,
     slug: 'fonds-euros-ou-scpi',
-    title: 'Fonds euros ou SCPI : que faire en 2026 ?',
+    title: 'Fonds euros ou SCPI : que choisir en 2026 ?',
     mainKeyword: 'fonds euros ou SCPI',
-    searchIntent: 'comparer fonds euros et SCPI pour décider où placer son épargne',
-    targetAudience: 'particuliers TMI 11–30 %, au moins 50 000 € sur assurance-vie',
+    searchIntent: 'comparer les garanties, la liquidité, les revenus et les risques des deux placements',
+    targetAudience: 'épargnants souhaitant comparer leurs options',
     category: 'comparatifs',
-    wordCountTarget: 3500,
+    wordCountTarget: 1018,
     featured: true,
-    metaDescription: 'Comparatif détaillé 2026 entre fonds euros (2%) et SCPI (5-6,5%). Rendements, fiscalité, risques et stratégies selon votre profil TMI.',
-    keywords: ['fonds euros ou SCPI', 'assurance-vie', 'rendement 2026', 'fiscalité', 'TMI', 'arbitrage']
+    metaDescription: 'Fonds euros ou SCPI : comparez garantie du capital, liquidité, revenus, frais et fiscalité. Scénarios chiffrés et critères de décision, sans rendement garanti.',
+    keywords: ['fonds euros ou SCPI', 'garantie du capital', 'revenus SCPI', 'liquidité', 'assurance-vie']
   },
   {
     id: 2,
     slug: 'scpi-en-direct-ou-assurance-vie',
     title: 'SCPI en direct ou en assurance-vie : quelles différences ?',
     mainKeyword: 'SCPI en direct ou assurance vie',
-    searchIntent: 'comprendre les différences pratiques et fiscales',
-    targetAudience: 'épargnants équipés en assurance-vie',
+    searchIntent: 'comparer la détention directe et via assurance-vie',
+    targetAudience: 'épargnants équipés ou non en assurance-vie',
     category: 'comparatifs',
-    wordCountTarget: 3000,
+    wordCountTarget: 968,
     featured: true,
-    metaDescription: 'SCPI en direct vs assurance-vie : comparatif complet fiscalité, frais, transmission, liquidité. Tableaux chiffrés selon TMI.',
-    keywords: ['SCPI direct', 'SCPI assurance-vie', 'fiscalité', 'flat tax', 'transmission']
+    metaDescription: 'Comparer SCPI en direct et assurance-vie : propriété, distribution, frais du contrat, fiscalité du rachat, liquidité et transmission. Exemples hypothétiques.',
+    keywords: ['SCPI direct', 'SCPI assurance-vie', 'fiscalité', 'frais', 'liquidité', 'transmission']
   },
   {
     id: 3,
@@ -247,14 +247,15 @@ export const articleTemplates: ArticleTemplate[] = [
   {
     id: 11,
     slug: 'scpi-europeennes-avantages-ps-0-rendement',
-    title: 'SCPI européennes : l\'avantage fiscal des prélèvements sociaux à 0%',
-    mainKeyword: 'SCPI européennes',
-    searchIntent: 'comprendre l\'intérêt fiscal des SCPI Europe',
-    targetAudience: 'TMI 30–41 % cherchant à optimiser',
+    title: 'SCPI françaises ou européennes : fiscalité et rendement net',
+    mainKeyword: 'SCPI françaises ou européennes',
+    searchIntent: 'comparer les revenus nets et les conventions fiscales selon l’origine des revenus',
+    targetAudience: 'investisseurs résidents fiscaux français',
     category: 'guides',
-    wordCountTarget: 2500,
-    metaDescription: 'SCPI européennes : rendement 6-6,5%, PS 0%, diversification Allemagne/Pays-Bas. Optimisation fiscale TMI 30-41%.',
-    keywords: ['SCPI européennes', 'PS 0%', 'Allemagne', 'Pays-Bas', 'rendement 6,5%']
+    wordCountTarget: 998,
+    featured: false,
+    metaDescription: 'SCPI françaises ou européennes : comparez les revenus réellement encaissés, les conventions fiscales, la diversification et les risques. Pas d’exonération automatique.',
+    keywords: ['SCPI européennes', 'SCPI françaises', 'fiscalité SCPI européenne', 'conventions fiscales', 'revenus nets']
   },
   {
     id: 13,
@@ -319,14 +320,15 @@ export const articleTemplates: ArticleTemplate[] = [
   {
     id: 24,
     slug: 'risques-scpi-vacance-locative-liquidite',
-    title: 'Quels sont les risques des SCPI ? Analyse complète et transparente',
+    title: 'Risques des SCPI : comment détecter les signaux d’alerte ?',
     mainKeyword: 'risques SCPI',
-    searchIntent: 'comprendre les vrais risques',
-    targetAudience: 'prospects hésitants',
+    searchIntent: 'détecter les signaux de fragilité financière et immobilière',
+    targetAudience: 'investisseurs SCPI et porteurs de parts',
     category: 'guides',
-    wordCountTarget: 2400,
-    metaDescription: 'Risques SCPI : baisse prix part, vacance locative, liquidité, crise immobilière. Historique 2008-2012, stratégies limitation.',
-    keywords: ['risques SCPI', 'vacance', 'liquidité', 'baisse', 'crise immobilière']
+    wordCountTarget: 901,
+    featured: false,
+    metaDescription: 'Détecter une SCPI en difficulté : distribution, occupation, dette, valeurs immobilières, collecte et parts en attente. Méthode de lecture des bulletins et exemple.',
+    keywords: ['risques SCPI', 'liquidité', 'parts en attente', 'TOF', 'endettement', 'valeur de réalisation']
   },
   {
     id: 25,
@@ -1781,6 +1783,19 @@ export const articleTemplates: ArticleTemplate[] = [
     wordCountTarget: 2500,
     metaDescription: 'Analyse des SCPI internationales : distinction avec les SCPI européennes, zones géographiques, risque de change, fiscalité étrangère, stabilité juridique, limites marketing.',
     keywords: ['SCPI internationale', 'SCPI Europe', 'diversification SCPI', 'risque change SCPI', 'fiscalité étrangère SCPI']
+  },
+  {
+    id: 144,
+    slug: 'scpi-investir-50000-euros',
+    title: 'Investir 50 000 € en SCPI : revenus, frais et risques',
+    mainKeyword: 'investir 50000 euros en SCPI',
+    searchIntent: 'estimer les revenus, frais et risques pour 50 000 € investis',
+    targetAudience: 'investisseurs disposant de 50 000 €',
+    category: 'strategies-patrimoniales',
+    wordCountTarget: 1019,
+    featured: false,
+    metaDescription: 'Combien peuvent rapporter 50 000 € en SCPI ? Scénarios de revenus, délai de jouissance, frais, diversification et risque de perte en capital.',
+    keywords: ['investir 50000 euros SCPI', 'revenus SCPI', 'délai de jouissance', 'frais SCPI', 'diversification']
   },
 ];
 

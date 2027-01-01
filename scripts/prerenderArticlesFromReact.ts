@@ -5,6 +5,8 @@ import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import puppeteer from 'puppeteer';
 import { articleTemplates } from '../src/data/articleTemplatesConfig';
+import pilots from '../src/data/premiumEditorialPilots.json';
+import { renderPilotMarkdown } from '../src/utils/pilotEditorialRender.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -254,7 +256,8 @@ const processArticle = async (page: any, template: (typeof templates)[number], a
 
   // Une seule source éditoriale : le Markdown existant est synchronisé avec le
   // contenu React réellement capturé, au lieu de conserver le brouillon Supabase.
-  const markdown = [
+  const pilot = pilots.articles.find(article => article.slug === slug);
+  const markdown = pilot ? renderPilotMarkdown(pilot) : [
     `# ${template.title}`,
     template.metaDescription,
     captured.articleText,

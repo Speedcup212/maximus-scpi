@@ -3,6 +3,8 @@ import path from 'path';
 import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import { articleTemplates } from '../src/data/articleTemplatesConfig';
+import pilots from '../src/data/premiumEditorialPilots.json';
+import { renderPilotMarkdown } from '../src/utils/pilotEditorialRender.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -93,6 +95,7 @@ for (const article of templates) {
     continue;
   }
 
+  const pilot = pilots.articles.find(entry => entry.slug === article.slug);
   // Le Markdown accessible aux agents doit provenir du même rendu React.
   // Il ne peut pas conserver un titre Supabase historique divergent.
   const markdownPath = path.join(distArticlesDir, article.slug, 'index.md');
@@ -103,6 +106,9 @@ for (const article of templates) {
     const expectedStart = `# ${article.title}\n\n${article.metaDescription}\n\n`;
     if (!markdown.startsWith(expectedStart)) {
       failures.push(`${article.slug}: Markdown non aligné avec la source éditoriale React`);
+    }
+    if (pilot && markdown !== renderPilotMarkdown(pilot)) {
+      failures.push(`${article.slug}: Markdown pilote divergent (texte, tableaux ou sources)`);
     }
     if (markdown.length < 1200) {
       failures.push(`${article.slug}: Markdown trop court pour restituer l'article React`);
@@ -146,6 +152,13 @@ for (const article of templates) {
     failures.push(`${article.slug}: ancien contenu SEO parallèle encore présent`);
   }
 
+  if (pilot) {
+    for (const section of pilot.sections) {
+      if (!root.inner.includes(`data-pilot-section-content="${section.id}"`)) failures.push(`${article.slug}: section pilote absente : ${section.id}`);
+    }
+    if (!root.inner.includes(`data-pilot-article="${pilot.slug}"`)) failures.push(`${article.slug}: source pilote absente du rendu final`);
+    if (pilot.sections[0].id !== 'reponse') failures.push(`${article.slug}: réponse directe absente`);
+  }
   const textLength = stripText(root.inner).length;
   const h1Count = (root.inner.match(/<h1\b/gi) || []).length;
   const h2Count = (root.inner.match(/<h2\b/gi) || []).length;

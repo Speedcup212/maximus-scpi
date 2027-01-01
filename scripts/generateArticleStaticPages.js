@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
 import * as dotenv from 'dotenv';
+import { renderPilotArticleHtml, renderPilotMarkdown } from '../src/utils/pilotEditorialRender.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -99,6 +100,17 @@ for (const approved of approvedEditorial.articles || []) {
 console.log(`✅ Éditions financières approuvées et versionnées : ${approvedEditorial.articles?.length || 0}`);
 
 
+
+// Éditions pilotes versionnées : contenu identique au rendu React, à valider avant publication.
+const editorialPilots = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/data/premiumEditorialPilots.json'), 'utf8'));
+const pilotMap = new Map(editorialPilots.articles.map(p => [p.slug, p]));
+for (const p of editorialPilots.articles) {
+  const entry = { id:p.slug, slug:p.slug, title:p.title, mainKeyword:p.mainKeyword, searchIntent:p.searchIntent, targetAudience:p.targetAudience, category:p.category, wordCountTarget:p.wordCount, featured:p.featured, indexable:true, metaDescription:p.description, keywords:p.keywords };
+  supabaseArticles[p.slug] = { slug:p.slug, title:p.title, meta_description:p.description, content_html:renderPilotArticleHtml(p) };
+  const existing = articles.findIndex(a=>a.slug===p.slug);
+  if (existing >= 0) articles[existing] = entry; else articles.push(entry);
+}
+console.log(`Éditions pilotes versionnées (validation propriétaire requise) : ${pilotMap.size}`);
 
 // Helpers de parsing (utilisés par managementCompanyArticlesConfig)
 const extractObjects = (text) => {
@@ -372,6 +384,7 @@ const generateManagementCompanyContent = (company) => {
 // 3. GÉNÉRATION HTML
 // ============================================================
 
+const premiumArticleCSS = fs.readFileSync(path.join(__dirname, '../src/styles/premium-articles.css'), 'utf8');
 const criticalCSS = `
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;line-height:1.6;color:#e2e8f0;background:#111827;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
@@ -706,6 +719,7 @@ const getRelatedLinksHTML = (article) => {
 };
 
 const generateHTML = (article, mgmtCompany = null, supabaseArticle = null) => {
+  const pilot = pilotMap.get(article.slug);
   const baseUrl = 'https://maximusscpi.com';
   const pageUrl = `${baseUrl}/articles/${article.slug}/`;
   const title = article.title.endsWith(' | MaximusSCPI') ? article.title : `${article.title} | MaximusSCPI`;
@@ -737,7 +751,7 @@ const generateHTML = (article, mgmtCompany = null, supabaseArticle = null) => {
     "1000-euros-par-mois-scpi-capital-necessaire"
   ]);
   const priorityAppointment = priorityGuides.has(article.slug);
-  if (isSupabase && !isMgmt && priorityAppointment) {
+  if (isSupabase && !isMgmt && priorityAppointment && !pilot) {
     cleanedBody = cleanedBody.replace(/<h1\b([^>]*)>[\s\S]*?<\/h1\s*>/gi, (_, attrs) => {
       const id = attrs.match(/\s(id\s*=\s*(?:"[^"]+"|'[^']+'))/i);
       return id ? `<span ${id[1]}></span>` : '';
@@ -828,22 +842,26 @@ const generateHTML = (article, mgmtCompany = null, supabaseArticle = null) => {
 
     <style>${criticalCSS}</style>
     ${articleStyle || ''}
+    <style>${premiumArticleCSS}</style>
   </head>
   <body>
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-N2JLWKH"
     height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
-    ${getMenuHTML(priorityAppointment ? scpiAppointment : undefined)}
+    ${getMenuHTML(scpiAppointment)}
 
-    <section class="hero">
-      <div class="hero-wrap">
+    <main class="premium-article premium-dark">
+    <section class="pa-hero">
+      <div>
+        <p class="pa-kicker">${escapeHtml(article.category || 'Guide SCPI')}</p>
         <h1>${escapeHtml(article.title)}</h1>
-        <p class="hero-meta">${escapeHtml(article.metaDescription)}</p>
-        <a href="${priorityAppointment ? scpiAppointment : '#contact'}" class="btn btn-primary">${priorityAppointment ? 'Choisir un créneau Zoom' : 'Analyser ma situation SCPI'}</a>
+        <div class="pa-author"><img src="/images/eric-192.webp" width="42" height="42" alt="" /><div><strong>Éric Bellaiche, CGP-CIF</strong><span>MaximusSCPI</span></div></div>
       </div>
     </section>
 
-    <article class="article-body">
+    <aside class="pa-risk" aria-label="Risques SCPI"><strong>Avant d’investir :</strong> les SCPI présentent un risque de perte en capital. Les revenus, le prix et le délai de revente ne sont pas garantis. Ce contenu est informatif et ne constitue pas un conseil personnalisé. <a href="https://www.amf-france.org/fr/espace-epargnants/comprendre-les-produits-financiers/placements-collectifs/scpi-un-autre-moyen-dinvestir-dans-limmobilier" rel="noopener">Comprendre les risques avec l’AMF</a>.</aside>
+    <article class="article-body pa-reading">
+      <p class="hero-meta">${escapeHtml(article.metaDescription)}</p>
       <div class="article-prose">
 ${isMgmt
     ? mgmtBody
@@ -870,21 +888,17 @@ ${content.sections.map(s => `
       </p>
     </article>
 
-    <section class="cta-section" id="contact">
-      <h3>${priorityAppointment ? 'Une question sur votre projet SCPI ?' : 'Prêt à investir ?'}</h3>
-      <p>${priorityAppointment ? 'Échangez avec Éric Bellaiche en visioconférence Zoom pendant 30 minutes.' : 'Eric Bellaiche vous rappelle gratuitement sous 24h'}</p>
-      <a
-        href="${scpiAppointment}"
-        class="btn btn-white"
-        style="font-size:1.25rem;padding:1.25rem 3rem"
-        rel="noopener"
-      >
-        ${priorityAppointment ? 'Choisir un créneau Zoom' : '📞 Prendre Rendez-vous Gratuit'}
-      </a>
-      <p style="margin-top:1.5rem;font-size:1rem;opacity:0.95">
-        ${priorityAppointment ? 'Sans engagement • CIF immatriculé à l’ORIAS' : 'Sans engagement • CIF immatriculé ORIAS • Réponse sous 24h'}
-      </p>
+    <section class="pa-next" id="contact">
+      <h2>Construisons votre réflexion SCPI</h2>
+      <p>Comparez les caractéristiques, estimez les effets des modes de détention, puis échangez sur votre situation si nécessaire.</p>
+      <div class="pa-actions">
+        ${pilot?.cta.href === '/comparateur-scpi/' ? '' : '<a class="pa-btn" href="/comparateur-scpi/">Comparer les SCPI</a>'}
+        <a class="pa-btn" href="${escapeHtml(pilot?.cta.href || '/simulateurs/')}">${escapeHtml(pilot?.cta.label || 'Utiliser les simulateurs')}</a>
+        <a class="pa-btn pa-btn-primary" href="${scpiAppointment}?utm_source=maximusscpi&amp;utm_medium=site&amp;utm_campaign=rdv_scpi&amp;utm_content=articles%2F${encodeURIComponent(article.slug)}" rel="noopener">Choisir un créneau Zoom</a>
+      </div>
+      <p class="pa-note">Premier échange sans engagement. Toute recommandation nécessite l’analyse de votre situation.</p>
     </section>
+    </main>
 
     <footer class="site-footer">
       <p>© 2026 MaximusSCPI | Eric Bellaiche | ORIAS 13001580 | CNCEF D016571</p>
@@ -967,6 +981,7 @@ ${content.sections.map(s => `
 // ============================================================
 
 const generateMD = (article, mgmtCompany = null, supabaseArticle = null) => {
+  if (pilotMap.has(article.slug)) return renderPilotMarkdown(pilotMap.get(article.slug));
   if (supabaseArticle && supabaseArticle.content_html) {
     let md = `# ${supabaseArticle.title || article.title}\n\n`;
     md += `${supabaseArticle.meta_description || article.metaDescription}\n\n`;
