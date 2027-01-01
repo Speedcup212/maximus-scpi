@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
+import { withoutPendingYears } from './scpi-history/annualDuePolicy.mjs';
 
 const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/data/scpiAnnualHistory.json');
 const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -34,7 +35,7 @@ const fetchPaged = async (table: string, select: string, orderColumns: string[],
   }
   fail(table + ' : plus de 50 000 lignes, pagination à redimensionner');
 };
-const [annualRecords, auditedYearRecords, readinessRecords, yearScopes] = await Promise.all([
+const [annualRecords, auditedYearRecords, rawReadinessRecords, undocumentedYearRecords, yearScopes] = await Promise.all([
   fetchPaged('scpi_annual_fundamentals_certified',
     'scpi_slug,fiscal_year,distribution_totale_par_part,valeur_realisation_par_part,valeur_reconstitution_par_part,qa_status,source_confidence,source_url,evidence',
     ['scpi_slug','fiscal_year']),
@@ -42,11 +43,16 @@ const [annualRecords, auditedYearRecords, readinessRecords, yearScopes] = await 
     'scpi_slug,fiscal_year,all_three_verified,all_three_documented,metric_statuses', ['scpi_slug','fiscal_year'],
     (query: any) => query.eq('all_three_documented', true)),
   fetchPaged('scpi_history_readiness_v1',
-    'scpi_slug,years_expected,years_fully_verified,metrics_missing,exceptions_verified,historical_status,core_historical_ready',
+    'scpi_slug,years_expected,years_fully_verified,years_documented,metrics_missing,exceptions_verified,historical_status,core_historical_ready',
     ['scpi_slug']),
+  fetchPaged('scpi_history_year_audit_v1',
+    'scpi_slug,fiscal_year,metrics_missing,metric_statuses', ['scpi_slug','fiscal_year'],
+    (query: any) => query.eq('all_three_documented', false)),
   fetchPaged('scpi_history_scope',
     'scpi_slug,start_year,first_fiscal_year,first_fiscal_year_evidence', ['scpi_slug']),
 ]);
+// Un exercice clos dont aucun rapport n'est encore paru n'est pas un exercice manquant.
+const readinessRecords = rawReadinessRecords.map((r: any) => withoutPendingYears(r, undocumentedYearRecords));
 const yearScopeBySlug = new Map(yearScopes.map((r: any) => [r.scpi_slug, r]));
 const verified = new Set(auditedYearRecords.filter((r: any) => r.all_three_verified)
   .map((r: any) => r.scpi_slug + ':' + r.fiscal_year));
