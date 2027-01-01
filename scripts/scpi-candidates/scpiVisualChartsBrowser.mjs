@@ -52,6 +52,27 @@ try {
       await page.waitForSelector('#radar-scpi',{timeout:15000});
       await page.waitForSelector('#trajectoire-scpi',{timeout:20000});
       await page.waitForSelector('[data-testid="scpi-sticky-navigation"]',{timeout:15000});
+      // Premium presentation: risk must precede the financial data and the commercial CTA.
+      await page.waitForSelector('[data-testid="scpi-premium-summary"]');
+      const premium=await page.evaluate(()=>{
+        const summary=document.querySelector('[data-testid="scpi-premium-summary"]');
+        const risk=summary?.querySelector('[data-testid="scpi-primary-risk"]');
+        const td=summary?.querySelector('[data-testid="scpi-td-metric"]');
+        const pga=summary?.querySelector('[data-testid="scpi-pga-metric"]');
+        const button=summary?.querySelector('[data-testid="scpi-primary-lead-cta"]');
+        const mobileButton=summary?.querySelector('[data-testid="scpi-mobile-lead-cta"]');
+        return {
+          hasRisk:!!risk && /perte en capital/.test(risk.textContent) && /Revenus non garantis, liquidité limitée/.test(risk.textContent),
+          riskBeforeTd:!!risk && !!td && !!(risk.compareDocumentPosition(td)&Node.DOCUMENT_POSITION_FOLLOWING),
+          sameRow:!!td && !!pga && Math.abs(td.getBoundingClientRect().top-pga.getBoundingClientRect().top)<2,
+          fits:!!summary && summary.scrollWidth <= summary.clientWidth+2,
+          mobileVisible:!!mobileButton && getComputedStyle(mobileButton).display!=='none',
+          mainButton:!!button && !!button.textContent?.trim(),
+          form:!!document.querySelector('#analyse-personnalisee'),
+        };
+      });
+      assert.ok(premium.hasRisk && premium.riskBeforeTd && premium.sameRow && premium.fits && premium.mainButton && premium.form, 'Premium summary regression: '+slug+' '+width+' '+JSON.stringify(premium));
+      assert.equal(premium.mobileVisible,width<1024,'Mobile CTA visibility: '+slug+' '+width);
       const observed=await page.evaluate(()=>{
         const ids=['scpi-synthese','radar-scpi','trajectoire-scpi','scpi-patrimoine','scpi-risques-frais','scpi-documents'];
         const nav=document.querySelector('[data-testid="scpi-sticky-navigation"]');

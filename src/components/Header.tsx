@@ -206,9 +206,11 @@ const Header: React.FC<HeaderProps> = ({
   }, [scpiMenuItems]);
 
 
+  const isScpiLanding = currentView === 'scpi-landing';
+
   return (
     <header className="bg-white dark:bg-gray-900 shadow-sm border-b border-gray-200 dark:border-gray-800 sticky top-0 z-[9999] backdrop-blur-sm bg-opacity-95 dark:bg-opacity-95 overflow-x-clip">
-      <div className="max-w-7xl mx-auto w-full px-6 flex items-center h-16">
+      <div className={`mx-auto w-full flex items-center h-16 ${isScpiLanding ? "max-w-[1536px] px-4 sm:px-6 gap-2 justify-between" : "max-w-7xl px-6"}`}>
         {/* 1. BLOC GAUCHE : Logo */}
         <div className="flex-shrink-0">
           <button
@@ -231,8 +233,9 @@ const Header: React.FC<HeaderProps> = ({
         {/* Mobile menu button */}
         <button
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="lg:hidden p-2 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+          className={`p-2 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors ${isScpiLanding ? "xl:hidden" : "lg:hidden"}`}
           aria-label="Toggle menu"
+          aria-expanded={isMobileMenuOpen}
         >
           {isMobileMenuOpen ? (
             <X className="w-6 h-6" />
@@ -242,8 +245,8 @@ const Header: React.FC<HeaderProps> = ({
         </button>
 
         {/* 2. BLOC CENTRE : Navigation principale */}
-        <nav className="hidden lg:flex flex-1 justify-center" aria-label="Navigation principale">
-          <ul className="flex items-center gap-4 text-sm font-medium list-none p-0 m-0 whitespace-nowrap">
+        <nav className={`hidden flex-1 min-w-0 justify-center ${isScpiLanding ? "xl:flex" : "lg:flex"}`} aria-label="Navigation principale">
+          <ul className={`flex items-center text-sm font-medium list-none p-0 m-0 whitespace-nowrap ${isScpiLanding ? "gap-1 2xl:gap-4" : "gap-4"}`}>
           <li>
           <a
             href="/comparateur-scpi/"
@@ -745,7 +748,7 @@ const Header: React.FC<HeaderProps> = ({
         </nav>
 
         {/* 3. BLOC DROITE : Espace Pro / Mon Espace */}
-        <div className="hidden lg:flex flex-shrink-0 items-center gap-4">
+        <div className={`hidden flex-shrink-0 items-center gap-4 ${isScpiLanding ? "xl:flex" : "lg:flex"}`}>
           <a
             href="/professionnels"
             onClick={(e) => {
@@ -766,7 +769,7 @@ const Header: React.FC<HeaderProps> = ({
 
         {/* Mobile Menu */}
         {isMobileMenuOpen && (
-          <div className="max-w-7xl mx-auto w-full px-6 md:px-8 lg:hidden border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 py-4 shadow-lg relative z-[9998] max-h-[calc(100vh-5rem)] overflow-y-auto overflow-x-hidden">
+          <div className={`max-w-7xl mx-auto w-full px-6 md:px-8 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 py-4 shadow-lg relative z-[9998] max-h-[calc(100vh-5rem)] overflow-y-auto overflow-x-hidden ${isScpiLanding ? "xl:hidden" : "lg:hidden"}`}>
             <div className="space-y-2">
               {/* Comparateur - 1er Mobile */}
               <div className="px-4">

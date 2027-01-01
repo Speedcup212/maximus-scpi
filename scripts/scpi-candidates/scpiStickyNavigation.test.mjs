@@ -67,3 +67,34 @@ test('les liens profonds mobiles sont recalés après hydratation sans capter la
   assert.match(navigation, /window\.removeEventListener\('load', restoreHash\)/);
   assert.doesNotMatch(navigation, /setInterval\(/);
 });
+
+test('la fiche premium équilibre données, risques et échange avec le conseiller', () => {
+  const page = read('src/components/OptimizedScpiLandingPage.tsx');
+  const shell = read('scripts/generateOptimizedStaticPages.js');
+  const risk = page.indexOf('data-testid="scpi-primary-risk"');
+  const td = page.indexOf('data-testid="scpi-td-metric"');
+  const pga = page.indexOf('<PgaMetricCard');
+  const primary = page.indexOf('data-testid="scpi-primary-lead-cta"');
+  assert.ok(risk > 0 && risk < td && td < pga && pga < primary);
+  assert.match(page, /Risque de perte en capital\./);
+  assert.match(page, /Revenus non garantis, liquidité limitée\. Les performances passées ne préjugent pas des performances futures\./);
+  assert.match(page, /onClick=\{scrollToLeadForm\}/);
+  assert.match(page, /Un conseil personnalisé nécessite au préalable un recueil de votre situation/);
+  assert.doesNotMatch(page, /Votre capital investi à 100%|Réponse 24 h|Réponse sous 24 h/);
+  assert.match(shell, /data-testid="scpi-primary-risk"/);
+  assert.match(shell, /Risque de perte en capital\./);
+  assert.match(shell, /const yieldValue = toNumber\(/);
+  assert.match(shell, /const price = subscriptionClosed \? null : toNumber\(/);
+  assert.match(page, /if \(!Number\.isFinite\(amount\)\) return 'Non disponible'/);
+  assert.match(page, /Number\.isFinite\(value\) \? value\.toLocaleString/);
+  assert.match(page, /htmlFor="scpi-lead-email"/);
+  assert.match(page, /id="scpi-lead-email"/);
+});
+
+test('le nouveau gabarit ne subit plus les réécritures DOM du correctif historique', () => {
+  const app = read('src/ScpiApp.tsx');
+  const header = read('src/components/Header.tsx');
+  assert.doesNotMatch(app, /<ScpiPageVisualPolish/);
+  assert.match(header, /currentView === 'scpi-landing'/);
+  assert.match(header, /isScpiLanding \? "xl:hidden" : "lg:hidden"/);
+});

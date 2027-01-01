@@ -177,19 +177,19 @@ const buildStaticHistory = (slug, name) => {
 const setScpiInitialShell = (baseHtml, scpi, slug) => {
   const name = String(scpi['Nom SCPI'] || '').trim();
   const company = String(scpi['Société de gestion'] || '').trim();
-  const yieldValue = Number(scpi['Taux de distribution (%)']);
+  const yieldValue = toNumber(scpi['Taux de distribution (%)']);
   const annualYear = /^(20\d{2})-RA$/.exec(String(scpi['td_reference_period'] || ''))?.[1];
   const yieldMetricLabel=annualYear ? 'Taux de distribution '+annualYear : 'Taux de distribution';
-  const cap = Number(scpi['Capitalisation (M€)']);
+  const cap = toNumber(scpi['Capitalisation (M€)']);
   // #510 : souscription fermée -> jamais l'ancien prix comme prix de la part.
   const subscriptionClosed = scpi?.maximus_metric_provenance?.frais_souscription?.value_state === 'not_applicable';
-  const price = subscriptionClosed ? NaN : Number(scpi['Prix de souscription (€)']);
+  const price = subscriptionClosed ? null : toNumber(scpi['Prix de souscription (€)']);
 
   const historyHtml = buildStaticHistory(slug, name);
 
   const metrics = [
     Number.isFinite(yieldValue)
-      ? '<div class="scpi-shell-card"><span>' + escapeHtml(yieldMetricLabel) + '</span><strong>' + escapeHtml(yieldValue.toFixed(2).replace('.00', '') + '%') + '</strong></div>'
+      ? '<div class="scpi-shell-card"><span>' + escapeHtml(yieldMetricLabel) + '</span><strong>' + escapeHtml(yieldValue.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %') + '</strong></div>'
       : '',
     subscriptionClosed
       ? '<div class="scpi-shell-card"><span>Prix de la part</span><strong>Souscription fermée</strong></div>'
@@ -210,11 +210,13 @@ const setScpiInitialShell = (baseHtml, scpi, slug) => {
         '</header>' +
         '<main class="scpi-shell-hero">' +
           '<div class="scpi-shell-inner">' +
-            '<p class="scpi-shell-kicker">Fiche SCPI · Analyse MaximusSCPI</p>' +
-            '<h1>SCPI ' + escapeHtml(name) + ' : analyse, indicateurs et risques</h1>' +
+            '<p class="scpi-shell-kicker">Analyse SCPI</p>' +
+            '<h1>SCPI ' + escapeHtml(name) + '</h1>' +
             (company ? '<p class="scpi-shell-company">Gérée par ' + escapeHtml(company) + '</p>' : '') +
+            '<p class="scpi-shell-risk" data-testid="scpi-primary-risk"><strong>Risque de perte en capital.</strong> Revenus non garantis, liquidité limitée. Les performances passées ne préjugent pas des performances futures.</p>' +
+            '<h2 class="scpi-shell-metric-heading">Indicateurs essentiels</h2>' +
             '<div class="scpi-shell-metrics">' + metrics + '</div>' +
-            '<p class="scpi-shell-note">Analyse détaillée, patrimoine, valorisation et points de vigilance.</p>' +
+            '<p class="scpi-shell-note">Chaque indicateur conserve sa propre période de référence. Consultez les documents officiels avant toute décision.</p>' +
           '</div>' +
         '</main>' +
         historyHtml +
@@ -225,15 +227,16 @@ const setScpiInitialShell = (baseHtml, scpi, slug) => {
         'html.dark .scpi-shell-header{background:#111827;border-bottom:1px solid #1f2937}' +
         '.scpi-shell-header img{width:205px;height:auto}.scpi-shell-header>a:last-child{color:#047857;text-decoration:none;font-size:14px;font-weight:700}' +
         'html.dark .scpi-shell-header>a:last-child{color:#6ee7b7}' +
-        '.scpi-shell-hero{background:radial-gradient(55% 60% at 15% 5%,rgba(16,185,129,.18),transparent 65%),#0D1117;min-height:430px}' +
-        '.scpi-shell-inner{max-width:1180px;margin:0 auto;padding:68px 24px 76px}' +
+        '.scpi-shell-hero{background:radial-gradient(ellipse at top left,#173D34 0%,#0D1117 55%);min-height:430px}' +
+        '.scpi-shell-inner{max-width:1180px;margin:0 auto;padding:42px 32px 54px}' +
         '.scpi-shell-kicker{margin:0 0 14px;color:#6ee7b7;text-transform:uppercase;letter-spacing:.08em;font-size:13px;font-weight:800}' +
-        '.scpi-shell-inner h1{margin:0 0 10px;font-size:clamp(40px,5vw,64px);line-height:1.04;letter-spacing:-.035em;font-weight:800}' +
-        '.scpi-shell-company{margin:0 0 32px;color:#cbd5e1;font-size:18px}' +
+        '.scpi-shell-inner h1{margin:0 0 10px;font-size:clamp(38px,4.2vw,54px);line-height:1.08;letter-spacing:-.03em;font-weight:600;overflow-wrap:anywhere}' +
+        '.scpi-shell-company{margin:0 0 22px;color:#cbd5e1;font-size:16px}' +
+        '.scpi-shell-risk{max-width:780px;padding:14px 16px;margin:18px 0 24px;border:1px solid rgba(252,211,77,.25);border-radius:12px;background:rgba(252,211,77,.07);font-size:14px;line-height:1.6;color:#f1f5f9}.scpi-shell-risk strong{color:#fef3c7}.scpi-shell-metric-heading{margin:0 0 12px;font-size:18px;font-weight:600}' +
         '.scpi-shell-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:780px}' +
-        '.scpi-shell-card{padding:18px;border:1px solid rgba(148,163,184,.22);border-radius:12px;background:rgba(30,41,59,.62)}' +
-        '.scpi-shell-card span{display:block;color:#94a3b8;font-size:12px;margin-bottom:6px}.scpi-shell-card strong{font-size:23px}' +
-        '.scpi-shell-note{margin:24px 0 0;color:#94a3b8;font-size:14px}' +
+        '.scpi-shell-card{padding:18px;border:1px solid rgba(148,163,184,.22);border-radius:12px;background:#17282E}' +
+        '.scpi-shell-card span{display:block;color:#cbd5e1;font-size:12px;margin-bottom:6px}.scpi-shell-card strong{font-size:23px;font-weight:600;overflow-wrap:anywhere}' +
+        '.scpi-shell-note{margin:18px 0 0;color:#cbd5e1;font-size:14px}' +
         '.scpi-shell-history{background:#f8fafc;color:#0f172a;padding:44px 24px}.scpi-history-inner{max-width:1180px;margin:0 auto}.scpi-history-kicker{margin:0;color:#047857;text-transform:uppercase;letter-spacing:.08em;font-size:12px;font-weight:800}.scpi-shell-history h2{margin:8px 0 4px;font-size:30px;line-height:1.15}.scpi-history-periods{margin:0 0 22px;color:#64748b}.scpi-history-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.scpi-history-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px}.scpi-history-card>span{display:block;color:#475569;font-size:12px;font-weight:700;margin-bottom:10px}.scpi-history-card>div{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.scpi-history-card strong{font-size:15px}.scpi-history-card b{color:#94a3b8}.scpi-history-card small{display:block;margin-top:9px;color:#64748b;font-size:11px}.scpi-history-source,.scpi-history-disclaimer{margin:14px 0 0;color:#64748b;font-size:11px;line-height:1.5}.scpi-history-disclaimer{margin-top:4px}' +
         '@media(max-width:900px){.scpi-history-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
         '@media(max-width:700px){.scpi-shell-header{height:66px;padding:0 18px}.scpi-shell-header img{width:175px}.scpi-shell-header>a:last-child{display:none}.scpi-shell-inner{padding:48px 20px 58px}.scpi-shell-inner h1{font-size:40px}.scpi-shell-metrics{grid-template-columns:1fr}.scpi-shell-card{padding:15px}.scpi-shell-history{padding:32px 20px}.scpi-history-grid{grid-template-columns:1fr}.scpi-shell-history h2{font-size:25px}}' +
